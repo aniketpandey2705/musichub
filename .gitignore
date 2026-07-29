@@ -44,3 +44,8 @@ Thumbs.db
 # ── Logs ──────────────────────────────────────────────────────────────────────
 *.log
 logs/
+
+# ── Mobile (Expo) ─────────────────────────────────────────────────────────────
+mobile/.expo/
+mobile/.env
+# node_modules is already covered by **/node_modules/ above

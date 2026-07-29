@@ -6,11 +6,25 @@ from app.models.models import User
 import jwt
 from app.config import settings
 
+
+def _extract_token(request: Request) -> str | None:
+    """
+    Extract a JWT from either:
+      1. The Authorization: Bearer <token> header   (mobile / non-cookie clients)
+      2. The session_token httpOnly cookie           (web browser clients)
+    Priority: Authorization header wins if both are present.
+    """
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        return auth_header[len("Bearer "):]
+    return request.cookies.get("session_token")
+
+
 async def get_current_user(
     request: Request,
     db: AsyncSession = Depends(get_db)
 ) -> User:
-    token = request.cookies.get("session_token")
+    token = _extract_token(request)
     if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -35,7 +49,7 @@ async def get_optional_user(
     request: Request,
     db: AsyncSession = Depends(get_db)
 ) -> User | None:
-    token = request.cookies.get("session_token")
+    token = _extract_token(request)
     if not token:
         return None
     try:

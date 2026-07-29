@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "MusicHub",
+    "slug": "musichub-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#13100e",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.musichub.mobile"
+    },
+    "android": {
+      "package": "com.musichub.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#13100e",
+        "foregroundImage": "./assets/icon.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-font",
+      "expo-audio",
+      "expo-asset",
+      "expo-file-system"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "musichub-mobile"
+      }
+    }
+  }
+}

@@ -1,0 +1,325 @@
+import React, { useCallback } from 'react'
+import {
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  Dimensions,
+  StatusBar,
+} from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Image } from 'expo-image'
+import { MaterialIcons } from '@expo/vector-icons'
+import Slider from '@react-native-community/slider'
+import { Colors, Spacing, Radii, FontSizes } from '../constants/theme'
+import { usePlayerStore } from '../stores/playerStore'
+import { Thumbnail } from '../components/Thumbnail'
+import { Text } from '../components/Text'
+import { IconButton } from '../components/IconButton'
+import { SongRow } from '../components/SongRow'
+import { formatDuration } from '../utils/format'
+import { useFavorites } from '../hooks/useFavorites'
+import { useToastStore } from '../stores/toastStore'
+import type { NativeStackScreenProps } from '@react-navigation/native-stack'
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window')
+const ART_SIZE = Math.min(SCREEN_WIDTH - Spacing['2xl'] * 2, 320)
+
+type Props = NativeStackScreenProps<any, 'FullPlayer'>
+
+export function FullPlayerScreen({ navigation }: Props) {
+  const insets = useSafeAreaInsets()
+  const {
+    queue, currentIndex, isPlaying, currentTime, volume, isMuted,
+    shuffle, repeat, isQueueVisible,
+    togglePlayPause, playNext, playPrev, seek, setVolume, toggleMute,
+    toggleShuffle, cycleRepeat, removeFromQueue, jumpToIndex, clearQueue,
+    toggleQueueVisible,
+  } = usePlayerStore()
+
+  const track = currentIndex >= 0 ? queue[currentIndex] : null
+  const pushToast = useToastStore((s) => s.pushToast)
+
+  const { isFavorited, toggleFavorite } = useFavorites(
+    track?.video_id ?? '',
+    track
+      ? { title: track.title, channel: track.channel, thumbnail_url: track.thumbnail_url, duration: track.duration }
+      : undefined
+  )
+
+  const handleFavorite = useCallback(async () => {
+    if (!track) return
+    await toggleFavorite()
+    pushToast('success', isFavorited ? 'Removed from favorites' : 'Added to favorites')
+  }, [track, isFavorited, toggleFavorite, pushToast])
+
+  const repeatIcon = repeat === 'none' ? 'repeat' : repeat === 'all' ? 'repeat' : 'repeat-one'
+
+  if (!track) return null
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <StatusBar barStyle="light-content" />
+
+      {/* Blurred background */}
+      <Image
+        source={{ uri: track.thumbnail_url }}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        blurRadius={60}
+      />
+      <View style={[StyleSheet.absoluteFill, styles.overlay]} />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={8}>
+          <MaterialIcons name="keyboard-arrow-down" size={28} color={Colors.textPrimary} />
+        </TouchableOpacity>
+        <Text size="xs" weight="semibold" variant="tertiary" style={styles.headerTitle}>
+          NOW PLAYING
+        </Text>
+        <TouchableOpacity onPress={toggleQueueVisible} hitSlop={8}>
+          <MaterialIcons
+            name="queue-music"
+            size={24}
+            color={isQueueVisible ? Colors.accent : Colors.textTertiary}
+          />
+        </TouchableOpacity>
+      </View>
+
+      {isQueueVisible ? (
+        /* Queue view */
+        <ScrollView style={styles.queueScroll} contentContainerStyle={styles.queueContent}>
+          <View style={styles.queueHeader}>
+            <Text weight="semibold">Queue ({queue.length})</Text>
+            {queue.length > 0 && (
+              <TouchableOpacity onPress={() => { clearQueue(); navigation.goBack() }}>
+                <Text variant="danger" size="sm">Clear</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          {queue.map((t, i) => (
+            <SongRow
+              key={t.tempId}
+              song={t}
+              isCurrent={i === currentIndex}
+              onPress={() => jumpToIndex(i)}
+            />
+          ))}
+        </ScrollView>
+      ) : (
+        /* Player view */
+        <ScrollView
+          contentContainerStyle={styles.playerContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Artwork */}
+          <View style={styles.artContainer}>
+            <Image
+              source={{ uri: track.thumbnail_url }}
+              style={styles.art}
+              contentFit="cover"
+            />
+          </View>
+
+          {/* Track info + favorite */}
+          <View style={styles.trackInfo}>
+            <View style={{ flex: 1 }}>
+              <Text size="xl" weight="semibold" numberOfLines={2} style={styles.title}>
+                {track.title}
+              </Text>
+              <Text variant="secondary" size="md" numberOfLines={1}>
+                {track.channel}
+              </Text>
+            </View>
+            <IconButton onPress={handleFavorite}>
+              <MaterialIcons
+                name={isFavorited ? 'favorite' : 'favorite-border'}
+                size={26}
+                color={isFavorited ? Colors.accent : Colors.textSecondary}
+              />
+            </IconButton>
+          </View>
+
+          {/* Seek slider */}
+          <View style={styles.seekRow}>
+            <Slider
+              style={styles.slider}
+              minimumValue={0}
+              maximumValue={track.duration || 1}
+              value={currentTime}
+              minimumTrackTintColor={Colors.accent}
+              maximumTrackTintColor={Colors.borderDefault}
+              thumbTintColor={Colors.accent}
+              onSlidingComplete={seek}
+            />
+            <View style={styles.timeRow}>
+              <Text variant="tertiary" size="xs" style={styles.mono}>
+                {formatDuration(Math.floor(currentTime))}
+              </Text>
+              <Text variant="tertiary" size="xs" style={styles.mono}>
+                {formatDuration(track.duration)}
+              </Text>
+            </View>
+          </View>
+
+          {/* Transport controls */}
+          <View style={styles.transport}>
+            <IconButton onPress={toggleShuffle}>
+              <MaterialIcons
+                name="shuffle"
+                size={22}
+                color={shuffle ? Colors.accent : Colors.textTertiary}
+              />
+            </IconButton>
+            <IconButton onPress={playPrev}>
+              <MaterialIcons name="skip-previous" size={30} color={Colors.textPrimary} />
+            </IconButton>
+            <TouchableOpacity
+              onPress={togglePlayPause}
+              style={styles.playBtn}
+              activeOpacity={0.8}
+            >
+              <MaterialIcons
+                name={isPlaying ? 'pause' : 'play-arrow'}
+                size={36}
+                color={Colors.accentInk}
+              />
+            </TouchableOpacity>
+            <IconButton onPress={playNext}>
+              <MaterialIcons name="skip-next" size={30} color={Colors.textPrimary} />
+            </IconButton>
+            <IconButton onPress={cycleRepeat}>
+              <MaterialIcons
+                name={repeatIcon}
+                size={22}
+                color={repeat !== 'none' ? Colors.accent : Colors.textTertiary}
+              />
+            </IconButton>
+          </View>
+
+          {/* Volume */}
+          <View style={styles.volumeRow}>
+            <IconButton onPress={toggleMute}>
+              <MaterialIcons
+                name={isMuted || volume === 0 ? 'volume-off' : volume < 0.5 ? 'volume-down' : 'volume-up'}
+                size={20}
+                color={Colors.textTertiary}
+              />
+            </IconButton>
+            <Slider
+              style={styles.volumeSlider}
+              minimumValue={0}
+              maximumValue={1}
+              value={isMuted ? 0 : volume}
+              minimumTrackTintColor={Colors.accent}
+              maximumTrackTintColor={Colors.borderDefault}
+              thumbTintColor={Colors.accent}
+              onValueChange={setVolume}
+            />
+          </View>
+        </ScrollView>
+      )}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: Colors.bgBase,
+  },
+  overlay: {
+    backgroundColor: 'rgba(19,16,14,0.82)',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+    borderColor: Colors.borderSubtle,
+    zIndex: 1,
+  },
+  headerTitle: {
+    letterSpacing: 1.2,
+  },
+  playerContent: {
+    alignItems: 'center',
+    paddingHorizontal: Spacing.xl,
+    paddingBottom: Spacing['3xl'],
+    gap: Spacing.xl,
+  },
+  artContainer: {
+    marginTop: Spacing.xl,
+    borderRadius: Radii.lg,
+    overflow: 'hidden',
+    ...{
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.6,
+      shadowRadius: 24,
+      elevation: 12,
+    },
+  },
+  art: {
+    width: ART_SIZE,
+    height: ART_SIZE,
+    borderRadius: Radii.lg,
+  },
+  trackInfo: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  title: { marginBottom: 4 },
+  seekRow: { width: '100%' },
+  slider: { width: '100%', height: 40 },
+  timeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: -8,
+  },
+  mono: { fontVariant: ['tabular-nums'] },
+  transport: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    paddingHorizontal: Spacing.sm,
+  },
+  playBtn: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: Colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: Colors.accent,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.5,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  volumeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    gap: Spacing.sm,
+  },
+  volumeSlider: { flex: 1, height: 40 },
+  // Queue
+  queueScroll: { flex: 1, zIndex: 1 },
+  queueContent: { paddingBottom: Spacing['3xl'] },
+  queueHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+    borderColor: Colors.borderSubtle,
+  },
+})

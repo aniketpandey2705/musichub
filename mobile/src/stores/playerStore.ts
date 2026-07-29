@@ -1,0 +1,294 @@
+/**
+ * Player store — React Native version using expo-audio (SDK 57).
+ *
+ * Architecture mirrors the web app's playerStore, adapted for expo-audio's
+ * imperative API. The AudioPlayer instance is a module singleton (created once).
+ *
+ * Lock-screen controls: Expo Go does not support full native media sessions
+ * without a custom dev client. Basic in-app playback is fully functional.
+ * Full lock-screen controls are a follow-up requiring a custom build.
+ */
+import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { useAudioPlayer, AudioPlayer, useAudioPlayerStatus } from 'expo-audio'
+import { getProxyStreamUrl, playerApi } from '../api/player'
+
+export type RepeatMode = 'none' | 'one' | 'all'
+export type TrackStatus = 'loading' | 'ready' | 'error'
+
+export interface Track {
+  tempId: string
+  video_id: string
+  title: string
+  channel: string
+  thumbnail_url: string
+  duration: number
+  audioUrl: string
+}
+
+interface PlayerState {
+  queue: Track[]
+  currentIndex: number
+  isPlaying: boolean
+  currentTime: number
+  duration: number
+  volume: number
+  isMuted: boolean
+  shuffle: boolean
+  repeat: RepeatMode
+  isFullPlayerOpen: boolean
+  isQueueVisible: boolean
+
+  // Actions
+  playTrack: (song: Omit<Track, 'tempId' | 'audioUrl'>) => Promise<void>
+  addToQueue: (song: Omit<Track, 'tempId' | 'audioUrl'>) => void
+  jumpToIndex: (i: number) => void
+  playNext: () => void
+  playPrev: () => void
+  togglePlayPause: () => void
+  seek: (t: number) => void
+  setVolume: (v: number) => void
+  toggleMute: () => void
+  toggleShuffle: () => void
+  cycleRepeat: () => void
+  removeFromQueue: (i: number) => void
+  moveQueueItem: (from: number, to: number) => void
+  clearQueue: () => void
+  openFullPlayer: () => void
+  closeFullPlayer: () => void
+  toggleQueueVisible: () => void
+  // Internal setters driven by the audio player hook
+  _setCurrentTime: (t: number) => void
+  _setIsPlaying: (v: boolean) => void
+  _onTrackEnded: () => void
+}
+
+// Module-level reference to the player instance — set by the hook bridge component
+let _playerRef: AudioPlayer | null = null
+
+export function setPlayerRef(player: AudioPlayer) {
+  _playerRef = player
+}
+
+function makeTrack(song: Omit<Track, 'tempId' | 'audioUrl'>): Track {
+  return {
+    ...song,
+    tempId: `${Date.now()}-${Math.random()}`,
+    audioUrl: getProxyStreamUrl(song.video_id),
+  }
+}
+
+export const usePlayerStore = create<PlayerState>()(
+  persist(
+    (set, get) => ({
+      queue: [],
+      currentIndex: -1,
+      isPlaying: false,
+      currentTime: 0,
+      duration: 0,
+      volume: 0.8,
+      isMuted: false,
+      shuffle: false,
+      repeat: 'none',
+      isFullPlayerOpen: false,
+      isQueueVisible: false,
+
+      _setCurrentTime: (t) => set({ currentTime: t }),
+      _setIsPlaying: (v) => set({ isPlaying: v }),
+
+      _onTrackEnded: () => {
+        const { queue, currentIndex, repeat, shuffle } = get()
+        if (repeat === 'one') {
+          _playerRef?.seekTo(0)
+          _playerRef?.play()
+          return
+        }
+        if (shuffle) {
+          const indices = queue.map((_, i) => i).filter((i) => i !== currentIndex)
+          if (indices.length > 0) {
+            get().jumpToIndex(indices[Math.floor(Math.random() * indices.length)])
+          }
+          return
+        }
+        const next = currentIndex + 1
+        if (next < queue.length) {
+          get().jumpToIndex(next)
+        } else if (repeat === 'all' && queue.length > 0) {
+          get().jumpToIndex(0)
+        } else {
+          set({ isPlaying: false })
+        }
+      },
+
+      playTrack: async (song) => {
+        const existing = get().queue.findIndex((t) => t.video_id === song.video_id)
+        if (existing >= 0) {
+          get().jumpToIndex(existing)
+          return
+        }
+        const track = makeTrack(song)
+        const newIndex = get().queue.length
+        set((s) => ({ queue: [...s.queue, track], currentIndex: newIndex, currentTime: 0 }))
+        if (_playerRef) {
+          _playerRef.replace({ uri: track.audioUrl })
+          _playerRef.play()
+        }
+        set({ isPlaying: true })
+        // Record history in background
+        playerApi.startPlay({
+          video_id: song.video_id,
+          title: song.title,
+          channel: song.channel,
+          thumbnail_url: song.thumbnail_url,
+          duration: song.duration,
+        }).catch(console.warn)
+      },
+
+      addToQueue: (song) => {
+        const track = makeTrack(song)
+        set((s) => {
+          const queue = [...s.queue, track]
+          // If nothing was playing, start this track
+          if (s.currentIndex < 0) {
+            if (_playerRef) {
+              _playerRef.replace({ uri: track.audioUrl })
+              _playerRef.play()
+            }
+            return { queue, currentIndex: 0, isPlaying: true }
+          }
+          return { queue }
+        })
+      },
+
+      jumpToIndex: (i) => {
+        const { queue, currentIndex } = get()
+        const track = queue[i]
+        if (!track) return
+        if (i === currentIndex) {
+          if (_playerRef?.playing === false) _playerRef.play()
+          return
+        }
+        if (_playerRef) {
+          _playerRef.replace({ uri: track.audioUrl })
+          _playerRef.play()
+        }
+        set({ currentIndex: i, currentTime: 0, isPlaying: true })
+      },
+
+      playNext: () => {
+        const { queue, currentIndex, shuffle } = get()
+        if (!queue.length) return
+        const next = shuffle
+          ? Math.floor(Math.random() * queue.length)
+          : (currentIndex + 1) % queue.length
+        get().jumpToIndex(next)
+      },
+
+      playPrev: () => {
+        const { currentTime, currentIndex, queue } = get()
+        if (!queue.length) return
+        if (currentTime > 3) {
+          _playerRef?.seekTo(0)
+          set({ currentTime: 0 })
+          return
+        }
+        get().jumpToIndex((currentIndex - 1 + queue.length) % queue.length)
+      },
+
+      togglePlayPause: () => {
+        const { isPlaying, queue, currentIndex } = get()
+        const track = queue[currentIndex]
+        if (!track) return
+        if (isPlaying) {
+          _playerRef?.pause()
+        } else {
+          _playerRef?.play()
+        }
+      },
+
+      seek: (t) => {
+        _playerRef?.seekTo(t)
+        set({ currentTime: t })
+      },
+
+      setVolume: (v) => {
+        const clamped = Math.max(0, Math.min(1, v))
+        if (_playerRef) _playerRef.volume = clamped
+        set({ volume: clamped, isMuted: clamped === 0 })
+      },
+
+      toggleMute: () => {
+        const { isMuted } = get()
+        if (_playerRef) _playerRef.muted = !isMuted
+        set({ isMuted: !isMuted })
+      },
+
+      toggleShuffle: () => set((s) => ({ shuffle: !s.shuffle })),
+
+      cycleRepeat: () =>
+        set((s) => ({
+          repeat:
+            s.repeat === 'none' ? 'all' : s.repeat === 'all' ? 'one' : 'none',
+        })),
+
+      removeFromQueue: (i) => {
+        const { queue, currentIndex } = get()
+        const newQueue = queue.filter((_, idx) => idx !== i)
+        let newIndex = currentIndex
+        if (i < currentIndex) {
+          newIndex -= 1
+        } else if (i === currentIndex) {
+          _playerRef?.pause()
+          newIndex = Math.min(currentIndex, newQueue.length - 1)
+          if (newIndex >= 0 && newQueue[newIndex]) {
+            const next = newQueue[newIndex]
+            if (_playerRef) {
+              _playerRef.replace({ uri: next.audioUrl })
+              _playerRef.play()
+            }
+          }
+        }
+        set({ queue: newQueue, currentIndex: newIndex })
+      },
+
+      moveQueueItem: (from, to) => {
+        set((s) => {
+          if (
+            from === to || from < 0 || to < 0 ||
+            from >= s.queue.length || to >= s.queue.length
+          ) return {}
+          const queue = [...s.queue]
+          const [item] = queue.splice(from, 1)
+          queue.splice(to, 0, item)
+          let currentIndex = s.currentIndex
+          if (s.currentIndex === from) currentIndex = to
+          else if (from < s.currentIndex && to >= s.currentIndex) currentIndex -= 1
+          else if (from > s.currentIndex && to <= s.currentIndex) currentIndex += 1
+          return { queue, currentIndex }
+        })
+      },
+
+      clearQueue: () => {
+        _playerRef?.pause()
+        set({ queue: [], currentIndex: -1, isPlaying: false, currentTime: 0 })
+      },
+
+      openFullPlayer: () => set({ isFullPlayerOpen: true }),
+      closeFullPlayer: () => set({ isFullPlayerOpen: false }),
+      toggleQueueVisible: () => set((s) => ({ isQueueVisible: !s.isQueueVisible })),
+    }),
+    {
+      name: 'musichub-player-mobile',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (s) => ({
+        queue: s.queue,
+        currentIndex: s.currentIndex,
+        volume: s.volume,
+        isMuted: s.isMuted,
+        shuffle: s.shuffle,
+        repeat: s.repeat,
+      }),
+    }
+  )
+)
