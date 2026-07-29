@@ -10,6 +10,8 @@ interface SearchResultsProps {
   error: Error | null
 }
 
+import { SearchX, AlertCircle } from 'lucide-react'
+
 export function SearchResults({
   results,
   query,
@@ -19,6 +21,7 @@ export function SearchResults({
   if (error) {
     return (
       <EmptyState
+        icon={<AlertCircle className="h-10 w-10 text-danger/80" />}
         title="Search failed"
         description={error.message}
       />
@@ -39,10 +42,13 @@ export function SearchResults({
 
   if (results.length === 0) {
     return (
-      <EmptyState
-        title={`No results for "${query}"`}
-        description="Try a different search term."
-      />
+      <div className="pt-12">
+        <EmptyState
+          icon={<SearchX className="h-10 w-10 opacity-50" />}
+          title={`No results for "${query}"`}
+          description="Try a different search term."
+        />
+      </div>
     )
   }
 

@@ -14,6 +14,8 @@ from app.services.download_service import (
     get_download_status,
     get_file_path,
 )
+from app.api.deps import get_current_user
+from app.models.models import User
 
 router = APIRouter(prefix="/download", tags=["download"])
 
@@ -21,10 +23,11 @@ router = APIRouter(prefix="/download", tags=["download"])
 @router.post("", response_model=DownloadStatus)
 async def start_download(
     request: DownloadRequest,
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> DownloadStatus:
-    download_id = await enqueue_download(request, db)
-    status = await get_download_status(download_id, db)
+    download_id = await enqueue_download(request, db, user.id)
+    status = await get_download_status(download_id, db, user.id)
     if not status:
         raise HTTPException(status_code=500, detail="Failed to create download")
     return status
@@ -33,9 +36,10 @@ async def start_download(
 @router.get("/{download_id}/status", response_model=DownloadStatus)
 async def poll_status(
     download_id: str,
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> DownloadStatus:
-    status = await get_download_status(download_id, db)
+    status = await get_download_status(download_id, db, user.id)
     if not status:
         raise HTTPException(status_code=404, detail="Download not found")
     return status
@@ -44,13 +48,14 @@ async def poll_status(
 @router.get("/{download_id}/stream")
 async def stream_progress(
     download_id: str,
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     """Server-Sent Events stream for real-time download progress."""
 
     async def _generator() -> AsyncGenerator[str, None]:
         while True:
-            status = await get_download_status(download_id, db)
+            status = await get_download_status(download_id, db, user.id)
             if not status:
                 yield f"data: {json.dumps({'error': 'not_found'})}\n\n"
                 break
@@ -73,9 +78,10 @@ async def stream_progress(
 @router.delete("/{download_id}")
 async def cancel(
     download_id: str,
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    cancelled = await cancel_download(download_id, db)
+    cancelled = await cancel_download(download_id, db, user.id)
     if not cancelled:
         raise HTTPException(
             status_code=404,
@@ -87,9 +93,10 @@ async def cancel(
 @router.get("/{download_id}/file")
 async def get_file(
     download_id: str,
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> FileResponse:
-    file_path = await get_file_path(download_id, db)
+    file_path = await get_file_path(download_id, db, user.id)
     if not file_path:
         raise HTTPException(status_code=404, detail="File not found or download incomplete")
     media_type = (

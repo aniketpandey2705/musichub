@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     DOWNLOADS_DIR: str = "./downloads"
     MAX_CONCURRENT_DOWNLOADS: int = 3
     CORS_ORIGINS: List[str] = ["http://localhost:5173", "http://localhost:3000"]
+    SECRET_KEY: str = "super-secret-development-key-change-in-prod"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_DAYS: int = 30
 
     class Config:
         env_file = ".env"

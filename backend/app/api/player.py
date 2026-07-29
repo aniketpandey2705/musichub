@@ -1,14 +1,15 @@
-import asyncio
-import json
-from typing import AsyncGenerator
-
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse, StreamingResponse
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.schemas.player import PlayRequest, PlayStatus
-from app.services.player_service import enqueue_play, get_play_status, get_play_file
+from app.services.player_service import record_play
+from app.downloader.ytdlp_client import get_stream_url
+from app.api.deps import get_current_user
+from app.models.models import User
+from app.utils.logger import logger
 
 router = APIRouter(prefix="/player", tags=["player"])
 
@@ -16,84 +17,65 @@ router = APIRouter(prefix="/player", tags=["player"])
 @router.post("", response_model=PlayStatus)
 async def play(
     request: PlayRequest,
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> PlayStatus:
-    """Enqueue a track for playback. Returns immediately with pending status."""
-    play_id = await enqueue_play(request, db)
-    status = await get_play_status(play_id, db)
-    if not status:
-        raise HTTPException(status_code=500, detail="Failed to create play session")
-    return status
-
-
-@router.get("/{play_id}/status", response_model=PlayStatus)
-async def play_status(
-    play_id: str,
-    db: AsyncSession = Depends(get_db),
-) -> PlayStatus:
-    """Poll download progress for a play session."""
-    status = await get_play_status(play_id, db)
-    if not status:
-        raise HTTPException(status_code=404, detail="Play session not found")
-    return status
-
-
-@router.get("/{play_id}/stream")
-async def stream_play_progress(
-    play_id: str,
-    db: AsyncSession = Depends(get_db),
-) -> StreamingResponse:
-    """Server-Sent Events stream for real-time playback preparation progress."""
-
-    async def _generator() -> AsyncGenerator[str, None]:
-        while True:
-            status = await get_play_status(play_id, db)
-            if not status:
-                yield f"data: {json.dumps({'error': 'not_found'})}\n\n"
-                break
-            yield f"data: {status.model_dump_json()}\n\n"
-            if status.status in ("ready", "error", "cancelled"):
-                break
-            await asyncio.sleep(0.5)
-
-    return StreamingResponse(
-        _generator(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-        },
+    """Record a play session for history. Frontend will then directly hit /stream/{video_id}"""
+    await record_play(request, db, user.id)
+    return PlayStatus(
+        id="stream",
+        video_id=request.video_id,
+        title=request.title,
+        channel=request.channel,
+        thumbnail_url=request.thumbnail_url,
+        duration=request.duration,
+        session_date="",
+        status="ready",
+        progress=100.0,
+        error_message=None,
+        created_at=None,
     )
 
 
-@router.get("/{play_id}/file")
-async def play_file(
-    play_id: str,
-    db: AsyncSession = Depends(get_db),
-) -> FileResponse:
-    """Stream the audio file for a completed play session."""
-    file_path = await get_play_file(play_id, db)
-    if not file_path:
-        raise HTTPException(
-            status_code=404,
-            detail="Audio file not ready or not found. Check status first.",
-        )
+@router.get("/stream/{video_id}")
+async def stream_audio(
+    video_id: str,
+    request: Request,
+):
+    """Proxy the audio stream from YouTube."""
+    stream_url = await get_stream_url(video_id)
+    if not stream_url:
+        raise HTTPException(status_code=404, detail="Could not resolve audio stream")
 
-    suffix = file_path.suffix.lower()
-    media_map = {
-        ".mp3": "audio/mpeg",
-        ".m4a": "audio/mp4",
-        ".webm": "audio/webm",
-        ".ogg": "audio/ogg",
-        ".opus": "audio/ogg",
-        ".aac": "audio/aac",
-    }
-    media_type = media_map.get(suffix, "audio/webm")
+    headers = {}
+    range_header = request.headers.get("Range")
+    if range_header:
+        headers["Range"] = range_header
 
-    return FileResponse(
-        path=str(file_path),
-        filename=file_path.name,
-        media_type=media_type,
-        headers={"Accept-Ranges": "bytes"},
+    client = httpx.AsyncClient()
+    
+    # We use build_request and send with stream=True
+    req = client.build_request("GET", stream_url, headers=headers)
+    resp = await client.send(req, stream=True)
+
+    if resp.status_code not in (200, 206):
+        await resp.aclose()
+        raise HTTPException(status_code=resp.status_code, detail="Failed to fetch audio stream")
+
+    async def _stream_generator():
+        try:
+            async for chunk in resp.aiter_bytes(chunk_size=8192):
+                yield chunk
+        finally:
+            await resp.aclose()
+
+    response_headers = {}
+    for key in ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"]:
+        if key in resp.headers:
+            response_headers[key] = resp.headers[key]
+
+    return StreamingResponse(
+        _stream_generator(),
+        status_code=resp.status_code,
+        headers=response_headers,
     )

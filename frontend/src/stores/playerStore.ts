@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { getPlayFileUrl, getPlayStreamUrl, startPlay } from '@/api/player'
+import { getProxyStreamUrl, startPlay } from '@/api/player'
 import type { PlayRequest } from '@/api/player'
 
 export const audio = new Audio()
@@ -72,10 +72,10 @@ function createTrack(song: PlayRequest): Track {
     channel: song.channel,
     thumbnail_url: song.thumbnail_url,
     duration: song.duration,
-    status: 'loading',
-    audioUrl: null,
+    status: 'ready', // Ready immediately since we stream
+    audioUrl: getProxyStreamUrl(song.video_id),
     errorMessage: null,
-    loadProgress: 0,
+    loadProgress: 100,
   }
 }
 
@@ -124,32 +124,36 @@ export const usePlayerStore = create<PlayerStore>()(
         const newIndex = get().queue.length
         audio.pause()
         set((s) => ({ queue: [...s.queue, track], currentIndex: newIndex, isPlaying: false, currentTime: 0 }))
+        
+        // Start playback immediately from stream proxy
+        if (!isSameSrc(audio.src, track.audioUrl!)) audio.src = track.audioUrl!
+        audio.play().catch(console.error)
+        set({ isPlaying: true })
+
         try {
+          // Record history in the background
           const resp = await startPlay(song)
           set((s) => ({ queue: s.queue.map((t) => (t.tempId === track.tempId ? { ...t, playId: resp.id } : t)) }))
-          streamPlay(track.tempId, resp.id, set, get)
         } catch (err) {
-          set((s) => ({
-            queue: s.queue.map((t) =>
-              t.tempId === track.tempId ? { ...t, status: 'error', errorMessage: String(err) } : t
-            ),
-          }))
+          // We don't mark as error if playback is working, this is just history tracking
+          console.error("Failed to record play history", err)
         }
       },
 
       addToQueue: async (song) => {
         const track = createTrack(song)
         set((s) => ({ queue: [...s.queue, track] }))
+        // If nothing is playing, play this song
+        if (get().queue.length === 1) {
+          get().jumpToIndex(0)
+        }
+        
         try {
+          // Record history in the background (we could delay this until playback actually starts)
           const resp = await startPlay(song)
           set((s) => ({ queue: s.queue.map((t) => (t.tempId === track.tempId ? { ...t, playId: resp.id } : t)) }))
-          streamPlay(track.tempId, resp.id, set, get)
         } catch (err) {
-          set((s) => ({
-            queue: s.queue.map((t) =>
-              t.tempId === track.tempId ? { ...t, status: 'error', errorMessage: String(err) } : t
-            ),
-          }))
+          console.error("Failed to record play history", err)
         }
       },
 
@@ -257,12 +261,7 @@ export const usePlayerStore = create<PlayerStore>()(
     {
       name: 'musichub-player',
       partialize: (s) => ({
-        queue: s.queue.map((track) => ({
-          ...track,
-          status: track.status === 'ready' ? 'ready' : 'error',
-          errorMessage: track.status === 'ready' ? null : 'Playback preparation was interrupted. Start the track again.',
-          loadProgress: track.status === 'ready' ? 100 : track.loadProgress,
-        })),
+        queue: s.queue,
         currentIndex: s.currentIndex,
         volume: s.volume,
         isMuted: s.isMuted,
@@ -272,48 +271,3 @@ export const usePlayerStore = create<PlayerStore>()(
     }
   )
 )
-
-function streamPlay(
-  tempId: string,
-  playId: string,
-  set: (fn: (s: PlayerStore) => Partial<PlayerStore>) => void,
-  get: () => PlayerStore
-): void {
-  const source = new EventSource(getPlayStreamUrl(playId))
-  source.onmessage = (event) => {
-    try {
-      const status = JSON.parse(event.data)
-      const isReady = status.status === 'ready'
-      const isError = status.status === 'error' || status.status === 'cancelled'
-      set((s) => ({
-        queue: s.queue.map((t) =>
-          t.tempId === tempId
-            ? {
-                ...t,
-                status: isReady ? 'ready' : isError ? 'error' : 'loading',
-                loadProgress: status.progress,
-                errorMessage: status.error_message ?? null,
-                audioUrl: isReady ? getPlayFileUrl(playId) : null,
-              }
-            : t
-        ),
-      }))
-      if (isReady) {
-        source.close()
-        const { queue, currentIndex } = get()
-        const current = queue[currentIndex]
-        if (current?.tempId === tempId) {
-          const url = getPlayFileUrl(playId)
-          if (!isSameSrc(audio.src, url)) audio.src = url
-          audio.play().catch(console.error)
-          set(() => ({ isPlaying: true }))
-        }
-      } else if (isError) {
-        source.close()
-      }
-    } catch {
-      source.close()
-    }
-  }
-  source.onerror = () => source.close()
-}

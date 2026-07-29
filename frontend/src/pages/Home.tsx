@@ -10,6 +10,7 @@ import { useLibraryStore } from '@/stores/libraryStore'
 import { usePlayerStore } from '@/stores/playerStore'
 import { formatDuration } from '@/utils/format'
 import { useDownloadStore } from '@/stores/downloadStore'
+import { getPlayHistory } from '@/api/history'
 
 export function Home() {
   const [activeQuery, setActiveQuery] = useState('')
@@ -62,7 +63,11 @@ export function Home() {
 function HomeResting({ onSearch }: { onSearch: (q: string) => void }) {
   const favorites = useLibraryStore((s) => s.favorites)
   const { playTrack } = usePlayerStore()
-  const { openModal } = useDownloadStore()
+  
+  const { data: recentPlays = [] } = useQuery({
+    queryKey: ['recentPlays'],
+    queryFn: () => getPlayHistory(6),
+  })
 
   const quickSearches = [
     'Lo-fi hip hop',
@@ -151,8 +156,52 @@ function HomeResting({ onSearch }: { onSearch: (q: string) => void }) {
         </section>
       )}
 
+      {/* Recently Played */}
+      {recentPlays.length > 0 && (
+        <section>
+          <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-text-tertiary">
+            Recently Played
+          </h2>
+          <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">
+            {recentPlays.map((track) => (
+              <button
+                key={track.id}
+                type="button"
+                onClick={() =>
+                  playTrack({
+                    video_id: track.video_id,
+                    title: track.title,
+                    channel: track.channel,
+                    thumbnail_url: track.thumbnail_url,
+                    duration: track.duration,
+                  })
+                }
+                className="group flex items-center gap-3 rounded-md border border-border-subtle bg-bg-surface px-3 py-2.5 text-left transition-colors hover:border-border-default hover:bg-bg-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+              >
+                <div className="relative h-9 w-9 flex-shrink-0 overflow-hidden rounded bg-bg-overlay">
+                  <img
+                    src={track.thumbnail_url}
+                    alt=""
+                    className="h-full w-full object-cover"
+                    loading="lazy"
+                    onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')}
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+                    <Disc3 className="h-4 w-4 text-white" aria-hidden="true" />
+                  </div>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-medium text-text-primary">{track.title}</p>
+                  <p className="truncate text-2xs text-text-tertiary">{formatDuration(track.duration)}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Getting started hint — shown until first search */}
-      {favorites.length === 0 && (
+      {favorites.length === 0 && recentPlays.length === 0 && (
         <section className="rounded-lg border border-border-subtle bg-bg-surface p-5">
           <div className="flex items-start gap-4">
             <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">

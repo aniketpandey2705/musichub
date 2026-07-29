@@ -6,20 +6,40 @@ import { Favorites } from '@/pages/Favorites'
 import { Playlists } from '@/pages/Playlists'
 import { Downloads } from '@/pages/Downloads'
 import { Settings } from '@/pages/Settings'
+import { Login } from '@/pages/Login'
+import { Signup } from '@/pages/Signup'
+import { ProtectedRoute } from '@/components/ProtectedRoute'
+import { useAuthStore } from '@/stores/authStore'
+import { useEffect } from 'react'
 
 export default function App() {
+  const checkSession = useAuthStore(state => state.checkSession)
+
+  useEffect(() => {
+    checkSession()
+  }, [checkSession])
+
   return (
     <BrowserRouter>
-      <Layout>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/favorites" element={<Favorites />} />
-          <Route path="/playlists" element={<Playlists />} />
-          <Route path="/downloads" element={<Downloads />} />
-          <Route path="/history" element={<History />} />
-          <Route path="/settings" element={<Settings />} />
-        </Routes>
-      </Layout>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        
+        <Route path="/*" element={
+          <ProtectedRoute>
+            <Layout>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/favorites" element={<Favorites />} />
+                <Route path="/playlists" element={<Playlists />} />
+                <Route path="/downloads" element={<Downloads />} />
+                <Route path="/history" element={<History />} />
+                <Route path="/settings" element={<Settings />} />
+              </Routes>
+            </Layout>
+          </ProtectedRoute>
+        } />
+      </Routes>
     </BrowserRouter>
   )
 }

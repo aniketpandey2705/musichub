@@ -184,11 +184,12 @@ async def _process_download(download_id: str) -> None:
 
 
 async def enqueue_download(
-    request: DownloadRequest, db: AsyncSession
+    request: DownloadRequest, db: AsyncSession, user_id: int
 ) -> str:
     download_id = str(uuid.uuid4())
     download = Download(
         id=download_id,
+        user_id=user_id,
         video_id=request.video_id,
         title=request.title,
         channel=request.channel,
@@ -210,10 +211,10 @@ async def enqueue_download(
 
 
 async def get_download_status(
-    download_id: str, db: AsyncSession
+    download_id: str, db: AsyncSession, user_id: int
 ) -> Optional[DownloadStatus]:
     result = await db.execute(
-        select(Download).where(Download.id == download_id)
+        select(Download).where(Download.id == download_id, Download.user_id == user_id)
     )
     download = result.scalar_one_or_none()
     if not download:
@@ -245,11 +246,11 @@ async def get_download_status(
 
 
 async def cancel_download(
-    download_id: str, db: AsyncSession
+    download_id: str, db: AsyncSession, user_id: int
 ) -> bool:
     _cancel_tokens[download_id] = True
     result = await db.execute(
-        select(Download).where(Download.id == download_id)
+        select(Download).where(Download.id == download_id, Download.user_id == user_id)
     )
     download = result.scalar_one_or_none()
     if download and download.status in ("pending", "downloading"):
@@ -261,10 +262,10 @@ async def cancel_download(
 
 
 async def get_file_path(
-    download_id: str, db: AsyncSession
+    download_id: str, db: AsyncSession, user_id: int
 ) -> Optional[Path]:
     result = await db.execute(
-        select(Download).where(Download.id == download_id)
+        select(Download).where(Download.id == download_id, Download.user_id == user_id)
     )
     download = result.scalar_one_or_none()
     if not download or download.status != "done" or not download.file_path:

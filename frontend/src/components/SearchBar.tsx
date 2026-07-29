@@ -78,7 +78,7 @@ export function SearchBar({ onSearch, isLoading = false, filters, onFiltersChang
           <button
             type="button"
             onClick={handleClear}
-            className="absolute right-2 top-1/2 flex min-h-8 min-w-8 -translate-y-1/2 items-center justify-center rounded text-text-tertiary transition-colors hover:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="absolute right-2 top-1/2 flex min-h-8 min-w-8 -translate-y-1/2 items-center justify-center rounded text-text-tertiary transition-all active:scale-95 hover:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             aria-label="Clear search"
           >
             <X className="h-4 w-4" />

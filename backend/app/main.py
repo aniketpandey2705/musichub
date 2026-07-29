@@ -10,7 +10,6 @@ from app.config import settings
 from app.database import init_db
 from app.services.cleanup_service import schedule_cleanup
 from app.services.download_service import reconcile_stale_downloads, start_worker
-from app.services.player_service import reconcile_stale_play_sessions, start_play_worker
 from app.utils.logger import logger
 
 
@@ -19,9 +18,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Starting MusicHub API...")
     await init_db()
     await reconcile_stale_downloads()
-    await reconcile_stale_play_sessions()
     await start_worker()
-    await start_play_worker()
     # Cleanup old sessions on startup, then every hour
     asyncio.create_task(schedule_cleanup())
     logger.info("Ready.")

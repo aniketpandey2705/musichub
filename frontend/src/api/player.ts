@@ -16,10 +16,10 @@ export interface PlayStatusResponse {
   thumbnail_url: string
   duration: number
   session_date: string
-  status: string // pending | downloading | converting | ready | error
+  status: string
   progress: number
   error_message: string | null
-  created_at: string
+  created_at: string | null
 }
 
 export async function startPlay(request: PlayRequest): Promise<PlayStatusResponse> {
@@ -27,15 +27,6 @@ export async function startPlay(request: PlayRequest): Promise<PlayStatusRespons
   return data
 }
 
-export async function getPlayStatus(id: string): Promise<PlayStatusResponse> {
-  const { data } = await apiClient.get<PlayStatusResponse>(`/player/${id}/status`)
-  return data
-}
-
-export function getPlayFileUrl(id: string): string {
-  return `/api/v1/player/${id}/file`
-}
-
-export function getPlayStreamUrl(id: string): string {
-  return `/api/v1/player/${id}/stream`
+export function getProxyStreamUrl(videoId: string): string {
+  return `/api/v1/player/stream/${videoId}`
 }

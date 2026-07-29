@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Tooltip } from './Tooltip'
 import {
   ChevronDown,
   ChevronUp,
@@ -42,14 +43,15 @@ export function IconButton({
   children: ReactNode
 }) {
   return (
-    <button
-      {...props}
-      aria-label={label}
-      title={title}
-      className={`inline-flex min-h-8 min-w-8 items-center justify-center rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed [&_svg]:h-4 [&_svg]:w-4 ${className}`}
-    >
-      {children}
-    </button>
+    <Tooltip content={title} position="top">
+      <button
+        {...props}
+        aria-label={label}
+        className={`inline-flex min-h-8 min-w-8 items-center justify-center rounded-md transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:active:scale-100 [&_svg]:h-4 [&_svg]:w-4 ${className}`}
+      >
+        {children}
+      </button>
+    </Tooltip>
   )
 }
 

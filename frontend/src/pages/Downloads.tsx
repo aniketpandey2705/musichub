@@ -17,6 +17,7 @@ import { getFileUrl } from '@/api/download'
 import { useDownloadStore } from '@/stores/downloadStore'
 import { usePlayerStore } from '@/stores/playerStore'
 import { EmptyState } from '@/components/EmptyState'
+import { SongActions } from '@/components/SongActions'
 import { formatDuration, formatFileSize, formatRelativeTime } from '@/utils/format'
 import type { Download as DownloadType, HistoryItem } from '@/types'
 
@@ -216,7 +217,18 @@ function DownloadRow({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, height: 0 }}
       transition={{ duration: 0.18 }}
-      className="flex items-center gap-3 border-b border-border-subtle bg-bg-surface px-4 py-3 last:border-b-0"
+      role={isDone ? "button" : undefined}
+      tabIndex={isDone ? 0 : undefined}
+      onClick={() => isDone && onPlay && onPlay()}
+      onKeyDown={(e) => {
+        if (isDone && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault()
+          onPlay && onPlay()
+        }
+      }}
+      className={`flex items-center gap-3 border-b border-border-subtle px-4 py-2.5 transition-colors last:border-b-0 ${
+        isDone ? 'cursor-pointer hover:bg-bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60' : ''
+      }`}
     >
       {/* Thumbnail */}
       <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded bg-bg-overlay">
@@ -289,17 +301,13 @@ function DownloadRow({
       </div>
 
       {/* Actions */}
-      <div className="flex flex-shrink-0 items-center gap-1.5">
-        {isDone && onPlay && (
-          <button
-            type="button"
-            onClick={onPlay}
-            aria-label={`Play ${item.title}`}
-            title="Play"
-            className="flex h-8 w-8 items-center justify-center rounded border border-border-default bg-bg-overlay text-text-secondary transition-all hover:border-accent hover:bg-accent-muted hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-          >
-            <Play className="h-3.5 w-3.5 fill-current" />
-          </button>
+      <div className="flex flex-shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+        {isDone && (
+          <SongActions 
+            track={item} 
+            showPlay={true}
+            showDownload={false}
+          />
         )}
         {isDone && (
           <a

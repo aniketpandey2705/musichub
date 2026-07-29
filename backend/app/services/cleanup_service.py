@@ -41,27 +41,10 @@ async def cleanup_old_sessions() -> int:
         except OSError as e:
             logger.warning(f"Failed to delete session dir {session_dir}: {e}")
 
-    # Also purge DB records for deleted sessions
-    if deleted > 0:
-        await _purge_db_records(today)
-
     return deleted
 
 
-async def _purge_db_records(today: date) -> None:
-    """Remove PlayerSession records whose session_date is before today."""
-    try:
-        from app.database import AsyncSessionLocal
-        from app.models.models import PlayerSession
 
-        cutoff = today.isoformat()
-        async with AsyncSessionLocal() as db:
-            await db.execute(
-                delete(PlayerSession).where(PlayerSession.session_date < cutoff)
-            )
-            await db.commit()
-    except Exception as exc:
-        logger.warning(f"DB cleanup error: {exc}")
 
 
 async def schedule_cleanup() -> None:

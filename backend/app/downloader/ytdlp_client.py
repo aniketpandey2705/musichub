@@ -162,3 +162,26 @@ async def download_audio(
     raise FileNotFoundError(
         f"Download finished but output file not found for job {download_id}"
     )
+
+
+async def get_stream_url(video_id: str) -> Optional[str]:
+    """Resolve the direct audio stream URL without downloading."""
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    opts = {
+        "format": "bestaudio/best",
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+    }
+
+    def _extract() -> Optional[str]:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            try:
+                info = ydl.extract_info(url, download=False)
+                return info.get("url") if info else None
+            except Exception as e:
+                logger.error(f"yt-dlp extract_info error: {e}")
+                return None
+
+    loop = asyncio.get_event_loop()
+    return await loop.run_in_executor(None, _extract)

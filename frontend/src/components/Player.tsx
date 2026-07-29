@@ -6,6 +6,7 @@ import { formatDuration } from '@/utils/format'
 import { PlayerQueue } from './PlayerQueue'
 import { FullPlayer } from './FullPlayer'
 import { WaveformScrubber } from './WaveformScrubber'
+import { SongActions } from './SongActions'
 import {
   ChevronUpIcon,
   IconButton,
@@ -97,53 +98,65 @@ export function Player() {
 
       <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-border-default bg-bg-elevated/95 px-3 py-2 shadow-2xl backdrop-blur sm:px-4">
         <div className="grid min-h-[72px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[minmax(180px,260px)_minmax(260px,1fr)_minmax(140px,220px)] md:gap-4">
-          <button
-            type="button"
-            disabled={!currentTrack}
-            onClick={() => currentTrack && openFullPlayer()}
-            className="group flex min-w-0 items-center gap-3 rounded-md text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default"
-            aria-label={currentTrack ? 'Open full player' : 'No track selected'}
-          >
-            {currentTrack ? (
-              <>
-                <div className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded bg-bg-overlay">
-                  <img
-                    src={currentTrack.thumbnail_url}
-                    alt=""
-                    className="h-full w-full object-cover"
-                    onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}
-                  />
-                  {isLoading && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/60">
-                      <Spinner className="h-4 w-4 text-white" />
-                    </div>
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <p className="truncate text-sm font-medium leading-tight text-text-primary">
-                      {currentTrack.title}
-                    </p>
-                    <span className="hidden text-text-tertiary transition-colors group-hover:text-text-secondary sm:inline-flex">
-                      <ChevronUpIcon />
-                    </span>
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              disabled={!currentTrack}
+              onClick={() => currentTrack && openFullPlayer()}
+              className="group flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default"
+              aria-label={currentTrack ? 'Open full player' : 'No track selected'}
+            >
+              {currentTrack ? (
+                <>
+                  <div className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded bg-bg-overlay">
+                    <img
+                      src={currentTrack.thumbnail_url}
+                      alt=""
+                      className="h-full w-full object-cover"
+                      onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}
+                    />
+                    {isLoading && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/60">
+                        <Spinner className="h-4 w-4 text-white" />
+                      </div>
+                    )}
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-text-secondary">
-                    {isLoading
-                      ? <span className="animate-pulse-warm text-text-tertiary">Preparing track…</span>
-                      : isError
-                        ? <span className="text-danger">Load failed</span>
-                        : currentTrack.channel}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <p className="truncate text-sm font-medium leading-tight text-text-primary">
+                        {currentTrack.title}
+                      </p>
+                      <span className="hidden text-text-tertiary transition-colors group-hover:text-text-secondary sm:inline-flex">
+                        <ChevronUpIcon />
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-text-secondary">
+                      {isLoading
+                        ? <span className="animate-pulse-warm text-text-tertiary">Preparing track…</span>
+                        : isError
+                          ? <span className="text-danger">Load failed</span>
+                          : currentTrack.channel}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-text-secondary">No track selected</p>
+                  <p className="hidden text-xs text-text-tertiary sm:block">Play a search result to start listening.</p>
                 </div>
-              </>
-            ) : (
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-text-secondary">No track selected</p>
-                <p className="hidden text-xs text-text-tertiary sm:block">Play a search result to start listening.</p>
+              )}
+            </button>
+            {currentTrack && (
+              <div className="hidden lg:block ml-2">
+                <SongActions 
+                  track={currentTrack} 
+                  showPlay={false} 
+                  showQueue={false} 
+                  className="!gap-1"
+                />
               </div>
             )}
-          </button>
+          </div>
 
           <div className="col-span-2 flex min-w-0 flex-col items-center justify-center gap-1.5 md:col-span-1">
             <div className="flex items-center gap-2 sm:gap-4">

@@ -1,0 +1,28 @@
+import { apiClient } from './client'
+
+export interface User {
+  id: number
+  email: string
+  created_at: string
+}
+
+export const authApi = {
+  async signup(email: string, password: string): Promise<User> {
+    const { data } = await apiClient.post<User>('/auth/signup', { email, password })
+    return data
+  },
+  
+  async login(email: string, password: string): Promise<User> {
+    const { data } = await apiClient.post<User>('/auth/login', { email, password })
+    return data
+  },
+  
+  async logout(): Promise<void> {
+    await apiClient.post('/auth/logout')
+  },
+  
+  async getMe(): Promise<User> {
+    const { data } = await apiClient.get<User>('/auth/me')
+    return data
+  }
+}

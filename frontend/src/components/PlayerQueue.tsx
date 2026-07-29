@@ -1,31 +1,79 @@
-import { motion } from 'framer-motion'
-import { Loader2, X } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Rnd } from 'react-rnd'
+import { Loader2, X, GripHorizontal } from 'lucide-react'
 import { usePlayerStore } from '@/stores/playerStore'
 import { formatDuration } from '@/utils/format'
+import { SongActions } from '@/components/SongActions'
+import { ConfirmDialog } from './ConfirmDialog'
 import type { Track } from '@/stores/playerStore'
 
 export function PlayerQueue() {
   const { queue, currentIndex, jumpToIndex, removeFromQueue, clearQueue, moveQueueItem } =
     usePlayerStore()
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false)
+  const [windowSize, setWindowSize] = useState({ w: window.innerWidth, h: window.innerHeight })
+
+  useEffect(() => {
+    const handleResize = () => setWindowSize({ w: window.innerWidth, h: window.innerHeight })
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
+
+  const defaultWidth = Math.min(windowSize.w * 0.9, 384)
+  const defaultHeight = Math.min(windowSize.h - 180, 400)
+  // Position it near bottom right initially
+  const defaultX = windowSize.w - defaultWidth - (windowSize.w < 768 ? 12 : 16)
+  const defaultY = windowSize.h - defaultHeight - (windowSize.w < 768 ? 132 : 88)
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 8 }}
-      transition={{ duration: 0.18 }}
-      className="fixed bottom-[132px] right-3 z-[60] flex w-[calc(100vw-24px)] max-w-80 flex-col overflow-hidden rounded-lg border border-border-default bg-bg-elevated shadow-2xl md:bottom-[88px] md:right-4 md:w-72"
-      style={{ maxHeight: 'calc(100vh - 180px)' }}
+    <Rnd
+      default={{
+        x: defaultX,
+        y: defaultY,
+        width: defaultWidth,
+        height: defaultHeight,
+      }}
+      minWidth={280}
+      minHeight={200}
+      bounds="window"
+      dragHandleClassName="queue-drag-handle"
+      className="z-[60]"
+      style={{ position: 'fixed' }}
     >
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border-subtle flex-none">
-        <p className="text-sm font-semibold">Queue</p>
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 8 }}
+        transition={{ duration: 0.18 }}
+        className="flex h-full w-full flex-col overflow-hidden rounded-lg border border-border-default bg-bg-elevated shadow-2xl"
+      >
+        <div 
+          className="queue-drag-handle flex items-center justify-between px-4 py-3 border-b border-border-subtle flex-none cursor-grab active:cursor-grabbing bg-bg-surface/50 hover:bg-bg-surface transition-colors"
+        >
+        <div className="flex items-center gap-2">
+          <GripHorizontal className="h-4 w-4 text-text-tertiary" />
+          <p className="text-sm font-semibold select-none">Queue</p>
+        </div>
         <div className="flex items-center gap-3">
           <span className="text-2xs text-text-tertiary">{queue.length} track{queue.length !== 1 ? 's' : ''}</span>
           {queue.length > 0 && (
-            <button onClick={clearQueue} className="rounded text-2xs text-text-tertiary transition-colors hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60">Clear</button>
+            <button onClick={() => setIsConfirmOpen(true)} className="rounded text-2xs text-text-tertiary transition-colors hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60">Clear</button>
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={isConfirmOpen}
+        title="Clear queue"
+        description="Are you sure you want to clear your current playback queue?"
+        confirmText="Clear Queue"
+        onConfirm={() => {
+          clearQueue()
+          setIsConfirmOpen(false)
+        }}
+        onCancel={() => setIsConfirmOpen(false)}
+      />
 
       <div className="overflow-y-auto flex-1">
         {queue.length === 0 ? (
@@ -48,7 +96,8 @@ export function PlayerQueue() {
           </div>
         )}
       </div>
-    </motion.div>
+      </motion.div>
+    </Rnd>
   )
 }
 
@@ -99,14 +148,26 @@ function QueueItem({ track, index, isCurrent, onPlay, onRemove, onMove }: {
            formatDuration(track.duration)}
         </p>
       </div>
-      <button
-        onClick={(e) => { e.stopPropagation(); onRemove() }}
-        aria-label={`Remove ${track.title} from queue`}
-        className="flex-shrink-0 rounded p-1 text-text-tertiary opacity-100 transition-all hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
-        title="Remove from queue"
-      >
-        <X className="h-3 w-3" />
-      </button>
+      <div className="flex items-center gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100" onClick={(e) => e.stopPropagation()}>
+        <SongActions 
+          track={track} 
+          showPlay={false}
+          showQueue={false}
+          showLike={true}
+          showPlaylist={true}
+          showDownload={true}
+          isCurrent={isCurrent}
+          iconOnly={true}
+        />
+        <button
+          onClick={(e) => { e.stopPropagation(); onRemove() }}
+          aria-label={`Remove ${track.title} from queue`}
+          className="flex min-h-8 min-w-8 items-center justify-center rounded p-1 text-text-tertiary transition-all hover:bg-bg-overlay hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          title="Remove from queue"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
     </div>
   )
 }

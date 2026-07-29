@@ -25,3 +25,14 @@ export async function getSearchHistory(limit = 10): Promise<string[]> {
 export async function clearSearchHistory(): Promise<void> {
   await apiClient.delete('/history/searches')
 }
+
+export async function getPlayHistory(limit = 20, offset = 0): Promise<HistoryItem[]> {
+  const { data } = await apiClient.get<HistoryItem[]>('/history/plays', {
+    params: { limit, offset }
+  })
+  return data
+}
+
+export async function clearPlayHistory(): Promise<void> {
+  await apiClient.delete('/history/plays')
+}

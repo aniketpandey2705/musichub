@@ -41,6 +41,7 @@ async def search(
     query: str,
     limit: int,
     db: AsyncSession,
+    user_id: int | None = None,
     duration_filter: str | None = None,
     upload_date_filter: str | None = None,
     sort: str = "relevance",
@@ -80,13 +81,14 @@ async def search(
         except Exception as exc:
             logger.warning(f"Skipping malformed search result: {exc}")
 
-    # Persist search query
-    try:
-        db.add(SearchHistory(query=query))
-        await db.commit()
-    except Exception as exc:
-        logger.warning(f"Failed to save search history: {exc}")
-        await db.rollback()
+    # Persist search query if authenticated
+    if user_id is not None:
+        try:
+            db.add(SearchHistory(query=query, user_id=user_id))
+            await db.commit()
+        except Exception as exc:
+            logger.warning(f"Failed to save search history: {exc}")
+            await db.rollback()
 
     results = _sort_results(results, sort)
     return SearchResponse(results=results, query=query, total=len(results))

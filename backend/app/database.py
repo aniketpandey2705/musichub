@@ -22,5 +22,5 @@ async def init_db() -> None:
         # Import ALL models to register them with Base.metadata before create_all.
         # Each class must be imported even if unused here — omitting one means its
         # table is never created on a fresh database.
-        from app.models.models import Download, SearchHistory, PlayerSession  # noqa: F401
+        from app.models.models import Download, SearchHistory, PlayerSession, PlayHistory, Playlist, PlaylistSong  # noqa: F401
         await conn.run_sync(Base.metadata.create_all)

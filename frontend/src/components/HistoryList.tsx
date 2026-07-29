@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Download, Play } from 'lucide-react'
 import type { HistoryItem } from '@/types'
@@ -10,6 +11,8 @@ import {
 } from '@/utils/format'
 import { EmptyState } from './EmptyState'
 import { usePlayerStore } from '@/stores/playerStore'
+import { SongActions } from '@/components/SongActions'
+import { ConfirmDialog } from './ConfirmDialog'
 
 interface HistoryListProps {
   items: HistoryItem[]
@@ -17,14 +20,19 @@ interface HistoryListProps {
 
 export function HistoryList({ items }: HistoryListProps) {
   const qc = useQueryClient()
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false)
   const clearMutation = useMutation({
     mutationFn: clearDownloadHistory,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['download-history'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['download-history'] })
+      setIsConfirmOpen(false)
+    },
   })
 
   if (items.length === 0) {
     return (
       <EmptyState
+        icon={<Download className="h-10 w-10 opacity-50" />}
         title="No download history"
         description="Downloaded songs will appear here."
       />
@@ -39,13 +47,23 @@ export function HistoryList({ items }: HistoryListProps) {
         </p>
         <button
           type="button"
-          onClick={() => clearMutation.mutate()}
+          onClick={() => setIsConfirmOpen(true)}
           disabled={clearMutation.isPending}
           className="rounded text-xs text-text-tertiary transition-colors hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
         >
           {clearMutation.isPending ? 'Clearing...' : 'Clear history'}
         </button>
       </div>
+
+      <ConfirmDialog
+        isOpen={isConfirmOpen}
+        title="Clear history"
+        description="Are you sure you want to clear your entire download history? This action cannot be undone."
+        confirmText="Clear History"
+        onConfirm={() => clearMutation.mutate()}
+        onCancel={() => setIsConfirmOpen(false)}
+        isLoading={clearMutation.isPending}
+      />
 
       <div className="divide-y divide-border-subtle">
         {items.map((item) => (
@@ -58,15 +76,39 @@ export function HistoryList({ items }: HistoryListProps) {
 
 function HistoryRow({ item }: { item: HistoryItem }) {
   const isDone = item.status === 'done'
-  const { playTrack } = usePlayerStore()
   const statusColors: Record<string, string> = {
     done: 'text-success',
     error: 'text-danger',
     cancelled: 'text-text-tertiary',
   }
 
+  const trackMeta = {
+    video_id: item.video_id,
+    title: item.title,
+    channel: item.channel,
+    thumbnail_url: item.thumbnail_url,
+    duration: item.duration,
+  }
+
+  const { queue, currentIndex, togglePlayPause, playTrack } = usePlayerStore()
+  const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null
+  const isCurrent = currentTrack?.video_id === item.video_id
+
   return (
-    <div className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-bg-surface sm:px-6">
+    <div 
+      className={`flex items-center gap-3 px-4 py-3 transition-colors last:border-b-0 ${
+        isDone ? 'cursor-pointer hover:bg-bg-surface focus-within:bg-bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60' : ''
+      }`}
+      role={isDone ? "button" : undefined}
+      tabIndex={isDone ? 0 : undefined}
+      onClick={() => isDone && (isCurrent ? togglePlayPause() : playTrack(trackMeta))}
+      onKeyDown={(e) => {
+        if (isDone && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault()
+          isCurrent ? togglePlayPause() : playTrack(trackMeta)
+        }
+      }}
+    >
       <img
         src={item.thumbnail_url}
         alt=""
@@ -75,7 +117,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
       />
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-text-primary">{item.title}</p>
+        <p className={`truncate text-sm font-medium ${isCurrent ? 'text-accent' : 'text-text-primary'}`}>{item.title}</p>
         <div className="mt-0.5 flex min-w-0 items-center gap-2">
           <span className="truncate text-xs text-text-secondary">{item.channel}</span>
           <span className="text-xs text-text-tertiary">&middot;</span>
@@ -103,25 +145,14 @@ function HistoryRow({ item }: { item: HistoryItem }) {
         </p>
       </div>
 
-      <div className="flex flex-shrink-0 items-center gap-2">
+      <div className="flex flex-shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
         {isDone && (
-          <button
-            type="button"
-            onClick={() =>
-              playTrack({
-                video_id: item.video_id,
-                title: item.title,
-                channel: item.channel,
-                thumbnail_url: item.thumbnail_url,
-                duration: item.duration,
-              })
-            }
-            aria-label={`Play ${item.title}`}
-            title="Play"
-            className="flex h-8 w-8 items-center justify-center rounded border border-border-default bg-bg-overlay text-text-secondary transition-all hover:border-accent hover:bg-accent-muted hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-          >
-            <Play className="h-3.5 w-3.5 fill-current" />
-          </button>
+          <SongActions 
+            track={trackMeta} 
+            showPlay={true}
+            showDownload={false}
+            isCurrent={isCurrent}
+          />
         )}
         {isDone && (
           <a

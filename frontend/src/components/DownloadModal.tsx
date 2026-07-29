@@ -45,7 +45,7 @@ export function DownloadModal() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
             onClick={closeModal}
-            className="fixed inset-0 z-40 bg-black/60"
+            className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm"
           />
 
           <motion.div
@@ -54,7 +54,7 @@ export function DownloadModal() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 4 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="fixed left-1/2 top-1/2 z-50 w-[calc(100vw-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-border-default bg-bg-elevated shadow-2xl"
+            className="fixed left-1/2 top-1/2 z-[100] w-[calc(100vw-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-border-default bg-bg-elevated shadow-2xl"
             role="dialog"
             aria-modal="true"
             aria-label="Download song"

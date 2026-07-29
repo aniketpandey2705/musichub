@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react'
 import { usePlayerStore } from '@/stores/playerStore'
 import { formatDuration } from '@/utils/format'
 import { WaveformScrubber } from './WaveformScrubber'
+import { SongActions } from './SongActions'
 import {
   ChevronDownIcon,
   IconButton,
@@ -132,6 +133,14 @@ export function FullPlayer() {
               </span>
             ) : track.channel}
           </p>
+          <div className="mt-5 flex justify-center">
+            <SongActions 
+              track={track} 
+              showPlay={false} 
+              showQueue={false} 
+              className="!gap-4 [&>button]:h-10 [&>button]:w-10 [&>button>svg]:h-4 [&>button>svg]:w-4" 
+            />
+          </div>
         </div>
 
         <div className="w-full max-w-[460px] flex-shrink-0">

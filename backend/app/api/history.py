@@ -8,7 +8,11 @@ from app.services.history_service import (
     clear_search_history,
     get_download_history,
     get_search_history,
+    get_play_history,
+    clear_play_history
 )
+from app.api.deps import get_current_user
+from app.models.models import User
 
 router = APIRouter(prefix="/history", tags=["history"])
 
@@ -17,30 +21,51 @@ router = APIRouter(prefix="/history", tags=["history"])
 async def downloads_history(
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[DownloadHistoryItem]:
-    return await get_download_history(db, limit=limit, offset=offset)
+    return await get_download_history(db, user.id, limit=limit, offset=offset)
 
 
 @router.delete("/downloads")
 async def clear_downloads(
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    count = await clear_download_history(db)
+    count = await clear_download_history(db, user.id)
     return {"cleared": count}
 
 
 @router.get("/searches", response_model=list[str])
 async def searches_history(
     limit: int = Query(10, ge=1, le=20),
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[str]:
-    return await get_search_history(db, limit=limit)
+    return await get_search_history(db, user.id, limit=limit)
 
 
 @router.delete("/searches")
 async def clear_searches(
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    count = await clear_search_history(db)
+    count = await clear_search_history(db, user.id)
+    return {"cleared": count}
+
+@router.get("/plays")
+async def plays_history(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await get_play_history(db, user.id, limit=limit, offset=offset)
+
+@router.delete("/plays")
+async def clear_plays(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    count = await clear_play_history(db, user.id)
     return {"cleared": count}
