@@ -1,0 +1,164 @@
+import asyncio
+from pathlib import Path
+from typing import Callable, Optional
+
+import yt_dlp
+
+from app.config import DOWNLOADS_PATH
+from app.utils.logger import logger
+
+
+def _build_search_opts() -> dict:
+    return {
+        "quiet": True,
+        "no_warnings": True,
+        "extract_flat": "in_playlist",
+        "skip_download": True,
+        "noplaylist": True,
+    }
+
+
+def _build_download_opts(
+    download_id: str,
+    fmt: str,
+    progress_hook: Callable,
+    out_dir: Path,
+    cancel_checker: Optional[Callable[[], bool]] = None,
+) -> dict:
+    """Build yt-dlp options for a given format.
+
+    MP3 and M4A: embed album art + title/artist metadata.
+    webm: no post-processing (fastest; used for in-app playback).
+    """
+    output_template = str(out_dir / f"{download_id}.%(ext)s")
+
+    def guarded_hook(d: dict) -> None:
+        if cancel_checker and cancel_checker():
+            raise yt_dlp.utils.DownloadError("Download cancelled by user")
+        progress_hook(d)
+
+    base = {
+        "progress_hooks": [guarded_hook],
+        "postprocessor_hooks": [guarded_hook],
+        "quiet": True,
+        "no_warnings": True,
+        "outtmpl": output_template,
+    }
+
+    if fmt == "mp3":
+        return {
+            **base,
+            "format": "bestaudio/best",
+            "writethumbnail": True,
+            "postprocessors": [
+                {
+                    "key": "FFmpegExtractAudio",
+                    "preferredcodec": "mp3",
+                    "preferredquality": "320",
+                },
+                {
+                    "key": "EmbedThumbnail",
+                    "already_have_thumbnail": False,
+                },
+                {
+                    "key": "FFmpegMetadata",
+                    "add_metadata": True,
+                },
+            ],
+        }
+
+    elif fmt == "m4a":
+        return {
+            **base,
+            "format": "bestaudio[ext=m4a]/bestaudio/best",
+            "writethumbnail": True,
+            "postprocessors": [
+                {
+                    "key": "FFmpegExtractAudio",
+                    "preferredcodec": "m4a",
+                },
+                {
+                    "key": "EmbedThumbnail",
+                    "already_have_thumbnail": False,
+                },
+                {
+                    "key": "FFmpegMetadata",
+                    "add_metadata": True,
+                },
+            ],
+        }
+
+    else:  # 'webm' — no conversion, fastest for in-app playback
+        return {
+            **base,
+            "format": "bestaudio/best",
+        }
+
+
+async def search_youtube(query: str, limit: int = 20) -> list[dict]:
+    """Search YouTube using yt-dlp extract_flat."""
+    search_query = f"ytsearch{limit}:{query}"
+    opts = _build_search_opts()
+
+    def _search() -> list[dict]:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(search_query, download=False)
+            if not info or "entries" not in info:
+                return []
+            return [e for e in info["entries"] if e is not None]
+
+    loop = asyncio.get_event_loop()
+    try:
+        return await loop.run_in_executor(None, _search)
+    except Exception as e:
+        logger.error(f"Search error: {e}")
+        return []
+
+
+async def download_audio(
+    video_id: str,
+    download_id: str,
+    fmt: str,
+    progress_callback: Callable[[dict], None],
+    output_dir: Optional[Path] = None,
+    cancel_checker: Optional[Callable[[], bool]] = None,
+) -> Path:
+    """Download audio from YouTube.
+
+    Args:
+        video_id: YouTube video ID.
+        download_id: Unique job ID used as the output filename stem during download.
+            The caller is responsible for renaming the file to a human-readable name.
+        fmt: Output format — 'mp3', 'm4a', or 'webm'.
+        progress_callback: yt-dlp progress hook.
+        output_dir: Directory for the file. Defaults to DOWNLOADS_PATH.
+
+    Returns:
+        Path to the downloaded file.
+    """
+    out_dir = output_dir or DOWNLOADS_PATH
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    opts = _build_download_opts(download_id, fmt, progress_callback, out_dir, cancel_checker)
+
+    def _download() -> None:
+        if cancel_checker and cancel_checker():
+            raise yt_dlp.utils.DownloadError("Download cancelled by user")
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            ydl.download([url])
+
+    loop = asyncio.get_event_loop()
+    await loop.run_in_executor(None, _download)
+
+    # Locate the output file — extension depends on format + availability
+    candidates = ["mp3", "m4a", "opus", "webm", "ogg"]
+    for ext in candidates:
+        path = out_dir / f"{download_id}.{ext}"
+        if path.exists():
+            logger.info(f"Download complete: {path}")
+            return path
+
+    raise FileNotFoundError(
+        f"Download finished but output file not found for job {download_id}"
+    )
