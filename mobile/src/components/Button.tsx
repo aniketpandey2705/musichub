@@ -1,12 +1,12 @@
 import React from 'react'
 import {
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   StyleSheet,
   ViewStyle,
   TextStyle,
 } from 'react-native'
-import { Colors, Radii, FontSizes, FontWeights, Spacing } from '../constants/theme'
+import { Colors, Radii, FontSizes, FontWeights, Spacing, BorderWidths, Shadows } from '../constants/theme'
 import { Text } from './Text'
 
 interface Props {
@@ -32,16 +32,19 @@ export function Button({
 }: Props) {
   const isDisabled = disabled || loading
   return (
-    <TouchableOpacity
+    <Pressable
       onPress={onPress}
       disabled={isDisabled}
-      activeOpacity={0.75}
-      style={[
+      style={({ pressed }) => [
         styles.base,
         variantStyles[variant],
         isDisabled && styles.disabled,
         fullWidth && styles.fullWidth,
         style,
+        pressed && !isDisabled && {
+          transform: [{ translateX: 2 }, { translateY: 2 }],
+          shadowOffset: { width: 2, height: 2 }, // compress shadow
+        }
       ]}
     >
       {loading ? (
@@ -61,7 +64,7 @@ export function Button({
           {label}
         </Text>
       )}
-    </TouchableOpacity>
+    </Pressable>
   )
 }
 
@@ -69,7 +72,7 @@ const styles = StyleSheet.create({
   base: {
     paddingVertical: Spacing.sm + 2,
     paddingHorizontal: Spacing.base,
-    borderRadius: Radii.md,
+    borderRadius: Radii.base,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
@@ -81,7 +84,7 @@ const styles = StyleSheet.create({
 })
 
 const variantStyles: Record<string, ViewStyle> = {
-  primary: { backgroundColor: Colors.accent },
-  ghost: { backgroundColor: Colors.bgSurface, borderWidth: 1, borderColor: Colors.borderDefault },
-  danger: { backgroundColor: Colors.bgSurface, borderWidth: 1, borderColor: Colors.danger },
+  primary: { backgroundColor: Colors.accent, borderWidth: BorderWidths.base, borderColor: Colors.black, ...Shadows.base },
+  ghost: { backgroundColor: Colors.bgSurface, borderWidth: BorderWidths.base, borderColor: Colors.borderDefault },
+  danger: { backgroundColor: Colors.bgSurface, borderWidth: BorderWidths.base, borderColor: Colors.black },
 }

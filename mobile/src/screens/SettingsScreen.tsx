@@ -11,7 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons } from '@expo/vector-icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { Colors, Spacing, Radii, FontSizes, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT } from '../constants/theme'
+import { Colors, Spacing, Radii, FontSizes, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT, BorderWidths, Shadows } from '../constants/theme'
 import { Text } from '../components/Text'
 import { Button } from '../components/Button'
 import { useAuthStore } from '../stores/authStore'
@@ -198,8 +198,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     paddingVertical: Spacing.sm + 4,
-    borderBottomWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderBottomWidth: BorderWidths.base,
+    borderColor: Colors.black,
   },
   dangerRow: {
     flexDirection: 'row',
@@ -212,15 +212,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     paddingVertical: Spacing.sm + 4,
-    borderBottomWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderBottomWidth: BorderWidths.base,
+    borderColor: Colors.black,
   },
   urlEditor: { gap: Spacing.sm, paddingVertical: Spacing.sm },
   urlInput: {
-    backgroundColor: Colors.bgSurface,
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
-    borderRadius: Radii.md,
+    backgroundColor: Colors.white,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
+    borderRadius: Radii.base,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm + 2,
     color: Colors.textPrimary,
@@ -240,10 +240,11 @@ const sectionStyles = StyleSheet.create({
     lineHeight: 18,
   },
   body: {
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radii.md,
-    borderWidth: 1,
-    borderColor: Colors.borderSubtle,
+    backgroundColor: Colors.white,
+    borderRadius: Radii.base,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
+    ...Shadows.base,
     paddingHorizontal: Spacing.base,
     overflow: 'hidden',
   },

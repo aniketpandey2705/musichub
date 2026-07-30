@@ -10,7 +10,7 @@ interface Props {
   radius?: number
 }
 
-export function Thumbnail({ uri, size = 48, radius = Radii.md }: Props) {
+export function Thumbnail({ uri, size = 48, radius = Radii.base }: Props) {
   return (
     <View style={[styles.container, { width: size, height: size, borderRadius: radius }]}>
       {uri ? (

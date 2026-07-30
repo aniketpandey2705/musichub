@@ -28,14 +28,14 @@ export function Tooltip({ content, children, position = 'top', className = '' }:
   }, [])
 
   const positions = {
-    top: 'bottom-full left-1/2 -translate-x-1/2 mb-1.5',
-    bottom: 'top-full left-1/2 -translate-x-1/2 mt-1.5',
-    left: 'right-full top-1/2 -translate-y-1/2 mr-1.5',
-    right: 'left-full top-1/2 -translate-y-1/2 ml-1.5',
+    top:    'bottom-full left-1/2 -translate-x-1/2 mb-2',
+    bottom: 'top-full left-1/2 -translate-x-1/2 mt-2',
+    left:   'right-full top-1/2 -translate-y-1/2 mr-2',
+    right:  'left-full top-1/2 -translate-y-1/2 ml-2',
   }
 
   return (
-    <div 
+    <div
       className={`relative inline-flex ${className}`}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -46,11 +46,11 @@ export function Tooltip({ content, children, position = 'top', className = '' }:
       <AnimatePresence>
         {isVisible && content && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
+            initial={{ opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.15 }}
-            className={`absolute z-[9999] whitespace-nowrap rounded-md bg-bg-elevated px-2.5 py-1.5 text-xs font-medium text-text-primary shadow-xl border border-border-default pointer-events-none ${positions[position]}`}
+            exit={{ opacity: 0, scale: 0.94 }}
+            transition={{ duration: 0.12 }}
+            className={`absolute z-[9999] whitespace-nowrap rounded-nb border-3 border-nb-black bg-nb-black px-3 py-1.5 text-xs font-bold text-nb-white shadow-nb pointer-events-none ${positions[position]}`}
           >
             {content}
           </motion.div>

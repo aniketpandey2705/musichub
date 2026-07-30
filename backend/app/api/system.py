@@ -1,4 +1,7 @@
 from fastapi import APIRouter
+import yt_dlp
+from app.utils.logger import logger
+from app.downloader.ytdlp_client import _build_search_opts, _add_cookies
 from app.services.search_service import quota_state, _check_quota_reset, YOUTUBE_SEARCH_COST
 from app.config import settings
 
@@ -15,3 +18,28 @@ def get_quota_status():
         "fallback_active": quota_state["fallback_active"],
         "date": quota_state["date"].isoformat()
     }
+
+@router.get("/ytdlp-health")
+def check_ytdlp_health():
+    """Lightweight check using a stable public video to see if bot detection is triggered."""
+    # Using 'dQw4w9WgXcQ' (Rick Astley - Never Gonna Give You Up) as a stable video
+    url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    opts = _add_cookies({
+        "quiet": True,
+        "no_warnings": True,
+        "extract_flat": True,
+        "skip_download": True,
+    })
+    
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            ydl.extract_info(url, download=False)
+        return {"status": "ok", "bot_detection": False}
+    except Exception as e:
+        error_msg = str(e)
+        if "Sign in to confirm you're not a bot" in error_msg:
+            logger.critical("YOUTUBE COOKIES STALE: Bot detection triggered!")
+            return {"status": "error", "bot_detection": True, "reason": "cookies_stale"}
+        
+        logger.error(f"yt-dlp health check failed with unknown error: {error_msg}")
+        return {"status": "error", "bot_detection": False, "reason": error_msg}

@@ -54,11 +54,11 @@ export function Downloads() {
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <div className="flex-none border-b border-border-subtle px-5 py-4">
+      <div className="flex-none border-b-4 border-nb-black px-5 py-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold text-text-primary">Downloads</h2>
-            <p className="mt-0.5 text-xs text-text-tertiary">
+            <h2 className="text-xl font-extrabold text-nb-black">Downloads</h2>
+            <p className="mt-0.5 text-sm font-bold text-nb-black">
               {done.length} completed &middot; {active.length} active
             </p>
           </div>
@@ -67,9 +67,9 @@ export function Downloads() {
             onClick={() => refetch()}
             disabled={isRefetching || isLoading}
             aria-label="Refresh downloads"
-            className="flex h-8 w-8 items-center justify-center rounded border border-border-default text-text-tertiary transition-colors hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-50"
+            className="flex h-10 w-10 items-center justify-center rounded-nb border-3 border-nb-black shadow-nb hover:shadow-nb-lg btn-press text-nb-black transition-all focus:outline-none disabled:opacity-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isRefetching ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-5 w-5 ${isRefetching ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
@@ -86,7 +86,7 @@ export function Downloads() {
             action={
               <a
                 href="/"
-                className="rounded border border-border-default px-3 py-1.5 text-xs text-text-secondary transition-colors hover:border-accent hover:text-accent"
+                className="rounded-nb border-3 border-nb-black px-4 py-2 text-sm font-bold text-nb-black shadow-nb transition-all hover:bg-nb-black hover:text-nb-white btn-press"
               >
                 Search tracks
               </a>
@@ -164,13 +164,13 @@ function DownloadSection({
 }) {
   return (
     <section>
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-tertiary">
+      <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-nb-black">
         {title}{' '}
-        <span className="ml-1 rounded-full bg-bg-overlay px-1.5 py-0.5 text-2xs tabular-nums text-text-tertiary">
+        <span className="ml-1 rounded-nb border-2 border-nb-black bg-nb-white px-2 py-0.5 text-xs tabular-nums font-bold text-nb-black shadow-nb">
           {count}
         </span>
       </h3>
-      <div className="overflow-hidden rounded-lg border border-border-subtle">
+      <div className="overflow-hidden rounded-nb border-3 border-nb-black shadow-nb bg-nb-white">
         <AnimatePresence initial={false}>
           {children}
         </AnimatePresence>
@@ -201,13 +201,13 @@ function DownloadRow({
   const errorMessage = 'error_message' in item ? item.error_message : null
 
   const statusIcon = isDone ? (
-    <CheckCircle2 className="h-3.5 w-3.5 text-success flex-shrink-0" />
+    <CheckCircle2 className="h-5 w-5 text-nb-black flex-shrink-0" />
   ) : isError ? (
-    <AlertCircle className="h-3.5 w-3.5 text-danger flex-shrink-0" />
+    <AlertCircle className="h-5 w-5 text-nb-black flex-shrink-0" />
   ) : isCancelled ? (
-    <X className="h-3.5 w-3.5 text-text-tertiary flex-shrink-0" />
+    <X className="h-5 w-5 text-nb-black flex-shrink-0" />
   ) : (
-    <Loader2 className="h-3.5 w-3.5 animate-spin text-accent flex-shrink-0" />
+    <Loader2 className="h-5 w-5 animate-spin text-nb-black flex-shrink-0" />
   )
 
   return (
@@ -226,12 +226,12 @@ function DownloadRow({
           onPlay && onPlay()
         }
       }}
-      className={`flex items-center gap-3 border-b border-border-subtle px-4 py-2.5 transition-colors last:border-b-0 ${
-        isDone ? 'cursor-pointer hover:bg-bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60' : ''
+      className={`flex items-center gap-3 border-b-3 border-nb-black px-4 py-3 transition-colors last:border-b-0 ${
+        isDone ? 'cursor-pointer hover:bg-nb-white focus:outline-none' : ''
       }`}
     >
       {/* Thumbnail */}
-      <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded bg-bg-overlay">
+      <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-nb border-2 border-nb-black shadow-nb">
         <img
           src={item.thumbnail_url}
           alt=""
@@ -243,42 +243,42 @@ function DownloadRow({
 
       {/* Info */}
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {statusIcon}
-          <p className="truncate text-sm font-medium text-text-primary">{item.title}</p>
+          <p className="truncate text-sm font-bold text-nb-black">{item.title}</p>
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-2">
-          <span className="truncate text-xs text-text-secondary">{item.channel}</span>
-          <span className="text-2xs text-text-tertiary">&middot;</span>
-          <span className="flex-shrink-0 text-xs text-text-tertiary">{formatDuration(item.duration)}</span>
+          <span className="truncate text-xs font-bold text-nb-black">{item.channel}</span>
+          <span className="text-xs font-bold text-nb-black">&middot;</span>
+          <span className="flex-shrink-0 text-xs font-bold text-nb-black">{formatDuration(item.duration)}</span>
           {'file_size' in item && item.file_size && (
             <>
-              <span className="text-2xs text-text-tertiary">&middot;</span>
-              <span className="text-xs text-text-tertiary">{formatFileSize(item.file_size)}</span>
+              <span className="text-xs font-bold text-nb-black">&middot;</span>
+              <span className="text-xs font-bold text-nb-black">{formatFileSize(item.file_size)}</span>
             </>
           )}
-          <span className="hidden text-2xs text-text-tertiary uppercase sm:inline">
+          <span className="hidden text-xs font-bold text-nb-black uppercase sm:inline">
             &middot; {item.format}
           </span>
         </div>
 
         {/* Progress bar for active downloads */}
         {isActive && (
-          <div className="mt-1.5 flex items-center gap-2">
-            <div className="h-1 flex-1 overflow-hidden rounded-full bg-bg-overlay">
+          <div className="mt-2 flex items-center gap-2">
+            <div className="h-2 flex-1 overflow-hidden rounded-nb border-2 border-nb-black bg-nb-white">
               <motion.div
-                className="h-full rounded-full bg-accent"
+                className="h-full bg-accent border-r-2 border-nb-black"
                 style={{ width: `${progress}%` }}
                 transition={{ duration: 0.3 }}
               />
             </div>
-            <span className="w-8 flex-shrink-0 text-right text-2xs tabular-nums text-text-tertiary">
+            <span className="w-8 flex-shrink-0 text-right text-xs tabular-nums font-bold text-nb-black">
               {progress.toFixed(0)}%
             </span>
-            {speed && <span className="text-2xs text-text-tertiary">{speed}</span>}
+            {speed && <span className="text-xs font-bold text-nb-black">{speed}</span>}
             {eta != null && eta > 0 && (
-              <span className="text-2xs text-text-tertiary">
-                <Clock className="inline h-2.5 w-2.5 mr-0.5" />
+              <span className="text-xs font-bold text-nb-black">
+                <Clock className="inline h-3 w-3 mr-0.5" />
                 {eta}s
               </span>
             )}
@@ -287,12 +287,12 @@ function DownloadRow({
 
         {/* Error message */}
         {isError && errorMessage && (
-          <p className="mt-1 truncate text-2xs text-danger">{errorMessage}</p>
+          <p className="mt-1 truncate text-xs font-bold text-nb-black">{errorMessage}</p>
         )}
 
         {/* Completed time */}
         {(isDone || isCancelled) && (
-          <p className="mt-0.5 text-2xs text-text-tertiary">
+          <p className="mt-0.5 text-xs font-bold text-nb-black">
             {'completed_at' in item && item.completed_at
               ? formatRelativeTime(item.completed_at)
               : formatRelativeTime(item.created_at)}
@@ -301,7 +301,7 @@ function DownloadRow({
       </div>
 
       {/* Actions */}
-      <div className="flex flex-shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+      <div className="flex flex-shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
         {isDone && (
           <SongActions 
             track={item} 
@@ -315,9 +315,9 @@ function DownloadRow({
             download
             aria-label={`Save ${item.title}`}
             title="Save to disk"
-            className="flex h-8 w-8 items-center justify-center rounded border border-border-default bg-bg-overlay text-text-secondary transition-all hover:border-accent hover:bg-accent-muted hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="flex h-9 w-9 items-center justify-center rounded-nb border-3 border-nb-black bg-nb-white text-nb-black transition-all hover:bg-nb-black hover:text-nb-white shadow-nb hover:shadow-nb-lg btn-press focus:outline-none"
           >
-            <FolderOpen className="h-3.5 w-3.5" />
+            <FolderOpen className="h-4 w-4" />
           </a>
         )}
         {isActive && onCancel && (
@@ -326,9 +326,9 @@ function DownloadRow({
             onClick={onCancel}
             aria-label={`Cancel ${item.title}`}
             title="Cancel download"
-            className="flex h-8 w-8 items-center justify-center rounded border border-border-default bg-bg-overlay text-text-secondary transition-colors hover:border-danger hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/50"
+            className="flex h-9 w-9 items-center justify-center rounded-nb border-3 border-nb-black bg-nb-white text-nb-black transition-all hover:bg-nb-black hover:text-nb-white shadow-nb hover:shadow-nb-lg btn-press focus:outline-none"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </button>
         )}
         {!isActive && onRemove && (
@@ -337,9 +337,9 @@ function DownloadRow({
             onClick={onRemove}
             aria-label={`Remove ${item.title}`}
             title="Remove from list"
-            className="flex h-8 w-8 items-center justify-center rounded border border-border-default bg-bg-overlay text-text-tertiary transition-colors hover:border-danger hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/50"
+            className="flex h-9 w-9 items-center justify-center rounded-nb border-3 border-nb-black bg-nb-white text-nb-black transition-all hover:bg-nb-black hover:text-nb-white shadow-nb hover:shadow-nb-lg btn-press focus:outline-none"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-4 w-4" />
           </button>
         )}
       </div>

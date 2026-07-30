@@ -27,8 +27,8 @@ export interface SongRowData {
   channel: string
   thumbnail_url: string
   duration: number
-  // optional extra
   subtitle?: string
+  palette?: { primary: string; secondary: string } | null
 }
 
 interface Props {
@@ -102,7 +102,11 @@ export function SongRow({ song, isCurrent = false, showActions = true, onPress, 
         <TouchableOpacity
           onPress={handlePlay}
           activeOpacity={0.7}
-          style={[styles.row, isCurrent && styles.rowActive, { backgroundColor: Colors.bgBase }]}
+          style={[
+            styles.row,
+            isCurrent && styles.rowActive,
+            !isCurrent && song.palette ? { backgroundColor: `${song.palette.primary}1A`, borderLeftColor: song.palette.primary } : { backgroundColor: Colors.bgBase, borderLeftColor: 'transparent' }
+          ]}
         >
         <Thumbnail uri={song.thumbnail_url} size={48} />
         <View style={styles.info}>
@@ -118,7 +122,7 @@ export function SongRow({ song, isCurrent = false, showActions = true, onPress, 
             {song.subtitle ?? song.channel}
           </Text>
         </View>
-        <Text variant="tertiary" size="xs" style={styles.duration}>
+        <Text variant="tertiary" size="sm" style={styles.duration}>
           {formatDuration(song.duration)}
         </Text>
         {onRemove && (
@@ -309,11 +313,12 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.base,
     gap: Spacing.sm,
+    borderLeftWidth: 8,
   },
-  rowActive: { backgroundColor: Colors.bgSurface },
+  rowActive: { backgroundColor: Colors.bgSurface, borderLeftColor: Colors.black },
   info: { flex: 1, minWidth: 0 },
   channel: { marginTop: 2 },
-  duration: { marginLeft: Spacing.xs },
+  duration: { marginLeft: Spacing.xs, fontVariant: ['tabular-nums'] },
   menuBtn: { padding: 4 },
   swipeActionLeft: {
     backgroundColor: Colors.accent,
@@ -340,8 +345,10 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing['2xl'],
     paddingTop: Spacing.sm,
     maxHeight: '70%',
-    borderTopWidth: 1,
-    borderColor: Colors.borderDefault,
+    borderTopWidth: 3,
+    borderLeftWidth: 3,
+    borderRightWidth: 3,
+    borderColor: Colors.black,
   },
   sheetHandle: {
     width: 36,

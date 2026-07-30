@@ -45,12 +45,12 @@ const styles = StyleSheet.create({
     pointerEvents: 'box-none',
   },
   toast: {
-    backgroundColor: Colors.bgElevated,
-    borderRadius: Radii.md,
+    backgroundColor: Colors.white,
+    borderRadius: Radii.base,
     paddingVertical: Spacing.sm + 2,
     paddingHorizontal: Spacing.base,
-    borderLeftWidth: 3,
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
+    borderLeftWidth: 5,
+    borderWidth: 3,
+    borderColor: Colors.black,
   },
 })

@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect } from '@react-navigation/native'
 import { MaterialIcons } from '@expo/vector-icons'
 import { useQuery } from '@tanstack/react-query'
-import { Colors, Spacing, Radii, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT } from '../constants/theme'
+import { Colors, Spacing, Radii, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT, BorderWidths, Shadows } from '../constants/theme'
 import { Text } from '../components/Text'
 import { SongRow } from '../components/SongRow'
 import { SkeletonRow } from '../components/SkeletonRow'
@@ -194,10 +194,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     marginHorizontal: Spacing.base,
-    backgroundColor: Colors.bgSurface,
+    backgroundColor: Colors.white,
     borderRadius: Radii.xl,
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
+    ...Shadows.base,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm + 2,
     marginBottom: Spacing.xl,

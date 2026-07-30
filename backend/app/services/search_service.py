@@ -1,3 +1,4 @@
+import asyncio
 import httpx
 import re
 from datetime import date
@@ -6,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.downloader.ytdlp_client import search_youtube
 from app.models.models import SearchHistory
-from app.schemas.search import SearchResponse, SearchResult
+from app.schemas.search import SearchResponse, SearchResult, TrackPalette
+from app.services.palette_service import get_palette_for_thumbnail
 from app.utils.logger import logger
 from app.config import settings
 
@@ -198,4 +200,30 @@ async def search(
             logger.warning(f"Failed to save search history: {exc}")
             await db.rollback()
 
+    # Enrich results with colour palettes (concurrent, capped to avoid timeout)
+    results = await _enrich_with_palettes(results)
+
     return SearchResponse(results=results, query=query, total=len(results))
+
+
+async def _enrich_with_palettes(results: list[SearchResult]) -> list[SearchResult]:
+    """Concurrently fetch palettes for all results (max 10 parallel requests)."""
+    sem = asyncio.Semaphore(10)
+
+    async def _fetch(r: SearchResult) -> SearchResult:
+        async with sem:
+            try:
+                colours = await get_palette_for_thumbnail(r.thumbnail_url)
+                palette = TrackPalette(
+                    primary=colours[0] if len(colours) > 0 else "#6b7fa3",
+                    secondary=colours[1] if len(colours) > 1 else "#a3756b",
+                    tertiary=colours[2] if len(colours) > 2 else None,
+                    quaternary=colours[3] if len(colours) > 3 else None,
+                )
+                return r.model_copy(update={"palette": palette})
+            except Exception as exc:
+                logger.debug(f"Palette enrichment skipped for {r.video_id}: {exc}")
+                return r
+
+    enriched = await asyncio.gather(*[_fetch(r) for r in results])
+    return list(enriched)

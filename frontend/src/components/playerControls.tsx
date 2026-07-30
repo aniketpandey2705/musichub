@@ -28,7 +28,7 @@ export const ChevronUpIcon = ChevronUp
 export const ChevronDownIcon = ChevronDown
 
 export function ShuffleIcon({ active = false }: { active?: boolean }) {
-  return <Shuffle className={active ? 'stroke-[2.4]' : undefined} aria-hidden="true" />
+  return <Shuffle className={active ? 'stroke-[2.5]' : 'stroke-[2]'} aria-hidden="true" />
 }
 
 export function IconButton({
@@ -47,18 +47,23 @@ export function IconButton({
       <button
         {...props}
         aria-label={label}
-        className={`inline-flex min-h-8 min-w-8 items-center justify-center rounded-md transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:active:scale-100 [&_svg]:h-4 [&_svg]:w-4 ${className}`}
+        className={`
+          inline-flex min-h-9 min-w-9 items-center justify-center rounded-nb
+          border-3 border-transparent
+          transition-all duration-150 btn-press
+          hover:border-nb-black hover:shadow-nb
+          active:translate-x-[2px] active:translate-y-[2px] active:shadow-nb-pressed
+          focus:outline-none focus-visible:ring-2 focus-visible:ring-accent
+          disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-transparent disabled:hover:shadow-none disabled:active:translate-x-0 disabled:active:translate-y-0
+          [&_svg]:h-[20px] [&_svg]:w-[20px]
+          ${className}
+        `}
       >
         {children}
       </button>
     </Tooltip>
   )
 }
-
-// accent token hex value — must match tailwind.config.ts accent.DEFAULT
-const ACCENT_HEX = '#c8773a'
-// unplayed track color — matches border.default token
-const TRACK_HEX = '#3d342b'
 
 export function RangeSlider({
   value,
@@ -87,10 +92,10 @@ export function RangeSlider({
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(Number(e.target.value))}
-      className={`${className} h-5 cursor-pointer appearance-none rounded-full disabled:cursor-not-allowed disabled:opacity-50`}
+      className={`${className} h-5 cursor-pointer appearance-none rounded-nb disabled:cursor-not-allowed disabled:opacity-50`}
       style={{
-        background: `linear-gradient(to right, ${ACCENT_HEX} ${pct}%, ${TRACK_HEX} ${pct}%)`,
-        accentColor: ACCENT_HEX,
+        background: `linear-gradient(to right, var(--accent-primary, #111111) ${pct}%, #FAFAFA ${pct}%)`,
+        accentColor: 'var(--accent-primary, #111111)',
       }}
     />
   )

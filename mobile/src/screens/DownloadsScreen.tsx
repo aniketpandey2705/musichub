@@ -10,7 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { File, Paths } from 'expo-file-system'
-import { Colors, Spacing, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT } from '../constants/theme'
+import { Colors, Spacing, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT, Radii, BorderWidths } from '../constants/theme'
 import { Text } from '../components/Text'
 import { Thumbnail } from '../components/Thumbnail'
 import { EmptyState } from '../components/EmptyState'
@@ -176,20 +176,24 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingVertical: Spacing.sm + 2,
     paddingHorizontal: Spacing.base,
-    borderBottomWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderBottomWidth: BorderWidths.base,
+    borderColor: Colors.black,
   },
   info: { flex: 1, minWidth: 0 },
   progressBar: {
-    height: 2,
-    backgroundColor: Colors.borderDefault,
-    borderRadius: 1,
+    height: 12,
+    backgroundColor: Colors.white,
+    borderRadius: Radii.base,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
     marginTop: 4,
     overflow: 'hidden',
   },
   progressFill: {
-    height: 2,
+    height: '100%',
     backgroundColor: Colors.accent,
+    borderRightWidth: BorderWidths.base,
+    borderColor: Colors.black,
   },
   actions: {
     flexDirection: 'row',

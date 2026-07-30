@@ -10,7 +10,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons } from '@expo/vector-icons'
-import { Colors, Spacing, Radii, FontSizes } from '../constants/theme'
+import { Colors, Spacing, Radii, FontSizes, BorderWidths, Shadows } from '../constants/theme'
 import { useAuthStore } from '../stores/authStore'
 import { useToastStore } from '../stores/toastStore'
 import { Button } from '../components/Button'
@@ -129,10 +129,10 @@ const styles = StyleSheet.create({
   field: { gap: Spacing.xs },
   label: { letterSpacing: 0.5 },
   input: {
-    backgroundColor: Colors.bgSurface,
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
-    borderRadius: Radii.md,
+    backgroundColor: Colors.white,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
+    borderRadius: Radii.base,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm + 2,
     color: Colors.textPrimary,

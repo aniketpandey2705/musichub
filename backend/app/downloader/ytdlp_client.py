@@ -1,4 +1,6 @@
 import asyncio
+import os
+import functools
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -8,14 +10,25 @@ from app.config import DOWNLOADS_PATH
 from app.utils.logger import logger
 
 
+cookies_file = os.environ.get("YTDLP_COOKIES_FILE")
+if not cookies_file or not Path(cookies_file).exists():
+    logger.warning("YTDLP_COOKIES_FILE is not set or file does not exist. Local development may work, but production will likely hit bot detection without valid cookies.")
+
+
+def _add_cookies(opts: dict) -> dict:
+    if cookies_file and Path(cookies_file).exists():
+        opts["cookiefile"] = cookies_file
+    return opts
+
+
 def _build_search_opts() -> dict:
-    return {
+    return _add_cookies({
         "quiet": True,
         "no_warnings": True,
         "extract_flat": "in_playlist",
         "skip_download": True,
         "noplaylist": True,
-    }
+    })
 
 
 def _build_download_opts(
@@ -37,13 +50,13 @@ def _build_download_opts(
             raise yt_dlp.utils.DownloadError("Download cancelled by user")
         progress_hook(d)
 
-    base = {
+    base = _add_cookies({
         "progress_hooks": [guarded_hook],
         "postprocessor_hooks": [guarded_hook],
         "quiet": True,
         "no_warnings": True,
         "outtmpl": output_template,
-    }
+    })
 
     if fmt == "mp3":
         return {
@@ -100,12 +113,18 @@ async def search_youtube(query: str, limit: int = 20) -> list[dict]:
     search_query = f"ytsearch{limit}:{query}"
     opts = _build_search_opts()
 
-    def _search() -> list[dict]:
+    def _search(target_query: str = search_query) -> list[dict]:
         with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(search_query, download=False)
-            if not info or "entries" not in info:
-                return []
-            return [e for e in info["entries"] if e is not None]
+            try:
+                info = ydl.extract_info(target_query, download=False)
+                if not info or "entries" not in info:
+                    return []
+                return [e for e in info["entries"] if e is not None]
+            except Exception as e:
+                if "Sign in to confirm you're not a bot" in str(e) and not target_query.startswith("ivsearch:"):
+                    logger.warning(f"Bot detection triggered for search. Falling back to Invidious search.")
+                    return _search(f"ivsearch:{query}")
+                raise e
 
     loop = asyncio.get_event_loop()
     try:
@@ -142,11 +161,18 @@ async def download_audio(
     url = f"https://www.youtube.com/watch?v={video_id}"
     opts = _build_download_opts(download_id, fmt, progress_callback, out_dir, cancel_checker)
 
-    def _download() -> None:
+    def _download(target_url: str = url) -> None:
         if cancel_checker and cancel_checker():
             raise yt_dlp.utils.DownloadError("Download cancelled by user")
         with yt_dlp.YoutubeDL(opts) as ydl:
-            ydl.download([url])
+            try:
+                ydl.download([target_url])
+            except Exception as e:
+                if "Sign in to confirm you're not a bot" in str(e) and not target_url.startswith("iv:"):
+                    logger.warning(f"Bot detection triggered for download {video_id}. Falling back to Invidious.")
+                    _download(f"iv:{video_id}")
+                else:
+                    raise e
 
     loop = asyncio.get_event_loop()
     await loop.run_in_executor(None, _download)
@@ -167,19 +193,22 @@ async def download_audio(
 async def get_stream_url(video_id: str) -> Optional[str]:
     """Resolve the direct audio stream URL without downloading."""
     url = f"https://www.youtube.com/watch?v={video_id}"
-    opts = {
+    opts = _add_cookies({
         "format": "bestaudio/best",
         "quiet": True,
         "no_warnings": True,
         "noplaylist": True,
-    }
+    })
 
-    def _extract() -> Optional[str]:
+    def _extract(target_url: str = url) -> Optional[str]:
         with yt_dlp.YoutubeDL(opts) as ydl:
             try:
-                info = ydl.extract_info(url, download=False)
+                info = ydl.extract_info(target_url, download=False)
                 return info.get("url") if info else None
             except Exception as e:
+                if "Sign in to confirm you're not a bot" in str(e) and not target_url.startswith("iv:"):
+                    logger.warning(f"Bot detection triggered for stream extraction {video_id}. Falling back to Invidious.")
+                    return _extract(f"iv:{video_id}")
                 logger.error(f"yt-dlp extract_info error: {e}")
                 return None
 

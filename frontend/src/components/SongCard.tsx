@@ -12,16 +12,18 @@ interface SongCardProps {
 }
 
 export const SongCard = React.memo(function SongCard({ result, index, variant = 'default' }: SongCardProps) {
-  const isCurrent = usePlayerStore(s => s.currentIndex >= 0 && s.queue[s.currentIndex]?.video_id === result.video_id)
-  const playTrack = usePlayerStore(s => s.playTrack)
+  const isCurrent    = usePlayerStore(s => s.currentIndex >= 0 && s.queue[s.currentIndex]?.video_id === result.video_id)
+  const isPlaying    = usePlayerStore(s => s.isPlaying)
+  const playTrack    = usePlayerStore(s => s.playTrack)
   const togglePlayPause = usePlayerStore(s => s.togglePlayPause)
 
   const songMeta = {
-    video_id: result.video_id,
-    title: result.title,
-    channel: result.channel,
+    video_id:      result.video_id,
+    title:         result.title,
+    channel:       result.channel,
     thumbnail_url: result.thumbnail_url,
-    duration: result.duration,
+    duration:      result.duration,
+    palette:       result.palette,
   }
 
   return (
@@ -38,11 +40,19 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
           isCurrent ? togglePlayPause() : playTrack(songMeta)
         }
       }}
-      className={`group flex items-center gap-3 border-b border-border-subtle px-4 py-2.5 transition-colors last:border-b-0 hover:bg-bg-surface focus-within:bg-bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 cursor-pointer ${
-        isCurrent ? 'bg-bg-surface' : ''
-      }`}
+      className={`
+        group flex items-center gap-3 px-4 py-3
+        transition-all duration-150 cursor-pointer
+        hover:bg-nb-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent
+        ${isCurrent ? 'bg-accent text-nb-white border-l-8 border-nb-black' : 'border-l-8 text-nb-black'}
+      `}
+      style={{
+        backgroundColor: !isCurrent && result.palette ? `${result.palette.primary}1A` : undefined,
+        borderLeftColor: !isCurrent && result.palette ? result.palette.primary : 'transparent',
+      } as React.CSSProperties}
     >
-      <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded bg-bg-overlay">
+      {/* Thumbnail */}
+      <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-nb border-3 border-nb-black shadow-nb">
         <img
           src={result.thumbnail_url}
           alt=""
@@ -50,24 +60,46 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
           loading="lazy"
           onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}
         />
+        {/* Playing indicator */}
+        {isCurrent && isPlaying && (
+          <div className="absolute inset-0 flex items-center justify-center bg-nb-black/60">
+            <div className="flex items-end gap-0.5">
+              {[0, 1, 2].map((i) => (
+                <motion.div
+                  key={i}
+                  className="w-0.5 rounded-full bg-nb-white"
+                  animate={{ height: ['4px', '10px', '4px'] }}
+                  transition={{ duration: 0.7, repeat: Infinity, delay: i * 0.15 }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
+      {/* Info */}
       <div className="min-w-0 flex-1">
-        <p className={`truncate text-sm font-medium leading-tight ${isCurrent ? 'text-accent' : 'text-text-primary'}`}>{result.title}</p>
-        <p className="mt-0.5 truncate text-xs text-text-secondary">{result.channel}</p>
+        <p className={`truncate text-sm font-bold leading-tight ${isCurrent ? 'text-nb-white' : 'text-nb-black'}`}>
+          {result.title}
+        </p>
+        <p className={`mt-0.5 truncate text-xs font-bold ${isCurrent ? 'text-nb-white' : 'text-nb-black'}`}>{result.channel}</p>
         <div className="mt-0.5 flex min-w-0 items-center gap-2">
-          {result.view_count !== undefined && <span className="text-2xs text-text-tertiary">{formatViews(result.view_count)} views</span>}
-          {result.published_date && <span className="truncate text-2xs text-text-tertiary">&middot; {formatPublishedDate(result.published_date)}</span>}
+          {result.view_count !== undefined && result.view_count !== null && (
+            <span className={`text-xs font-bold ${isCurrent ? 'text-nb-white' : 'text-nb-black'}`}>{formatViews(result.view_count)} views</span>
+          )}
+          {result.published_date && (
+            <span className={`truncate text-xs font-bold ${isCurrent ? 'text-nb-white' : 'text-nb-black'}`}>&middot; {formatPublishedDate(result.published_date)}</span>
+          )}
         </div>
       </div>
 
-      <span className="hidden flex-shrink-0 text-xs tabular-nums text-text-tertiary sm:inline">
+      <span className={`hidden flex-shrink-0 text-sm font-bold tabular-nums sm:inline ${isCurrent ? 'text-nb-white' : 'text-nb-black'}`}>
         {formatDuration(result.duration)}
       </span>
 
       <div className="flex flex-shrink-0 items-center opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-        <SongActions 
-          track={songMeta} 
+        <SongActions
+          track={songMeta}
           showPlay={true}
           isCurrent={isCurrent}
         />

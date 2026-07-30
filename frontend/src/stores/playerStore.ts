@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import { getProxyStreamUrl, startPlay } from '@/api/player'
 import type { PlayRequest } from '@/api/player'
 import { cacheAudio, getCachedAudio } from '@/utils/audioCache'
+import type { TrackPalette } from '@/types'
 
 export const audio = new Audio()
 audio.preload = 'auto'
@@ -23,6 +24,39 @@ export interface Track {
   blobUrl?: string | null
   errorMessage: string | null
   loadProgress: number
+  palette?: TrackPalette | null
+}
+
+/** Apply track palette as CSS variables on :root for the accent system. */
+export function applyPalette(palette: TrackPalette | null | undefined) {
+  const root = document.documentElement
+  if (!palette) {
+    root.style.setProperty('--accent-primary',       '#FF4747')
+    root.style.setProperty('--accent-secondary',     '#000000')
+    root.style.setProperty('--accent-primary-hover', '#E53E3E')
+    root.style.setProperty('--accent-muted',         'rgba(255,71,71,0.15)')
+    return
+  }
+  root.style.setProperty('--accent-primary',       palette.primary)
+  root.style.setProperty('--accent-secondary',     palette.secondary)
+  root.style.setProperty('--accent-primary-hover', _darken(palette.primary, 0.15))
+  root.style.setProperty('--accent-muted',         _hexToRgba(palette.primary, 0.15))
+}
+
+function _hexToRgba(hex: string, alpha: number): string {
+  const h = hex.replace('#', '')
+  const r = parseInt(h.substring(0, 2), 16)
+  const g = parseInt(h.substring(2, 4), 16)
+  const b = parseInt(h.substring(4, 6), 16)
+  return `rgba(${r},${g},${b},${alpha})`
+}
+
+function _darken(hex: string, amount: number): string {
+  const h = hex.replace('#', '')
+  const r = Math.max(0, Math.round(parseInt(h.substring(0, 2), 16) * (1 - amount)))
+  const g = Math.max(0, Math.round(parseInt(h.substring(2, 4), 16) * (1 - amount)))
+  const b = Math.max(0, Math.round(parseInt(h.substring(4, 6), 16) * (1 - amount)))
+  return `#${r.toString(16).padStart(2,'0')}${g.toString(16).padStart(2,'0')}${b.toString(16).padStart(2,'0')}`
 }
 
 interface PlayerStore {
@@ -80,6 +114,7 @@ function createTrack(song: PlayRequest): Track {
     blobUrl: null,
     errorMessage: null,
     loadProgress: 100,
+    palette: (song as any).palette ?? null,
   }
 }
 
@@ -128,6 +163,7 @@ export const usePlayerStore = create<PlayerStore>()(
         const newIndex = get().queue.length
         audio.pause()
         set((s) => ({ queue: [...s.queue, track], currentIndex: newIndex, isPlaying: false, currentTime: 0 }))
+        applyPalette(track.palette)
         
         // Check cache first
         const cachedBlob = await getCachedAudio(song.video_id)
@@ -208,6 +244,7 @@ export const usePlayerStore = create<PlayerStore>()(
         set({ currentIndex: i, isPlaying: false, currentTime: 0 })
         if (track.status === 'ready' && track.audioUrl) {
           const tryPlay = async () => {
+            applyPalette(track.palette)
             if (!track.blobUrl) {
               const cachedBlob = await getCachedAudio(track.video_id)
               if (cachedBlob) {

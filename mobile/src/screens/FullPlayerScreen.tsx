@@ -6,16 +6,18 @@ import {
   ScrollView,
   Dimensions,
   StatusBar,
+  Pressable,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Image } from 'expo-image'
 import { MaterialIcons } from '@expo/vector-icons'
 import Slider from '@react-native-community/slider'
-import { Colors, Spacing, Radii, FontSizes } from '../constants/theme'
+import { Colors, Spacing, Radii, FontSizes, BorderWidths, Shadows } from '../constants/theme'
 import { usePlayerStore } from '../stores/playerStore'
 import { Thumbnail } from '../components/Thumbnail'
 import { Text } from '../components/Text'
 import { IconButton } from '../components/IconButton'
+import { NeoIconButton } from '../components/NeoIconButton'
 import { SongRow } from '../components/SongRow'
 import { formatDuration } from '../utils/format'
 import { useFavorites } from '../hooks/useFavorites'
@@ -63,18 +65,24 @@ export function FullPlayerScreen({ navigation }: Props) {
 
   if (!track) return null
 
+  const palette = track.palette
+  const tintColor = palette?.primary ? `${palette.primary}33` : Colors.bgBase
+
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <View style={[styles.root, { paddingTop: insets.top, backgroundColor: tintColor }]}>
       <StatusBar barStyle="light-content" />
 
       {/* Blurred background */}
-      <Image
-        source={{ uri: track.thumbnail_url }}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        blurRadius={60}
-      />
-      <View style={[StyleSheet.absoluteFill, styles.overlay]} />
+      <View style={StyleSheet.absoluteFill}>
+        <Image
+          source={{ uri: track.thumbnail_url }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          blurRadius={60}
+          transition={500}
+        />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(253, 249, 241, 0.75)' }]} />
+      </View>
 
       {/* Header */}
       <View style={styles.header}>
@@ -129,47 +137,51 @@ export function FullPlayerScreen({ navigation }: Props) {
             />
           </View>
 
-          {/* Track info + favorite */}
+          {/* Track info */}
           <View style={styles.trackInfo}>
-            <View style={{ flex: 1 }}>
-              <Text size="xl" weight="semibold" numberOfLines={2} style={styles.title}>
-                {track.title}
-              </Text>
-              <Text variant="secondary" size="md" numberOfLines={1}>
-                {track.channel}
-              </Text>
-            </View>
-            <IconButton onPress={() => {
-              // Add to queue
-              addToQueue(track)
-              pushToast('success', 'Added to queue')
-            }}>
-              <MaterialIcons name="queue-music" size={26} color={Colors.textSecondary} />
-            </IconButton>
-            <IconButton onPress={async () => {
-              try {
-                await startDownload({
-                  video_id: track.video_id,
-                  title: track.title,
-                  channel: track.channel,
-                  thumbnail_url: track.thumbnail_url,
-                  duration: track.duration,
-                  format: 'mp3',
-                })
-                pushToast('success', 'Downloading as MP3…')
-              } catch (e: any) {
-                pushToast('error', e.message ?? 'Download failed')
-              }
-            }}>
-              <MaterialIcons name="download" size={26} color={Colors.textSecondary} />
-            </IconButton>
-            <IconButton onPress={handleFavorite}>
-              <MaterialIcons
-                name={isFavorited ? 'favorite' : 'favorite-border'}
-                size={26}
-                color={isFavorited ? Colors.accent : Colors.textSecondary}
-              />
-            </IconButton>
+            <Text size="xl" weight="semibold" numberOfLines={2} style={styles.title}>
+              {track.title}
+            </Text>
+            <Text variant="secondary" size="md" numberOfLines={1}>
+              {track.channel}
+            </Text>
+          </View>
+
+          {/* Action Buttons Row */}
+          <View style={styles.actionsRow}>
+            <NeoIconButton 
+              icon="queue-music" 
+              color="#3B82F6" 
+              onPress={() => {
+                addToQueue(track)
+                pushToast('success', 'Added to queue')
+              }} 
+            />
+            <NeoIconButton 
+              icon="download" 
+              color="#10B981" 
+              onPress={async () => {
+                try {
+                  await startDownload({
+                    video_id: track.video_id,
+                    title: track.title,
+                    channel: track.channel,
+                    thumbnail_url: track.thumbnail_url,
+                    duration: track.duration,
+                    format: 'mp3',
+                  })
+                  pushToast('success', 'Downloading as MP3…')
+                } catch (e: any) {
+                  pushToast('error', e.message ?? 'Download failed')
+                }
+              }} 
+            />
+            <NeoIconButton 
+              icon={isFavorited ? 'favorite' : 'favorite-border'} 
+              color="#F43F5E" 
+              isActive={isFavorited} 
+              onPress={handleFavorite} 
+            />
           </View>
 
           {/* Seek slider */}
@@ -206,17 +218,22 @@ export function FullPlayerScreen({ navigation }: Props) {
             <IconButton onPress={playPrev}>
               <MaterialIcons name="skip-previous" size={30} color={Colors.textPrimary} />
             </IconButton>
-            <TouchableOpacity
+            <Pressable
               onPress={togglePlayPause}
-              style={styles.playBtn}
-              activeOpacity={0.8}
+              style={({ pressed }) => [
+                styles.playBtn,
+                pressed && {
+                  transform: [{ translateX: 2 }, { translateY: 2 }],
+                  shadowOffset: { width: 2, height: 2 },
+                }
+              ]}
             >
               <MaterialIcons
                 name={isPlaying ? 'pause' : 'play-arrow'}
                 size={36}
                 color={Colors.accentInk}
               />
-            </TouchableOpacity>
+            </Pressable>
             <IconButton onPress={playNext}>
               <MaterialIcons name="skip-next" size={30} color={Colors.textPrimary} />
             </IconButton>
@@ -256,21 +273,15 @@ export function FullPlayerScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Colors.bgBase,
-  },
-  overlay: {
-    backgroundColor: 'rgba(19,16,14,0.82)',
-  },
+  root: { flex: 1, backgroundColor: Colors.bgBase },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
-    borderBottomWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderBottomWidth: BorderWidths.base,
+    borderColor: Colors.black,
     zIndex: 1,
   },
   headerTitle: {
@@ -283,29 +294,34 @@ const styles = StyleSheet.create({
     gap: Spacing.xl,
   },
   artContainer: {
+    width: '100%',
+    maxWidth: 400,
     marginTop: Spacing.xl,
-    borderRadius: Radii.lg,
+    borderRadius: Radii.xl,
     overflow: 'hidden',
-    ...{
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.6,
-      shadowRadius: 24,
-      elevation: 12,
-    },
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
+    aspectRatio: 1, // 1:1 square for better screen utilization
+    ...Shadows.lg,
   },
   art: {
-    width: ART_SIZE,
-    height: ART_SIZE,
-    borderRadius: Radii.lg,
+    width: '100%',
+    height: '100%',
+    borderRadius: Radii.xl,
   },
   trackInfo: {
     width: '100%',
+    alignItems: 'center',
+    marginTop: Spacing.sm,
+  },
+  title: { marginBottom: 4, textAlign: 'center' },
+  actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    justifyContent: 'center',
+    gap: Spacing.lg,
+    width: '100%',
   },
-  title: { marginBottom: 4 },
   seekRow: { width: '100%' },
   slider: { width: '100%', height: 40 },
   timeRow: {
@@ -328,11 +344,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: Colors.accent,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    elevation: 8,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
+    ...Shadows.base,
   },
   volumeRow: {
     flexDirection: 'row',
@@ -350,7 +364,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderBottomWidth: BorderWidths.base,
+    borderColor: Colors.black,
   },
 })

@@ -3,7 +3,7 @@ import { View, FlatList, StyleSheet, TouchableOpacity, Alert } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Colors, Spacing, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT } from '../constants/theme'
+import { Colors, Spacing, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT, BorderWidths } from '../constants/theme'
 import { SongRow } from '../components/SongRow'
 import { SkeletonRow } from '../components/SkeletonRow'
 import { EmptyState } from '../components/EmptyState'
@@ -153,8 +153,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.bgBase },
   tabs: {
     flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderBottomWidth: BorderWidths.base,
+    borderColor: Colors.black,
     paddingHorizontal: Spacing.base,
     alignItems: 'center',
   },

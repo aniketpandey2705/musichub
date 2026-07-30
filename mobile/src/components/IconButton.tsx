@@ -1,5 +1,5 @@
 import React from 'react'
-import { TouchableOpacity, StyleSheet, ViewStyle } from 'react-native'
+import { Pressable, StyleSheet, ViewStyle } from 'react-native'
 import { Colors } from '../constants/theme'
 
 interface Props {
@@ -12,15 +12,21 @@ interface Props {
 
 export function IconButton({ onPress, children, disabled, style, hitSlop = 8 }: Props) {
   return (
-    <TouchableOpacity
+    <Pressable
       onPress={onPress}
       disabled={disabled}
-      activeOpacity={0.65}
       hitSlop={{ top: hitSlop, bottom: hitSlop, left: hitSlop, right: hitSlop }}
-      style={[styles.btn, disabled && styles.disabled, style]}
+      style={({ pressed }) => [
+        styles.btn,
+        disabled && styles.disabled,
+        style,
+        pressed && !disabled && {
+          transform: [{ translateX: 2 }, { translateY: 2 }],
+        }
+      ]}
     >
       {children}
-    </TouchableOpacity>
+    </Pressable>
   )
 }
 

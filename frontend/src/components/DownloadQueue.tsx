@@ -66,7 +66,7 @@ function DownloadItem({ dl, onCancel }: { dl: Download; onCancel: () => void }) 
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 8, scale: 0.98 }}
       transition={{ duration: 0.2 }}
-      className="rounded-lg border border-border-default bg-bg-elevated p-3 shadow-xl"
+      className="rounded-nb-xl border-4 border-nb-black bg-nb-white p-3 shadow-nb-lg"
       role="status"
       aria-live="polite"
     >
@@ -74,33 +74,33 @@ function DownloadItem({ dl, onCancel }: { dl: Download; onCancel: () => void }) 
         <img
           src={dl.thumbnail_url}
           alt=""
-          className="h-9 w-9 flex-shrink-0 rounded bg-bg-overlay object-cover"
+          className="h-10 w-10 flex-shrink-0 rounded-nb border-2 border-nb-black shadow-nb bg-nb-white object-cover"
           onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}
         />
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-medium text-text-primary">{dl.title}</p>
-          <p className="truncate text-2xs text-text-tertiary">{dl.channel} &middot; {dl.format.toUpperCase()}</p>
+          <p className="truncate text-sm font-bold text-nb-black">{dl.title}</p>
+          <p className="truncate text-xs font-bold text-nb-black">{dl.channel} &middot; {dl.format.toUpperCase()}</p>
 
           {/* Progress bar */}
-          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-bg-overlay">
+          <div className="mt-1.5 h-2 overflow-hidden rounded-nb border-2 border-nb-black bg-nb-white">
             <motion.div
-              className="h-full rounded-full bg-accent"
+              className="h-full bg-accent border-r-2 border-nb-black"
               style={{ width: `${dl.status === 'converting' ? 99 : dl.progress}%` }}
               transition={{ duration: 0.4, ease: 'easeOut' }}
             />
           </div>
 
           <div className="mt-1 flex min-w-0 items-center gap-2">
-            <span className="text-2xs font-medium text-accent">{statusLabel}</span>
+            <span className="text-xs font-bold text-nb-black">{statusLabel}</span>
             {dl.speed && dl.status === 'downloading' && (
-              <span className="text-2xs text-text-tertiary">{dl.speed}</span>
+              <span className="text-xs font-bold text-nb-black">{dl.speed}</span>
             )}
             {dl.eta != null && dl.eta > 0 && dl.status === 'downloading' && (
-              <span className="text-2xs text-text-tertiary">&middot; {formatETA(dl.eta)}</span>
+              <span className="text-xs font-bold text-nb-black">&middot; {formatETA(dl.eta)}</span>
             )}
             {dl.file_size && (
-              <span className="text-2xs text-text-tertiary">&middot; {formatFileSize(dl.file_size)}</span>
+              <span className="text-xs font-bold text-nb-black">&middot; {formatFileSize(dl.file_size)}</span>
             )}
           </div>
         </div>
@@ -109,10 +109,10 @@ function DownloadItem({ dl, onCancel }: { dl: Download; onCancel: () => void }) 
           type="button"
           onClick={onCancel}
           aria-label={`Cancel download: ${dl.title}`}
-          className="flex-shrink-0 rounded p-1 text-text-tertiary transition-colors hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="flex-shrink-0 rounded-nb p-1 border-3 border-transparent text-nb-black transition-all hover:border-nb-black hover:bg-nb-black hover:text-nb-white focus:outline-none"
           title="Cancel"
         >
-          <X className="h-3 w-3" />
+          <X className="h-4 w-4" />
         </button>
       </div>
     </motion.div>

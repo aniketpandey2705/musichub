@@ -2,7 +2,7 @@ import React from 'react'
 import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons } from '@expo/vector-icons'
-import { Colors, Spacing, Radii, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT } from '../constants/theme'
+import { Colors, Spacing, Radii, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT, BorderWidths } from '../constants/theme'
 import { Text } from '../components/Text'
 import { usePlayerStore } from '../stores/playerStore'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
@@ -56,13 +56,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.md,
     paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderBottomWidth: BorderWidths.base,
+    borderColor: Colors.black,
   },
   iconContainer: {
     width: 44,
     height: 44,
-    borderRadius: Radii.md,
+    borderRadius: Radii.base,
     backgroundColor: Colors.accentMuted,
     alignItems: 'center',
     justifyContent: 'center',

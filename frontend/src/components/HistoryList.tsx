@@ -32,7 +32,7 @@ export function HistoryList({ items }: HistoryListProps) {
   if (items.length === 0) {
     return (
       <EmptyState
-        icon={<Download className="h-10 w-10 opacity-50" />}
+        icon={<Download className="h-10 w-10 text-nb-black" />}
         title="No download history"
         description="Downloaded songs will appear here."
       />
@@ -41,15 +41,15 @@ export function HistoryList({ items }: HistoryListProps) {
 
   return (
     <div>
-      <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3 sm:px-6">
-        <p className="text-xs text-text-tertiary">
+      <div className="flex items-center justify-between border-b-4 border-nb-black px-4 py-3 sm:px-6">
+        <p className="text-xs font-bold text-nb-black">
           {items.length} download{items.length !== 1 ? 's' : ''}
         </p>
         <button
           type="button"
           onClick={() => setIsConfirmOpen(true)}
           disabled={clearMutation.isPending}
-          className="rounded text-xs text-text-tertiary transition-colors hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+          className="rounded-nb border-3 border-nb-black px-2 py-1 text-xs font-bold text-nb-black transition-all btn-press hover:bg-nb-black hover:text-nb-white focus:outline-none disabled:opacity-60"
         >
           {clearMutation.isPending ? 'Clearing...' : 'Clear history'}
         </button>
@@ -65,7 +65,7 @@ export function HistoryList({ items }: HistoryListProps) {
         isLoading={clearMutation.isPending}
       />
 
-      <div className="divide-y divide-border-subtle">
+      <div className="divide-y-3 divide-nb-black">
         {items.map((item) => (
           <HistoryRow key={item.id} item={item} />
         ))}
@@ -77,9 +77,9 @@ export function HistoryList({ items }: HistoryListProps) {
 function HistoryRow({ item }: { item: HistoryItem }) {
   const isDone = item.status === 'done'
   const statusColors: Record<string, string> = {
-    done: 'text-success',
-    error: 'text-danger',
-    cancelled: 'text-text-tertiary',
+    done: 'text-nb-black',
+    error: 'text-nb-black',
+    cancelled: 'text-nb-black',
   }
 
   const trackMeta = {
@@ -96,8 +96,8 @@ function HistoryRow({ item }: { item: HistoryItem }) {
 
   return (
     <div 
-      className={`flex items-center gap-3 px-4 py-3 transition-colors last:border-b-0 ${
-        isDone ? 'cursor-pointer hover:bg-bg-surface focus-within:bg-bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60' : ''
+      className={`flex items-center gap-3 px-4 py-3 transition-colors ${
+        isDone ? 'cursor-pointer hover:bg-nb-white focus-within:bg-nb-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent' : ''
       }`}
       role={isDone ? "button" : undefined}
       tabIndex={isDone ? 0 : undefined}
@@ -112,35 +112,35 @@ function HistoryRow({ item }: { item: HistoryItem }) {
       <img
         src={item.thumbnail_url}
         alt=""
-        className="h-10 w-10 flex-shrink-0 rounded bg-bg-overlay object-cover"
+        className="h-12 w-12 flex-shrink-0 rounded-nb border-3 border-nb-black shadow-nb bg-nb-white object-cover"
         onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}
       />
 
       <div className="min-w-0 flex-1">
-        <p className={`truncate text-sm font-medium ${isCurrent ? 'text-accent' : 'text-text-primary'}`}>{item.title}</p>
+        <p className={`truncate text-sm font-bold ${isCurrent ? 'text-nb-black' : 'text-nb-black'}`}>{item.title}</p>
         <div className="mt-0.5 flex min-w-0 items-center gap-2">
-          <span className="truncate text-xs text-text-secondary">{item.channel}</span>
-          <span className="text-xs text-text-tertiary">&middot;</span>
-          <span className="flex-shrink-0 text-xs text-text-tertiary">{formatDuration(item.duration)}</span>
+          <span className="truncate text-xs font-bold text-nb-black">{item.channel}</span>
+          <span className="text-xs font-bold text-nb-black">&middot;</span>
+          <span className="flex-shrink-0 text-xs font-bold text-nb-black">{formatDuration(item.duration)}</span>
           {item.file_size && (
             <>
-              <span className="hidden text-xs text-text-tertiary sm:inline">&middot;</span>
-              <span className="hidden text-xs text-text-tertiary sm:inline">{formatFileSize(item.file_size)}</span>
+              <span className="hidden text-xs font-bold text-nb-black sm:inline">&middot;</span>
+              <span className="hidden text-xs font-bold text-nb-black sm:inline">{formatFileSize(item.file_size)}</span>
             </>
           )}
         </div>
       </div>
 
       <div className="hidden flex-shrink-0 text-right sm:block">
-        <div className="flex items-center gap-2">
-          <span className={`text-xs font-medium uppercase ${statusColors[item.status] ?? 'text-text-tertiary'}`}>
+        <div className="flex items-center justify-end gap-2">
+          <span className={`text-xs font-extrabold uppercase ${statusColors[item.status] ?? 'text-nb-black'}`}>
             {item.format}
           </span>
-          <span className={`text-xs ${statusColors[item.status] ?? 'text-text-tertiary'}`}>
+          <span className={`text-xs font-bold ${statusColors[item.status] ?? 'text-nb-black'}`}>
             {item.status}
           </span>
         </div>
-        <p className="mt-0.5 text-2xs text-text-tertiary">
+        <p className="mt-0.5 text-xs font-bold text-nb-black">
           {formatRelativeTime(item.created_at)}
         </p>
       </div>
@@ -159,9 +159,9 @@ function HistoryRow({ item }: { item: HistoryItem }) {
             href={getFileUrl(item.id)}
             download
             aria-label={`Save ${item.title}`}
-            className="flex flex-shrink-0 items-center gap-1 rounded border border-border-default px-2 py-1.5 text-xs text-text-secondary transition-colors hover:border-accent hover:bg-accent-muted hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="flex flex-shrink-0 items-center gap-1 rounded-nb border-3 border-nb-black px-2 py-1.5 text-xs font-bold text-nb-black transition-all btn-press hover:bg-nb-black hover:text-nb-white focus:outline-none"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="h-4 w-4" />
             <span className="hidden sm:inline">Save</span>
           </a>
         )}

@@ -54,26 +54,26 @@ export function DownloadModal() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 4 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="fixed left-1/2 top-1/2 z-[100] w-[calc(100vw-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-border-default bg-bg-elevated shadow-2xl"
+            className="fixed left-1/2 top-1/2 z-[100] w-[calc(100vw-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-nb-xl border-4 border-nb-black bg-nb-white shadow-nb-xl"
             role="dialog"
             aria-modal="true"
             aria-label="Download song"
           >
-            <div className="flex items-start gap-3 border-b border-border-subtle p-4">
+            <div className="flex items-start gap-3 border-b-4 border-nb-black p-4">
               <img
                 src={selectedSong.thumbnail_url}
                 alt=""
-                className="h-16 w-16 flex-shrink-0 rounded bg-bg-overlay object-cover"
+                className="h-16 w-16 flex-shrink-0 rounded-nb border-3 border-nb-black shadow-nb bg-nb-white object-cover"
                 onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}
               />
               <div className="min-w-0 flex-1 pt-0.5">
-                <p className="line-clamp-2 text-sm font-semibold leading-snug text-text-primary">
+                <p className="line-clamp-2 text-sm font-extrabold leading-snug text-nb-black">
                   {selectedSong.title}
                 </p>
-                <p className="mt-1 truncate text-xs text-text-secondary">
+                <p className="mt-1 truncate text-xs font-bold text-nb-black">
                   {selectedSong.channel}
                 </p>
-                <p className="mt-0.5 text-xs text-text-tertiary">
+                <p className="mt-0.5 text-xs font-bold text-nb-black">
                   {formatDuration(selectedSong.duration)}
                 </p>
               </div>
@@ -81,14 +81,14 @@ export function DownloadModal() {
                 type="button"
                 onClick={closeModal}
                 aria-label="Close download dialog"
-                className="rounded p-1 text-text-tertiary transition-colors hover:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                className="rounded-nb p-1.5 border-3 border-transparent text-nb-black transition-colors hover:border-nb-black hover:bg-nb-black hover:text-nb-white focus:outline-none"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="p-4">
-              <p className="mb-2 text-xs font-medium uppercase tracking-wider text-text-tertiary">
+              <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-nb-black">
                 Format
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -102,17 +102,17 @@ export function DownloadModal() {
                       setDefaultFormat(f)
                     }}
                     aria-pressed={format === f}
-                    className={`flex flex-col items-start rounded border px-3 py-2.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                    className={`flex flex-col items-start rounded-nb border-3 px-3 py-2.5 text-left transition-all btn-press focus:outline-none ${
                       format === f
-                        ? 'border-accent bg-accent-muted'
-                        : 'border-border-default bg-bg-surface hover:border-border-strong'
+                        ? 'border-nb-black bg-nb-black text-nb-white shadow-nb'
+                        : 'border-nb-black bg-nb-white text-nb-black shadow-nb hover:bg-nb-white hover:shadow-nb-lg'
                     }`}
                   >
-                    <span className={`text-sm font-semibold uppercase ${format === f ? 'text-accent' : 'text-text-primary'}`}>
+                    <span className={`text-sm font-extrabold uppercase ${format === f ? 'text-nb-white' : 'text-nb-black'}`}>
                       {f}
                     </span>
-                    <span className="mt-0.5 text-2xs text-text-tertiary">
-                      {f === 'mp3' ? '320 kbps - Universal' : 'Best quality - Apple native'}
+                    <span className={`mt-0.5 text-xs font-bold ${format === f ? 'text-nb-white' : 'text-nb-black'}`}>
+                      {f === 'mp3' ? '320 kbps - Universal' : 'Best quality - Apple'}
                     </span>
                   </button>
                 ))}
@@ -125,16 +125,16 @@ export function DownloadModal() {
                 type="button"
                 onClick={handleDownload}
                 disabled={isStarting}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded bg-accent text-sm font-medium text-accent-ink transition-colors hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-nb border-3 border-nb-black bg-nb-black text-nb-white text-sm font-extrabold transition-all btn-press hover:shadow-nb-lg focus:outline-none disabled:opacity-60 shadow-nb"
               >
                 {isStarting ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="h-5 w-5 animate-spin" />
                     Starting...
                   </>
                 ) : (
                   <>
-                    <Download className="h-3.5 w-3.5" />
+                    <Download className="h-5 w-5" />
                     Download {format.toUpperCase()}
                   </>
                 )}

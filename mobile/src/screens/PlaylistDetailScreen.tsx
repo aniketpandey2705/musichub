@@ -3,7 +3,7 @@ import { View, FlatList, StyleSheet, TouchableOpacity, Alert } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Colors, Spacing, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT } from '../constants/theme'
+import { Colors, Spacing, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT, Radii, BorderWidths, Shadows } from '../constants/theme'
 import { Text } from '../components/Text'
 import { SongRow } from '../components/SongRow'
 import { SkeletonRow } from '../components/SkeletonRow'
@@ -168,8 +168,8 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
-    borderBottomWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderBottomWidth: BorderWidths.base,
+    borderColor: Colors.black,
   },
   actionRow: {
     flexDirection: 'row',
@@ -183,14 +183,18 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent,
     paddingHorizontal: Spacing.sm + 4,
     paddingVertical: Spacing.xs + 2,
-    borderRadius: 20,
+    borderRadius: Radii.base,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
+    ...Shadows.base,
   },
   actionBtnSecondary: {
     backgroundColor: Colors.bgSurface,
     padding: Spacing.xs + 2,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
+    borderRadius: Radii.base,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
+    ...Shadows.base,
   },
   songRow: {
     flexDirection: 'row',

@@ -10,7 +10,7 @@ interface Props extends React.ComponentProps<typeof RNText> {
 
 export function Text({
   variant = 'primary',
-  size = 'base',
+  size = 'md',
   weight = 'regular',
   style,
   ...props

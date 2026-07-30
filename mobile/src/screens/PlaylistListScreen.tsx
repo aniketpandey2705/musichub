@@ -11,7 +11,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons } from '@expo/vector-icons'
-import { Colors, Spacing, Radii, FontSizes, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT } from '../constants/theme'
+import { Colors, Spacing, Radii, FontSizes, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT, BorderWidths, Shadows } from '../constants/theme'
 import { Text } from '../components/Text'
 import { SkeletonRow } from '../components/SkeletonRow'
 import { EmptyState } from '../components/EmptyState'
@@ -205,8 +205,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
-    borderBottomWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderBottomWidth: BorderWidths.base,
+    borderColor: Colors.black,
   },
   addBtn: { padding: Spacing.xs },
   row: {
@@ -215,13 +215,13 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingVertical: Spacing.sm + 2,
     paddingHorizontal: Spacing.base,
-    borderBottomWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderBottomWidth: BorderWidths.base,
+    borderColor: Colors.black,
   },
   playlistIcon: {
     width: 48,
     height: 48,
-    borderRadius: Radii.md,
+    borderRadius: Radii.base,
     backgroundColor: Colors.accentMuted,
     alignItems: 'center',
     justifyContent: 'center',
@@ -239,17 +239,18 @@ const modalStyles = StyleSheet.create({
     left: Spacing.xl,
     right: Spacing.xl,
     top: '35%',
-    backgroundColor: Colors.bgElevated,
+    backgroundColor: Colors.white,
     borderRadius: Radii.xl,
     padding: Spacing.xl,
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
+    ...Shadows.lg,
   },
   input: {
     backgroundColor: Colors.bgSurface,
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
-    borderRadius: Radii.md,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
+    borderRadius: Radii.base,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm + 2,
     color: Colors.textPrimary,
@@ -264,13 +265,18 @@ const modalStyles = StyleSheet.create({
   btnGhost: {
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
-    borderRadius: Radii.md,
+    borderRadius: Radii.base,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
     backgroundColor: Colors.bgSurface,
   },
   btnAccent: {
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
-    borderRadius: Radii.md,
+    borderRadius: Radii.base,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
+    ...Shadows.base,
     backgroundColor: Colors.accent,
   },
 })

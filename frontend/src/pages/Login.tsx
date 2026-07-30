@@ -32,43 +32,43 @@ export function Login() {
     <div className="flex-1 flex flex-col items-center justify-center p-6">
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">
-          <div className="w-12 h-12 rounded-full bg-accent/20 flex items-center justify-center mb-4">
-            <LogIn className="w-6 h-6 text-accent" />
+          <div className="w-16 h-16 rounded-nb-xl border-4 border-nb-black bg-nb-white shadow-nb flex items-center justify-center mb-4">
+            <LogIn className="w-8 h-8 text-nb-black" />
           </div>
-          <h1 className="text-2xl font-bold text-text-primary">Welcome back</h1>
-          <p className="text-text-secondary mt-1">Log in to your MusicHub account</p>
+          <h1 className="text-3xl font-extrabold text-nb-black">Welcome back</h1>
+          <p className="text-nb-black font-bold mt-1">Log in to your MusicHub account</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-md text-red-400 text-sm">
+            <div className="p-3 bg-nb-black border-3 border-nb-black rounded-nb text-nb-white font-bold text-sm shadow-nb">
               {error}
             </div>
           )}
           
           <div className="space-y-1">
-            <label className="text-sm font-medium text-text-secondary block">
+            <label className="text-sm font-extrabold text-nb-black block">
               Email
             </label>
             <input
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
-              className="w-full bg-bg-base border border-bg-surface rounded-md px-4 py-2.5 text-text-primary focus:outline-none focus:border-accent input-shadow transition-colors"
+              className="w-full bg-nb-white border-3 border-nb-black rounded-nb px-4 py-2.5 text-nb-black font-bold focus:outline-none focus:border-nb-black shadow-nb focus:shadow-nb-lg transition-all"
               placeholder="you@example.com"
               required
             />
           </div>
           
           <div className="space-y-1">
-            <label className="text-sm font-medium text-text-secondary block">
+            <label className="text-sm font-extrabold text-nb-black block">
               Password
             </label>
             <input
               type="password"
               value={password}
               onChange={e => setPassword(e.target.value)}
-              className="w-full bg-bg-base border border-bg-surface rounded-md px-4 py-2.5 text-text-primary focus:outline-none focus:border-accent input-shadow transition-colors"
+              className="w-full bg-nb-white border-3 border-nb-black rounded-nb px-4 py-2.5 text-nb-black font-bold focus:outline-none focus:border-nb-black shadow-nb focus:shadow-nb-lg transition-all"
               placeholder="••••••••"
               required
             />
@@ -78,16 +78,16 @@ export function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-accent hover:bg-accent-hover text-bg-base font-semibold py-2.5 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full bg-accent text-nb-white border-3 border-nb-black shadow-nb font-extrabold py-2.5 rounded-nb transition-all btn-press disabled:opacity-50 hover:shadow-nb-lg"
             >
               {loading ? 'Logging in...' : 'Log In'}
             </button>
           </div>
         </form>
 
-        <p className="text-center text-text-secondary mt-6 text-sm">
+        <p className="text-center text-nb-black font-bold mt-6 text-sm">
           Don't have an account?{' '}
-          <Link to="/signup" className="text-accent hover:underline">
+          <Link to="/signup" className="text-nb-black underline decoration-2 hover:bg-nb-black hover:text-nb-white">
             Sign up
           </Link>
         </p>

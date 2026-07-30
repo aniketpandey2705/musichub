@@ -113,17 +113,17 @@ export function Playlists() {
   const PlaylistArtwork = ({ playlist }: { playlist: Playlist }) => {
     if (playlist.songs.length === 0) {
       return (
-        <div className="flex h-12 w-12 items-center justify-center rounded-md bg-bg-elevated text-text-tertiary">
+        <div className="flex h-12 w-12 items-center justify-center rounded-nb border-3 border-nb-black bg-nb-white shadow-nb text-nb-black">
           <ListIcon className="h-6 w-6" />
         </div>
       )
     }
     const thumbs = playlist.songs.slice(0, 4).map(s => s.thumbnail_url)
     if (thumbs.length < 4) {
-      return <img src={thumbs[0]} alt="" className="h-12 w-12 rounded-md object-cover" />
+      return <img src={thumbs[0]} alt="" className="h-12 w-12 rounded-nb border-3 border-nb-black shadow-nb object-cover" />
     }
     return (
-      <div className="grid h-12 w-12 grid-cols-2 grid-rows-2 gap-[1px] overflow-hidden rounded-md bg-bg-elevated">
+      <div className="grid h-12 w-12 grid-cols-2 grid-rows-2 gap-[1px] overflow-hidden rounded-nb border-3 border-nb-black shadow-nb bg-nb-black">
         {thumbs.map((t, i) => (
           <img key={i} src={t} alt="" className="h-full w-full object-cover" />
         ))}
@@ -133,26 +133,26 @@ export function Playlists() {
 
   return (
     <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)]">
-      <aside className="border-b border-border-subtle md:border-b-0 md:border-r">
-        <div className="border-b border-border-subtle p-4">
+      <aside className="border-b-4 border-nb-black md:border-b-0 md:border-r-4">
+        <div className="border-b-4 border-nb-black p-4">
           <form className="flex gap-2" onSubmit={handleCreate}>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="New playlist"
-              className="h-9 min-w-0 flex-1 rounded-md border border-border-default bg-bg-surface px-3 text-sm text-text-primary outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
+              className="h-9 min-w-0 flex-1 rounded-nb border-3 border-nb-black bg-nb-white px-3 text-sm font-bold text-nb-black outline-none shadow-nb focus:shadow-nb-lg transition-all"
             />
-            <button disabled={createMut.isPending} className="flex h-9 w-9 items-center justify-center rounded-md bg-accent text-accent-ink hover:bg-accent-hover transition-colors" aria-label="Create playlist">
-              <Plus className="h-4 w-4" />
+            <button disabled={createMut.isPending} className="flex h-9 w-9 items-center justify-center rounded-nb border-3 border-nb-black bg-accent text-nb-white shadow-nb hover:shadow-nb-lg transition-all btn-press" aria-label="Create playlist">
+              <Plus className="h-5 w-5" />
             </button>
           </form>
         </div>
         
         <div className="flex items-center justify-between px-4 pt-4 pb-2">
-          <h3 className="text-xs font-medium tracking-wider text-text-tertiary uppercase">Your Playlists</h3>
+          <h3 className="text-xs font-extrabold tracking-wider text-nb-black uppercase">Your Playlists</h3>
           <div className="flex items-center gap-1">
-            <button onClick={() => setViewMode('list')} className={`p-1 rounded ${viewMode === 'list' ? 'text-accent bg-accent/10' : 'text-text-tertiary hover:text-text-secondary'}`}><ListIcon className="h-4 w-4" /></button>
-            <button onClick={() => setViewMode('grid')} className={`p-1 rounded ${viewMode === 'grid' ? 'text-accent bg-accent/10' : 'text-text-tertiary hover:text-text-secondary'}`}><LayoutGrid className="h-4 w-4" /></button>
+            <button onClick={() => setViewMode('list')} className={`p-1 rounded-nb border-2 ${viewMode === 'list' ? 'border-nb-black bg-nb-black text-nb-white shadow-nb' : 'border-transparent text-nb-black hover:border-nb-black hover:shadow-nb'}`}><ListIcon className="h-4 w-4" /></button>
+            <button onClick={() => setViewMode('grid')} className={`p-1 rounded-nb border-2 ${viewMode === 'grid' ? 'border-nb-black bg-nb-black text-nb-white shadow-nb' : 'border-transparent text-nb-black hover:border-nb-black hover:shadow-nb'}`}><LayoutGrid className="h-4 w-4" /></button>
           </div>
         </div>
 
@@ -161,48 +161,48 @@ export function Playlists() {
             <div
               key={playlist.id}
               onClick={() => setActiveId(playlist.id)}
-              className={`group flex items-center gap-3 rounded-md cursor-pointer transition-colors ${
+              className={`group flex items-center gap-3 rounded-nb border-3 cursor-pointer transition-all ${
                 viewMode === 'grid' ? 'flex-col items-start p-2' : 'px-3 py-2'
-              } ${active?.id === playlist.id ? 'bg-bg-elevated text-text-primary' : 'text-text-secondary hover:bg-bg-surface'}`}
+              } ${active?.id === playlist.id ? 'border-nb-black bg-nb-white shadow-nb text-nb-black' : 'border-transparent text-nb-black hover:border-nb-black hover:shadow-nb'}`}
             >
               {viewMode === 'grid' && (
-                <div className="w-full aspect-square rounded-md overflow-hidden bg-bg-elevated flex items-center justify-center">
+                <div className="w-full aspect-square rounded-nb border-2 border-nb-black overflow-hidden bg-nb-white flex items-center justify-center shadow-nb">
                   {playlist.songs.length > 0 ? (
                     <img src={playlist.songs[0].thumbnail_url} className="w-full h-full object-cover" />
-                  ) : <ListIcon className="h-8 w-8 text-text-tertiary" />}
+                  ) : <ListIcon className="h-8 w-8 text-nb-black" />}
                 </div>
               )}
               {viewMode === 'list' && <PlaylistArtwork playlist={playlist} />}
               <div className="flex-1 min-w-0 flex flex-col">
-                <span className="truncate text-sm font-medium">{playlist.title}</span>
-                <span className="text-xs text-text-tertiary">{playlist.songs.length} track{playlist.songs.length !== 1 ? 's' : ''}</span>
+                <span className="truncate text-sm font-extrabold">{playlist.title}</span>
+                <span className="text-xs font-bold text-nb-black">{playlist.songs.length} track{playlist.songs.length !== 1 ? 's' : ''}</span>
               </div>
             </div>
           ))}
         </div>
       </aside>
 
-      <section className="min-h-0 overflow-y-auto relative">
+      <section className="min-h-0 overflow-y-auto relative bg-nb-white">
         {!active ? (
           <EmptyState 
-            icon={<ListIcon className="h-10 w-10 opacity-50" />}
+            icon={<ListIcon className="h-10 w-10 text-nb-black" />}
             title="No playlists" 
             description="Create a playlist, then add tracks to it." 
           />
         ) : (
           <>
-            <div className="sticky top-0 z-10 bg-bg-base/80 backdrop-blur-md border-b border-border-subtle px-6 py-6 flex items-center gap-6">
-              <div className="w-32 h-32 shrink-0 shadow-lg shadow-black/20">
+            <div className="sticky top-0 z-10 bg-nb-white border-b-4 border-nb-black px-6 py-6 flex items-center gap-6">
+              <div className="w-32 h-32 shrink-0 shadow-nb-lg rounded-nb border-4 border-nb-black overflow-hidden bg-nb-white">
                 {active.songs.length === 0 ? (
-                  <div className="w-full h-full bg-bg-elevated rounded-lg flex items-center justify-center text-text-tertiary border border-border-subtle">
+                  <div className="w-full h-full flex items-center justify-center text-nb-black">
                     <ListIcon className="h-10 w-10" />
                   </div>
                 ) : (
-                  <img src={active.songs[0].thumbnail_url} className="w-full h-full rounded-lg object-cover border border-border-subtle" />
+                  <img src={active.songs[0].thumbnail_url} className="w-full h-full object-cover" />
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold tracking-wider text-accent uppercase mb-2">Playlist</p>
+                <p className="text-xs font-extrabold tracking-wider text-nb-black uppercase mb-2">Playlist</p>
                 {editingId === active.id ? (
                   <div className="flex items-center gap-2 mb-2">
                     <input 
@@ -210,30 +210,30 @@ export function Playlists() {
                       value={editName}
                       onChange={e => setEditName(e.target.value)}
                       onKeyDown={e => e.key === 'Enter' && submitEdit(active.id)}
-                      className="bg-bg-elevated text-3xl font-bold text-text-primary px-2 py-1 rounded outline-none border border-accent"
+                      className="bg-nb-white text-3xl font-extrabold text-nb-black px-2 py-1 rounded-nb outline-none border-3 border-nb-black shadow-nb"
                     />
-                    <button onClick={() => submitEdit(active.id)} className="p-2 bg-accent text-accent-ink rounded hover:bg-accent-hover"><Check className="w-4 h-4" /></button>
-                    <button onClick={() => setEditingId(null)} className="p-2 bg-bg-elevated rounded hover:bg-bg-surface"><X className="w-4 h-4" /></button>
+                    <button onClick={() => submitEdit(active.id)} className="p-2 rounded-nb border-3 border-nb-black bg-accent text-nb-white shadow-nb btn-press"><Check className="w-5 h-5" /></button>
+                    <button onClick={() => setEditingId(null)} className="p-2 rounded-nb border-3 border-nb-black bg-nb-white shadow-nb text-nb-black btn-press"><X className="w-5 h-5" /></button>
                   </div>
                 ) : (
                   <h2 
                     onClick={() => startEditing(active)} 
-                    className="truncate text-3xl font-bold text-text-primary cursor-pointer hover:text-accent transition-colors mb-2"
+                    className="truncate text-3xl font-extrabold text-nb-black cursor-pointer hover:underline decoration-4 underline-offset-4 transition-all mb-2"
                   >
                     {active.title}
                   </h2>
                 )}
-                <p className="text-sm text-text-tertiary mb-4">{active.songs.length} track{active.songs.length !== 1 ? 's' : ''}</p>
+                <p className="text-sm font-bold text-nb-black mb-4">{active.songs.length} track{active.songs.length !== 1 ? 's' : ''}</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button onClick={handlePlayAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-1.5 rounded bg-accent px-4 text-xs font-semibold text-accent-ink transition-all hover:bg-accent-hover active:scale-95 disabled:opacity-50 disabled:active:scale-100">
+                  <button onClick={handlePlayAll} disabled={active.songs.length === 0} className="flex h-10 items-center gap-2 rounded-nb border-3 border-nb-black bg-accent px-4 text-sm font-extrabold text-nb-white shadow-nb transition-all btn-press disabled:opacity-50">
                     <Play className="h-4 w-4 fill-current" />
                     Play
                   </button>
-                  <button onClick={handleShuffleAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-1.5 rounded bg-bg-surface border border-border-default px-4 text-xs font-semibold text-text-primary transition-all hover:bg-bg-elevated hover:border-border-strong active:scale-95 disabled:opacity-50 disabled:active:scale-100">
+                  <button onClick={handleShuffleAll} disabled={active.songs.length === 0} className="flex h-10 items-center gap-2 rounded-nb border-3 border-nb-black bg-nb-white px-4 text-sm font-extrabold text-nb-black shadow-nb transition-all btn-press disabled:opacity-50">
                     <Shuffle className="h-4 w-4" />
                     Shuffle
                   </button>
-                  <button onClick={handleDownloadAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-1.5 rounded bg-bg-surface border border-border-default px-4 text-xs font-semibold text-text-primary transition-all hover:bg-bg-elevated hover:border-border-strong active:scale-95 disabled:opacity-50 disabled:active:scale-100">
+                  <button onClick={handleDownloadAll} disabled={active.songs.length === 0} className="flex h-10 items-center gap-2 rounded-nb border-3 border-nb-black bg-nb-white px-4 text-sm font-extrabold text-nb-black shadow-nb transition-all btn-press disabled:opacity-50">
                     <DownloadCloud className="h-4 w-4" />
                     Download All
                   </button>
@@ -242,7 +242,7 @@ export function Playlists() {
               <Tooltip content="Delete playlist" position="bottom">
                 <button
                   onClick={() => setIsConfirmOpen(true)}
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-bg-elevated text-text-tertiary hover:bg-danger/10 hover:text-danger transition-all active:scale-95 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger"
+                  className="flex h-12 w-12 items-center justify-center rounded-nb border-3 border-nb-black bg-nb-white text-nb-black shadow-nb hover:shadow-nb-lg hover:bg-nb-black hover:text-nb-white transition-all btn-press shrink-0 focus:outline-none"
                   aria-label={`Delete ${active.title}`}
                 >
                   <Trash2 className="h-5 w-5" />
@@ -263,12 +263,12 @@ export function Playlists() {
             {active.songs.length === 0 ? (
               <div className="p-12">
                 <EmptyState 
-                  icon={<ListIcon className="h-10 w-10 opacity-50" />}
+                  icon={<ListIcon className="h-12 w-12 text-nb-black" />}
                   title="Playlist is empty" 
                   description="Use the Add to Playlist action on any song to build this playlist." 
                 />
                 <div className="mt-6 flex justify-center">
-                  <Link to="/" className="text-sm font-medium text-accent hover:underline">Go to Home</Link>
+                  <Link to="/" className="text-sm font-extrabold text-nb-black underline decoration-2 underline-offset-4 hover:bg-nb-black hover:text-nb-white">Go to Home</Link>
                 </div>
               </div>
             ) : (
@@ -277,8 +277,8 @@ export function Playlists() {
                   {active.songs.map((track, index) => (
                     <Reorder.Item key={track.id} value={track} className="relative group/reorder">
                       <div className="flex items-center">
-                        <div className="w-8 shrink-0 flex items-center justify-center opacity-0 group-hover/reorder:opacity-100 cursor-grab active:cursor-grabbing text-text-tertiary">
-                          <GripVertical className="w-4 h-4" />
+                        <div className="w-8 shrink-0 flex items-center justify-center opacity-0 group-hover/reorder:opacity-100 cursor-grab active:cursor-grabbing text-nb-black">
+                          <GripVertical className="w-5 h-5" />
                         </div>
                         <div className="flex-1 min-w-0">
                           {/* Use video_id for SongCard to play it properly */}

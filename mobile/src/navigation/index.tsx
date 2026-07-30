@@ -5,7 +5,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { MaterialIcons } from '@expo/vector-icons'
 import { TouchableOpacity, View } from 'react-native'
 
-import { Colors, Radii, Spacing, TAB_BAR_HEIGHT, MINI_PLAYER_HEIGHT } from '../constants/theme'
+import { Colors, Radii, Spacing, TAB_BAR_HEIGHT, MINI_PLAYER_HEIGHT, BorderWidths } from '../constants/theme'
 import { useAuthStore } from '../stores/authStore'
 import { usePlayerStore } from '../stores/playerStore'
 import { MiniPlayer } from '../components/MiniPlayer'
@@ -96,8 +96,9 @@ function TabNavigator() {
           tabBarActiveTintColor: Colors.accent,
           tabBarInactiveTintColor: Colors.textTertiary,
           tabBarStyle: {
-            backgroundColor: Colors.bgElevated,
-            borderTopColor: Colors.borderDefault,
+            backgroundColor: Colors.white,
+            borderTopWidth: BorderWidths.base,
+            borderTopColor: Colors.black,
             height: TAB_BAR_HEIGHT,
             paddingBottom: 8,
           },
@@ -149,9 +150,9 @@ export function Navigation() {
         colors: {
           primary: Colors.accent,
           background: Colors.bgBase,
-          card: Colors.bgElevated,
+          card: Colors.white,
           text: Colors.textPrimary,
-          border: Colors.borderDefault,
+          border: Colors.black,
           notification: Colors.accent,
         },
         fonts: {
@@ -169,7 +170,7 @@ export function Navigation() {
 
 // Shared header styles
 const screenOptions = {
-  headerStyle: { backgroundColor: Colors.bgElevated },
+  headerStyle: { backgroundColor: Colors.white, borderBottomWidth: BorderWidths.base, borderBottomColor: Colors.black },
   headerTintColor: Colors.textPrimary,
   headerTitleStyle: { fontWeight: '600' as const, color: Colors.textPrimary },
   headerShadowVisible: false,

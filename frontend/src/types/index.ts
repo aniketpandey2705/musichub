@@ -1,3 +1,10 @@
+export interface TrackPalette {
+  primary: string
+  secondary: string
+  tertiary?: string | null
+  quaternary?: string | null
+}
+
 export interface SearchResult {
   video_id: string
   title: string
@@ -7,6 +14,7 @@ export interface SearchResult {
   view_count: number | null
   published_date: string | null
   url: string
+  palette?: TrackPalette | null
 }
 
 export interface SearchResponse {

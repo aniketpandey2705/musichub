@@ -11,7 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Colors, Spacing, Radii, FontSizes, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT } from '../constants/theme'
+import { Colors, Spacing, Radii, FontSizes, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT, BorderWidths, Shadows } from '../constants/theme'
 import { Text } from '../components/Text'
 import { SongRow } from '../components/SongRow'
 import { SkeletonRow } from '../components/SkeletonRow'
@@ -186,10 +186,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     margin: Spacing.base,
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
+    backgroundColor: Colors.white,
+    borderRadius: Radii.base,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
+    ...Shadows.base,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
     minHeight: 44,
@@ -201,8 +202,8 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   filters: {
-    borderBottomWidth: 1,
-    borderColor: Colors.borderSubtle,
+    borderBottomWidth: BorderWidths.base,
+    borderColor: Colors.black,
     marginBottom: Spacing.xs,
   },
   filterRow: {
@@ -214,9 +215,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm + 2,
     paddingVertical: Spacing.xs,
     borderRadius: Radii.xl,
-    backgroundColor: Colors.bgSurface,
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
+    backgroundColor: Colors.white,
+    borderWidth: BorderWidths.base,
+    borderColor: Colors.black,
   },
   chipActive: {
     backgroundColor: Colors.accent,

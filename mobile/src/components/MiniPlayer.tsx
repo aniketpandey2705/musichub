@@ -2,11 +2,12 @@ import React from 'react'
 import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Pressable } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons } from '@expo/vector-icons'
-import { Colors, Spacing, Radii, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT } from '../constants/theme'
+import { Colors, Spacing, Radii, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT, BorderWidths } from '../constants/theme'
 import { usePlayerStore } from '../stores/playerStore'
 import { Thumbnail } from './Thumbnail'
 import { Text } from './Text'
 import { IconButton } from './IconButton'
+import { NeoIconButton } from './NeoIconButton'
 import { formatDuration } from '../utils/format'
 
 export function MiniPlayer({ onPress }: { onPress: () => void }) {
@@ -41,15 +42,14 @@ export function MiniPlayer({ onPress }: { onPress: () => void }) {
         </View>
 
         <View style={styles.controls}>
-          <IconButton onPress={() => togglePlayPause()}>
-            <MaterialIcons
-              name={isPlaying ? 'pause' : 'play-arrow'}
-              size={28}
-              color={Colors.textPrimary}
-            />
-          </IconButton>
+          <NeoIconButton 
+            icon={isPlaying ? 'pause' : 'play-arrow'} 
+            color={Colors.accent} 
+            onPress={() => togglePlayPause()} 
+            size={40}
+          />
           <IconButton onPress={() => playNext()}>
-            <MaterialIcons name="skip-next" size={24} color={Colors.textSecondary} />
+            <MaterialIcons name="skip-next" size={28} color={Colors.textPrimary} />
           </IconButton>
         </View>
       </Pressable>
@@ -64,18 +64,22 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: TAB_BAR_HEIGHT,
     height: MINI_PLAYER_HEIGHT,
-    backgroundColor: Colors.bgElevated,
-    borderTopWidth: 1,
-    borderColor: Colors.borderDefault,
+    backgroundColor: Colors.white,
+    borderTopWidth: 3,
+    borderColor: Colors.black,
     zIndex: 100,
   },
   progressTrack: {
-    height: 2,
-    backgroundColor: Colors.borderSubtle,
+    height: 6,
+    backgroundColor: Colors.white,
+    borderBottomWidth: BorderWidths.base,
+    borderColor: Colors.black,
   },
   progressFill: {
-    height: 2,
+    height: 6,
     backgroundColor: Colors.accent,
+    borderRightWidth: BorderWidths.base,
+    borderColor: Colors.black,
   },
   container: {
     flex: 1,

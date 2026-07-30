@@ -14,15 +14,10 @@ export function SearchBar({ onSearch, isLoading = false, filters, onFiltersChang
   const { query, setQuery } = useSearchStore()
   const [localValue, setLocalValue] = useState(query)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef    = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    inputRef.current?.focus()
-  }, [])
-
-  useEffect(() => {
-    setLocalValue(query)
-  }, [query])
+  useEffect(() => { inputRef.current?.focus() }, [])
+  useEffect(() => { setLocalValue(query) }, [query])
 
   const submit = (value: string) => {
     if (!value.trim()) return
@@ -48,11 +43,11 @@ export function SearchBar({ onSearch, isLoading = false, filters, onFiltersChang
     <div className="space-y-3">
       {/* Search input */}
       <div className="relative w-full">
-        <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary">
+        <div className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-nb-black">
           {isLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin text-accent" />
+            <Loader2 className="h-5 w-5 animate-spin" />
           ) : (
-            <Search className="h-4 w-4" />
+            <Search className="h-5 w-5" />
           )}
         </div>
         <input
@@ -72,13 +67,19 @@ export function SearchBar({ onSearch, isLoading = false, filters, onFiltersChang
           placeholder="Search songs, artists, albums..."
           autoComplete="off"
           spellCheck={false}
-          className="h-10 w-full rounded-md border border-border-default bg-bg-elevated pl-9 pr-9 text-sm text-text-primary transition-colors placeholder:text-text-tertiary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/30 input-shadow"
+          className="
+            h-12 w-full rounded-nb border-3 border-nb-black bg-nb-white pl-10 pr-10
+            text-sm font-bold text-nb-black shadow-nb
+            placeholder:font-bold placeholder:text-nb-black/60
+            transition-all duration-150
+            focus:border-nb-black focus:shadow-nb-lg focus:outline-none
+          "
         />
         {localValue && (
           <button
             type="button"
             onClick={handleClear}
-            className="absolute right-2 top-1/2 flex min-h-8 min-w-8 -translate-y-1/2 items-center justify-center rounded text-text-tertiary transition-all active:scale-95 hover:text-text-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-nb border-3 border-nb-black bg-nb-white text-nb-black transition-all btn-press hover:bg-nb-black hover:text-nb-white focus:outline-none"
             aria-label="Clear search"
           >
             <X className="h-4 w-4" />
@@ -86,7 +87,7 @@ export function SearchBar({ onSearch, isLoading = false, filters, onFiltersChang
         )}
       </div>
 
-      {/* Filters — styled custom selects, no native default appearance */}
+      {/* Filters */}
       <div className="grid grid-cols-3 gap-2">
         <FilterSelect
           label="Duration"
@@ -126,12 +127,6 @@ export function SearchBar({ onSearch, isLoading = false, filters, onFiltersChang
   )
 }
 
-/**
- * Styled filter select — replaces the generic native <select> with a
- * theme-consistent control that matches the warm palette.
- * Still uses a native <select> under the hood for full keyboard/a11y support;
- * the custom arrow and border give it the identity it needs.
- */
 function FilterSelect({
   label,
   value,
@@ -147,30 +142,29 @@ function FilterSelect({
 
   return (
     <div className="relative min-w-0">
-      <label className="sr-only" htmlFor={`filter-${label}`}>
-        {label}
-      </label>
+      <label className="sr-only" htmlFor={`filter-${label}`}>{label}</label>
       <select
         id={`filter-${label}`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`h-8 w-full appearance-none rounded border bg-bg-surface pl-2.5 pr-7 text-xs outline-none transition-colors focus:border-accent focus:ring-1 focus:ring-accent/30 ${
-          isFiltered
-            ? 'border-accent/50 text-accent bg-accent-muted'
-            : 'border-border-default text-text-secondary hover:border-border-strong hover:text-text-primary'
-        }`}
+        className={`
+          h-9 w-full appearance-none rounded-nb border-3 bg-nb-white pl-3 pr-7 text-xs font-bold
+          outline-none transition-all duration-150
+          ${isFiltered
+            ? 'border-nb-black bg-nb-black text-nb-white shadow-nb'
+            : 'border-nb-black text-nb-black shadow-nb hover:bg-nb-white'
+          }
+          focus:border-nb-black focus:shadow-nb-lg
+        `}
       >
         {options.map(([optVal, optLabel]) => (
-          <option key={optVal} value={optVal} style={{ background: '#221d18', color: '#f0e8dc' }}>
+          <option key={optVal} value={optVal}>
             {optLabel}
           </option>
         ))}
       </select>
-      {/* Custom chevron — replaces the browser's default arrow */}
       <ChevronDown
-        className={`pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 ${
-          isFiltered ? 'text-accent' : 'text-text-tertiary'
-        }`}
+        className={`pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 ${isFiltered ? 'text-nb-white' : 'text-nb-black'}`}
         aria-hidden="true"
       />
     </div>

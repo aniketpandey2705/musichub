@@ -10,7 +10,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getPlaylists, addSongToPlaylist, createPlaylist, removeSongFromPlaylist } from '@/api/playlists'
 
 interface SongActionsProps {
-  track: any // Must contain video_id, title, channel, thumbnail_url, duration
+  track: any
   showPlay?: boolean
   showQueue?: boolean
   showLike?: boolean
@@ -30,30 +30,31 @@ export function SongActions({
   showDownload = true,
   isCurrent = false,
   iconOnly = false,
-  className = ""
+  className = "",
+  buttonClassName = "",
 }: SongActionsProps) {
-  const { openModal } = useDownloadStore()
-  const playTrack = usePlayerStore(s => s.playTrack)
-  const addToQueue = usePlayerStore(s => s.addToQueue)
-  const insertNext = usePlayerStore(s => s.insertNext)
-  const togglePlayPause = usePlayerStore(s => s.togglePlayPause)
-  const isPlaying = usePlayerStore(s => s.isPlaying)
-  const toggleFavorite = useLibraryStore(s => s.toggleFavorite)
-  const isFavorite = useLibraryStore(s => s.favorites.some(f => f.video_id === track.video_id))
-  const pushToast = useToastStore(s => s.pushToast)
-  const queryClient = useQueryClient()
-  
+  const { openModal }       = useDownloadStore()
+  const playTrack           = usePlayerStore(s => s.playTrack)
+  const addToQueue          = usePlayerStore(s => s.addToQueue)
+  const insertNext          = usePlayerStore(s => s.insertNext)
+  const togglePlayPause     = usePlayerStore(s => s.togglePlayPause)
+  const isPlaying           = usePlayerStore(s => s.isPlaying)
+  const toggleFavorite      = useLibraryStore(s => s.toggleFavorite)
+  const isFavorite          = useLibraryStore(s => s.favorites.some(f => f.video_id === track.video_id))
+  const pushToast           = useToastStore(s => s.pushToast)
+  const queryClient         = useQueryClient()
+
   const { data: playlists = [] } = useQuery({ queryKey: ['playlists'], queryFn: getPlaylists })
-  
+
   const addMut = useMutation({
     mutationFn: ({ pId, song }: { pId: string, song: any }) => addSongToPlaylist(pId, song),
-    onSuccess: (_, variables) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['playlists'] })
       pushToast('success', `Added to playlist`)
       setPlaylistOpen(false)
     },
   })
-  
+
   const removeMut = useMutation({
     mutationFn: ({ pId, sId }: { pId: string, sId: string }) => removeSongFromPlaylist(pId, sId),
     onSuccess: () => {
@@ -74,11 +75,7 @@ export function SongActions({
 
   const handleToggleFavorite = () => {
     toggleFavorite(track)
-    if (liked) {
-      pushToast('info', 'Removed from favorites')
-    } else {
-      pushToast('success', 'Added to favorites')
-    }
+    pushToast(liked ? 'info' : 'success', liked ? 'Removed from favorites' : 'Added to favorites')
   }
 
   const handleAddToQueue = () => {
@@ -90,6 +87,7 @@ export function SongActions({
     insertNext(track)
     pushToast('success', 'Playing next')
   }
+
   const [playlistOpen, setPlaylistOpen] = useState(false)
   const [newPlaylistName, setNewPlaylistName] = useState('')
   const playlistRef = useRef<HTMLDivElement>(null)
@@ -123,49 +121,55 @@ export function SongActions({
     }
   }
 
-  // Prevents row clicks when interacting with buttons
   const stopPropagation = (e: React.MouseEvent) => e.stopPropagation()
 
+  // Base neo-brutalist button styles
+  const btnBase = "flex items-center justify-center rounded-nb border-3 border-nb-black transition-all duration-150 btn-press focus:outline-none focus-visible:ring-2 focus-visible:ring-nb-black shadow-nb"
+  
+  // Consistent size classes
+  const sizeClass = iconOnly 
+    ? (buttonClassName || "h-9 w-9") 
+    : (buttonClassName || "min-h-9 px-3 gap-1.5 text-xs font-bold")
+
+  // State base classes
+  const activeBase = "text-nb-white"
+  const inactiveBase = "bg-nb-white text-nb-black hover:shadow-nb-lg hover:text-nb-white"
+
+  // Scale icons based on button size
+  const svgClass = iconOnly && buttonClassName.includes('11') 
+    ? "h-5 w-5" 
+    : (iconOnly ? "h-4 w-4" : "h-3.5 w-3.5")
+
   return (
-    <div className={`flex flex-shrink-0 items-center gap-1.5 ${className}`} onClick={stopPropagation}>
+    <div className={`flex flex-shrink-0 items-center gap-2 ${className}`} onClick={stopPropagation}>
       {showPlay && (
         <Tooltip content={isCurrent && isPlaying ? "Pause" : "Play"}>
           <button
             type="button"
             onClick={() => isCurrent ? togglePlayPause() : playTrack(track)}
             aria-label={isCurrent && isPlaying ? `Pause ${track.title}` : `Play ${track.title}`}
-            className="flex min-h-8 min-w-8 items-center justify-center gap-1 rounded border border-border-default bg-bg-overlay px-2 py-1.5 text-xs font-medium text-text-secondary transition-all active:scale-95 hover:border-text-primary hover:bg-bg-elevated hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            className={`${btnBase} ${sizeClass} ${inactiveBase} hover:bg-accent`}
           >
             {isCurrent && isPlaying ? (
-              <Pause className="h-3.5 w-3.5 fill-current" />
+              <Pause className={`${svgClass} fill-current`} />
             ) : (
-              <Play className="h-3.5 w-3.5 fill-current" />
+              <Play className={`${svgClass} fill-current`} />
             )}
             <span className={iconOnly ? "sr-only" : "hidden sm:inline"}>{isCurrent && isPlaying ? 'Pause' : 'Play'}</span>
           </button>
         </Tooltip>
       )}
-      
+
       {showQueue && (
         <>
           <Tooltip content="Play next">
-            <button
-              type="button"
-              onClick={handlePlayNext}
-              aria-label={`Play ${track.title} next`}
-              className="flex min-h-8 min-w-8 items-center justify-center rounded border border-border-default bg-bg-overlay text-text-secondary transition-all active:scale-95 hover:border-accent hover:bg-accent-muted hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-            >
-              <ArrowRightToLine className="h-3.5 w-3.5" />
+            <button type="button" onClick={handlePlayNext} aria-label={`Play ${track.title} next`} className={`${btnBase} ${sizeClass} ${inactiveBase} hover:bg-[#3B82F6]`}>
+              <ArrowRightToLine className={svgClass} />
             </button>
           </Tooltip>
           <Tooltip content="Add to queue">
-            <button
-              type="button"
-              onClick={handleAddToQueue}
-              aria-label={`Add ${track.title} to queue`}
-              className="flex min-h-8 min-w-8 items-center justify-center rounded border border-border-default bg-bg-overlay text-text-secondary transition-all active:scale-95 hover:border-accent hover:bg-accent-muted hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-            >
-              <ListPlus className="h-3.5 w-3.5" />
+            <button type="button" onClick={handleAddToQueue} aria-label={`Add ${track.title} to queue`} className={`${btnBase} ${sizeClass} ${inactiveBase} hover:bg-[#3B82F6]`}>
+              <ListPlus className={svgClass} />
             </button>
           </Tooltip>
         </>
@@ -177,41 +181,39 @@ export function SongActions({
             type="button"
             onClick={handleToggleFavorite}
             aria-label={liked ? `Unlike ${track.title}` : `Like ${track.title}`}
-            className={`flex min-h-8 min-w-8 items-center justify-center rounded border border-border-default bg-bg-overlay transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
-              liked ? 'text-accent border-accent/30' : 'text-text-secondary hover:text-accent hover:border-accent/30'
-            }`}
+            className={`${btnBase} ${sizeClass} ${liked ? `bg-[#F43F5E] ${activeBase}` : `${inactiveBase} hover:bg-[#F43F5E]`}`}
           >
-            <Heart className={`h-3.5 w-3.5 ${liked ? 'fill-current text-accent' : ''}`} />
+            <Heart className={`${svgClass} ${liked ? 'fill-current' : ''}`} />
           </button>
         </Tooltip>
       )}
 
       {showPlaylist && (
-        <div ref={playlistRef} className="relative">
+        <div ref={playlistRef} className="relative inline-flex items-center justify-center">
           <Tooltip content="Add to playlist">
             <button
               type="button"
               onClick={() => setPlaylistOpen((v) => !v)}
               aria-label={`Add ${track.title} to playlist`}
-              className={`flex min-h-8 min-w-8 items-center justify-center rounded border border-border-default bg-bg-overlay text-text-secondary transition-all active:scale-95 hover:border-accent hover:bg-accent-muted hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${playlistOpen ? 'border-accent bg-accent-muted text-accent' : ''}`}
+              className={`${btnBase} ${sizeClass} ${playlistOpen ? `bg-[#8B5CF6] ${activeBase}` : `${inactiveBase} hover:bg-[#8B5CF6]`}`}
             >
-              <ListMusic className="h-3.5 w-3.5" aria-hidden="true" />
+              <ListMusic className={svgClass} aria-hidden="true" />
             </button>
           </Tooltip>
           <AnimatePresence>
             {playlistOpen && (
               <motion.div
-                initial={{ opacity: 0, y: -4, scale: 0.97 }}
+                initial={{ opacity: 0, y: -6, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -4, scale: 0.97 }}
-                transition={{ duration: 0.13 }}
-                className="absolute right-0 bottom-full mb-1 z-[100] w-48 overflow-hidden rounded-md border border-border-default bg-bg-elevated shadow-elevated origin-bottom-right"
+                exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                transition={{ duration: 0.15 }}
+                className="absolute right-0 bottom-full mb-2 z-[100] w-52 overflow-hidden rounded-nb border-3 border-nb-black bg-nb-white shadow-nb-lg origin-bottom-right"
                 role="listbox"
                 aria-label="Select playlist"
               >
-                <div className="max-h-48 overflow-y-auto">
+                <div className="max-h-48 overflow-y-auto bg-nb-white">
                   {playlists.length === 0 && (
-                    <p className="px-3 py-2 text-xs text-text-tertiary italic">No playlists yet</p>
+                    <p className="px-3 py-3 text-xs font-bold text-nb-black italic">No playlists yet</p>
                   )}
                   {playlists.map((playlist) => {
                     const isInPlaylist = playlist.songs.some(s => s.video_id === track.video_id)
@@ -222,26 +224,29 @@ export function SongActions({
                         role="option"
                         aria-selected={isInPlaylist}
                         onClick={() => handlePlaylistClick(playlist.id)}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-text-secondary transition-colors hover:bg-bg-surface hover:text-text-primary focus:outline-none"
+                        className="flex w-full items-center gap-2 border-b-3 border-nb-black px-3 py-2.5 text-left text-xs font-bold text-nb-black transition-colors hover:bg-nb-black hover:text-nb-white focus:outline-none last:border-b-0"
                       >
                         <div className="w-4 h-4 flex items-center justify-center flex-shrink-0">
-                          {isInPlaylist && <Check className="w-3 h-3 text-accent" />}
+                          {isInPlaylist && <Check className="w-4 h-4" />}
                         </div>
                         <span className="truncate flex-1">{playlist.title}</span>
                       </button>
                     )
                   })}
                 </div>
-                <div className="border-t border-border-subtle p-2">
-                  <form onSubmit={handleCreateSubmit} className="flex items-center gap-1">
-                    <input 
+                <div className="border-t-3 border-nb-black p-2 bg-nb-white">
+                  <form onSubmit={handleCreateSubmit} className="flex items-center gap-1.5">
+                    <input
                       value={newPlaylistName}
                       onChange={e => setNewPlaylistName(e.target.value)}
-                      placeholder="New playlist..." 
-                      className="flex-1 bg-bg-surface border border-border-default rounded px-2 py-1 text-xs outline-none focus:border-accent min-w-0"
+                      placeholder="New playlist..."
+                      className="flex-1 rounded-nb border-3 border-nb-black bg-nb-white px-2 py-1.5 text-xs font-bold text-nb-black outline-none shadow-nb min-w-0 placeholder:text-nb-black/60 focus:shadow-nb-lg focus-visible:ring-2 focus-visible:ring-accent"
                     />
-                    <button disabled={createMut.isPending || !newPlaylistName.trim()} className="p-1 rounded bg-accent text-accent-ink hover:bg-accent-hover disabled:opacity-50 flex-shrink-0">
-                      <Plus className="w-3 h-3" />
+                    <button
+                      disabled={createMut.isPending || !newPlaylistName.trim()}
+                      className="flex h-8 w-8 items-center justify-center rounded-nb border-3 border-nb-black bg-nb-black text-nb-white shadow-nb transition-all btn-press hover:shadow-nb-lg disabled:opacity-50 flex-shrink-0"
+                    >
+                      <Plus className="w-4 h-4" />
                     </button>
                   </form>
                 </div>
@@ -257,9 +262,9 @@ export function SongActions({
             type="button"
             onClick={() => openModal(track)}
             aria-label={`Download ${track.title}`}
-            className="flex min-h-8 min-w-8 items-center justify-center gap-1 rounded border border-border-default bg-bg-overlay px-2 py-1.5 text-xs font-medium text-text-secondary transition-all active:scale-95 hover:border-accent hover:bg-accent-muted hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            className={`${btnBase} ${sizeClass} ${inactiveBase} hover:bg-[#10B981]`}
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className={svgClass} />
             <span className={iconOnly ? "sr-only" : "hidden sm:inline"}>Save</span>
           </button>
         </Tooltip>
