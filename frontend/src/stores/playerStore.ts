@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { getProxyStreamUrl, startPlay } from '@/api/player'
 import type { PlayRequest } from '@/api/player'
+import { cacheAudio, getCachedAudio } from '@/utils/audioCache'
 
 export const audio = new Audio()
 audio.preload = 'auto'
@@ -19,6 +20,7 @@ export interface Track {
   duration: number
   status: TrackStatus
   audioUrl: string | null
+  blobUrl?: string | null
   errorMessage: string | null
   loadProgress: number
 }
@@ -41,6 +43,7 @@ interface PlayerStore {
 
   playTrack: (song: PlayRequest) => Promise<void>
   addToQueue: (song: PlayRequest) => Promise<void>
+  insertNext: (song: PlayRequest) => Promise<void>
   jumpToIndex: (i: number) => void
   playNext: () => void
   playPrev: () => void
@@ -74,6 +77,7 @@ function createTrack(song: PlayRequest): Track {
     duration: song.duration,
     status: 'ready', // Ready immediately since we stream
     audioUrl: getProxyStreamUrl(song.video_id),
+    blobUrl: null,
     errorMessage: null,
     loadProgress: 100,
   }
@@ -125,8 +129,19 @@ export const usePlayerStore = create<PlayerStore>()(
         audio.pause()
         set((s) => ({ queue: [...s.queue, track], currentIndex: newIndex, isPlaying: false, currentTime: 0 }))
         
-        // Start playback immediately from stream proxy
-        if (!isSameSrc(audio.src, track.audioUrl!)) audio.src = track.audioUrl!
+        // Check cache first
+        const cachedBlob = await getCachedAudio(song.video_id)
+        if (cachedBlob) {
+          const blobUrl = URL.createObjectURL(cachedBlob)
+          set((s) => ({ queue: s.queue.map((t) => t.tempId === track.tempId ? { ...t, blobUrl } : t) }))
+          track.blobUrl = blobUrl
+        } else {
+          // Fire and forget caching
+          cacheAudio(song.video_id, track.audioUrl!).catch(console.error)
+        }
+        
+        const srcToPlay = track.blobUrl || track.audioUrl!
+        if (!isSameSrc(audio.src, srcToPlay)) audio.src = srcToPlay
         audio.play().catch(console.error)
         set({ isPlaying: true })
 
@@ -135,7 +150,6 @@ export const usePlayerStore = create<PlayerStore>()(
           const resp = await startPlay(song)
           set((s) => ({ queue: s.queue.map((t) => (t.tempId === track.tempId ? { ...t, playId: resp.id } : t)) }))
         } catch (err) {
-          // We don't mark as error if playback is working, this is just history tracking
           console.error("Failed to record play history", err)
         }
       },
@@ -157,6 +171,30 @@ export const usePlayerStore = create<PlayerStore>()(
         }
       },
 
+      insertNext: async (song) => {
+        const track = createTrack(song)
+        set((s) => {
+          if (s.queue.length === 0) {
+            return { queue: [track] }
+          }
+          const queue = [...s.queue]
+          const targetIndex = s.currentIndex >= 0 ? s.currentIndex + 1 : 0
+          queue.splice(targetIndex, 0, track)
+          return { queue }
+        })
+
+        if (get().queue.length === 1) {
+          get().jumpToIndex(0)
+        }
+
+        try {
+          const resp = await startPlay(song)
+          set((s) => ({ queue: s.queue.map((t) => (t.tempId === track.tempId ? { ...t, playId: resp.id } : t)) }))
+        } catch (err) {
+          console.error("Failed to record play history", err)
+        }
+      },
+
       jumpToIndex: (i) => {
         const { queue, currentIndex } = get()
         const track = queue[i]
@@ -169,9 +207,23 @@ export const usePlayerStore = create<PlayerStore>()(
         audio.currentTime = 0
         set({ currentIndex: i, isPlaying: false, currentTime: 0 })
         if (track.status === 'ready' && track.audioUrl) {
-          if (!isSameSrc(audio.src, track.audioUrl)) audio.src = track.audioUrl
-          audio.play().catch(console.error)
-          set({ isPlaying: true })
+          const tryPlay = async () => {
+            if (!track.blobUrl) {
+              const cachedBlob = await getCachedAudio(track.video_id)
+              if (cachedBlob) {
+                const blobUrl = URL.createObjectURL(cachedBlob)
+                set((s) => ({ queue: s.queue.map((t) => t.tempId === track.tempId ? { ...t, blobUrl } : t) }))
+                track.blobUrl = blobUrl
+              } else {
+                cacheAudio(track.video_id, track.audioUrl!).catch(console.error)
+              }
+            }
+            const srcToPlay = track.blobUrl || track.audioUrl!
+            if (!isSameSrc(audio.src, srcToPlay)) audio.src = srcToPlay
+            audio.play().catch(console.error)
+            set({ isPlaying: true })
+          }
+          tryPlay()
         }
       },
 
@@ -200,7 +252,8 @@ export const usePlayerStore = create<PlayerStore>()(
           audio.pause()
           return
         }
-        if (!audio.src) audio.src = track.audioUrl
+        const srcToPlay = track.blobUrl || track.audioUrl
+        if (!audio.src || !isSameSrc(audio.src, srcToPlay)) audio.src = srcToPlay
         audio.play().catch(console.error)
       },
 

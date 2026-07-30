@@ -29,10 +29,16 @@ export function AudioPlayerBridge() {
     setPlayerRef(player)
   }, [player])
 
-  // Sync volume/mute from restored persisted state
+  // Sync volume/mute and initial track from restored persisted state
   useEffect(() => {
     player.volume = volume
     player.muted = isMuted
+    
+    // Only set initial state on mount, do not auto-play
+    const { queue, currentIndex } = usePlayerStore.getState()
+    if (currentIndex >= 0 && queue[currentIndex]) {
+      player.replace({ uri: queue[currentIndex].audioUrl })
+    }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Forward status to store

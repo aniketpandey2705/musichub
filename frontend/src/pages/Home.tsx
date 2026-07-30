@@ -20,7 +20,8 @@ export function Home() {
     queryKey: ['search', activeQuery, filters],
     queryFn: () => searchYouTube(activeQuery, 20, filters),
     enabled: activeQuery.trim().length >= 2,
-    staleTime: 1000 * 60,
+    staleTime: 1000 * 60 * 60, // 1 hour
+    gcTime: 1000 * 60 * 60 * 2, // 2 hours
     placeholderData: (prev) => prev,
   })
 

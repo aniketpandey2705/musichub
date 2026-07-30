@@ -8,6 +8,7 @@ import {
   TextInput,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useFocusEffect } from '@react-navigation/native'
 import { MaterialIcons } from '@expo/vector-icons'
 import { useQuery } from '@tanstack/react-query'
 import { Colors, Spacing, Radii, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT } from '../constants/theme'
@@ -57,6 +58,12 @@ export function HomeScreen({ navigation }: Props) {
   const onRefresh = useCallback(async () => {
     await Promise.all([refetchPlays(), refetchFavs()])
   }, [refetchPlays, refetchFavs])
+
+  useFocusEffect(
+    useCallback(() => {
+      onRefresh()
+    }, [onRefresh])
+  )
 
   const bottomPad = TAB_BAR_HEIGHT + (currentTrack ? MINI_PLAYER_HEIGHT : 0) + insets.bottom
 

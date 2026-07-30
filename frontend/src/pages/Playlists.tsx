@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Trash2, List as ListIcon, LayoutGrid, Check, X, GripVertical } from 'lucide-react'
+import { Plus, Trash2, List as ListIcon, LayoutGrid, Check, X, GripVertical, Play, Shuffle, DownloadCloud } from 'lucide-react'
 import { EmptyState } from '@/components/EmptyState'
 import { SongCard } from '@/components/SongCard'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -9,6 +9,8 @@ import { getPlaylists, createPlaylist, updatePlaylist, deletePlaylist, reorderPl
 import type { Playlist } from '@/api/playlists'
 import { Reorder } from 'framer-motion'
 import { Link } from 'react-router-dom'
+import { usePlayerStore } from '@/stores/playerStore'
+import { useDownloadStore } from '@/stores/downloadStore'
 
 export function Playlists() {
   const queryClient = useQueryClient()
@@ -19,6 +21,9 @@ export function Playlists() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
+
+  const { playTrack, addToQueue, clearQueue, toggleShuffle, shuffle } = usePlayerStore()
+  const enqueueDownload = useDownloadStore((s) => s.enqueueDownload)
 
   const active = activeId ? playlists.find((p) => p.id === activeId) : playlists[0]
 
@@ -78,6 +83,31 @@ export function Playlists() {
       return old.map(p => p.id === active.id ? { ...p, songs: newOrder } : p)
     })
     reorderMut.mutate({ id: active.id, songIds: newOrder.map(s => s.id) })
+  }
+
+  const handlePlayAll = () => {
+    if (!active || active.songs.length === 0) return
+    clearQueue()
+    if (shuffle) toggleShuffle() // turn off shuffle
+    for (const song of active.songs) {
+      addToQueue({ ...song, duration: Number(song.duration) || 0 })
+    }
+  }
+
+  const handleShuffleAll = () => {
+    if (!active || active.songs.length === 0) return
+    clearQueue()
+    if (!shuffle) toggleShuffle() // turn on shuffle
+    for (const song of active.songs) {
+      addToQueue({ ...song, duration: Number(song.duration) || 0 })
+    }
+  }
+
+  const handleDownloadAll = () => {
+    if (!active || active.songs.length === 0) return
+    for (const song of active.songs) {
+      enqueueDownload({ ...song, duration: Number(song.duration) || 0 })
+    }
   }
 
   const PlaylistArtwork = ({ playlist }: { playlist: Playlist }) => {
@@ -193,7 +223,21 @@ export function Playlists() {
                     {active.title}
                   </h2>
                 )}
-                <p className="text-sm text-text-tertiary">{active.songs.length} track{active.songs.length !== 1 ? 's' : ''}</p>
+                <p className="text-sm text-text-tertiary mb-4">{active.songs.length} track{active.songs.length !== 1 ? 's' : ''}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button onClick={handlePlayAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-1.5 rounded bg-accent px-4 text-xs font-semibold text-accent-ink transition-all hover:bg-accent-hover active:scale-95 disabled:opacity-50 disabled:active:scale-100">
+                    <Play className="h-4 w-4 fill-current" />
+                    Play
+                  </button>
+                  <button onClick={handleShuffleAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-1.5 rounded bg-bg-surface border border-border-default px-4 text-xs font-semibold text-text-primary transition-all hover:bg-bg-elevated hover:border-border-strong active:scale-95 disabled:opacity-50 disabled:active:scale-100">
+                    <Shuffle className="h-4 w-4" />
+                    Shuffle
+                  </button>
+                  <button onClick={handleDownloadAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-1.5 rounded bg-bg-surface border border-border-default px-4 text-xs font-semibold text-text-primary transition-all hover:bg-bg-elevated hover:border-border-strong active:scale-95 disabled:opacity-50 disabled:active:scale-100">
+                    <DownloadCloud className="h-4 w-4" />
+                    Download All
+                  </button>
+                </div>
               </div>
               <Tooltip content="Delete playlist" position="bottom">
                 <button

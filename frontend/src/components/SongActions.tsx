@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Download, Heart, ListMusic, ListPlus, Play, Pause, Check, Plus } from 'lucide-react'
+import { Download, Heart, ListMusic, ListPlus, Play, Pause, Check, Plus, ArrowRightToLine } from 'lucide-react'
 import { Tooltip } from './Tooltip'
 import { useDownloadStore } from '@/stores/downloadStore'
 import { useLibraryStore } from '@/stores/libraryStore'
@@ -33,8 +33,13 @@ export function SongActions({
   className = ""
 }: SongActionsProps) {
   const { openModal } = useDownloadStore()
-  const { playTrack, addToQueue, togglePlayPause, isPlaying } = usePlayerStore()
-  const { toggleFavorite, isFavorite } = useLibraryStore()
+  const playTrack = usePlayerStore(s => s.playTrack)
+  const addToQueue = usePlayerStore(s => s.addToQueue)
+  const insertNext = usePlayerStore(s => s.insertNext)
+  const togglePlayPause = usePlayerStore(s => s.togglePlayPause)
+  const isPlaying = usePlayerStore(s => s.isPlaying)
+  const toggleFavorite = useLibraryStore(s => s.toggleFavorite)
+  const isFavorite = useLibraryStore(s => s.favorites.some(f => f.video_id === track.video_id))
   const pushToast = useToastStore(s => s.pushToast)
   const queryClient = useQueryClient()
   
@@ -65,7 +70,7 @@ export function SongActions({
     }
   })
 
-  const liked = isFavorite(track.video_id)
+  const liked = isFavorite
 
   const handleToggleFavorite = () => {
     toggleFavorite(track)
@@ -79,6 +84,11 @@ export function SongActions({
   const handleAddToQueue = () => {
     addToQueue(track)
     pushToast('success', 'Added to queue')
+  }
+
+  const handlePlayNext = () => {
+    insertNext(track)
+    pushToast('success', 'Playing next')
   }
   const [playlistOpen, setPlaylistOpen] = useState(false)
   const [newPlaylistName, setNewPlaylistName] = useState('')
@@ -137,16 +147,28 @@ export function SongActions({
       )}
       
       {showQueue && (
-        <Tooltip content="Add to queue">
-          <button
-            type="button"
-            onClick={handleAddToQueue}
-            aria-label={`Add ${track.title} to queue`}
-            className="flex min-h-8 min-w-8 items-center justify-center rounded border border-border-default bg-bg-overlay text-text-secondary transition-all active:scale-95 hover:border-accent hover:bg-accent-muted hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-          >
-            <ListPlus className="h-3.5 w-3.5" />
-          </button>
-        </Tooltip>
+        <>
+          <Tooltip content="Play next">
+            <button
+              type="button"
+              onClick={handlePlayNext}
+              aria-label={`Play ${track.title} next`}
+              className="flex min-h-8 min-w-8 items-center justify-center rounded border border-border-default bg-bg-overlay text-text-secondary transition-all active:scale-95 hover:border-accent hover:bg-accent-muted hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            >
+              <ArrowRightToLine className="h-3.5 w-3.5" />
+            </button>
+          </Tooltip>
+          <Tooltip content="Add to queue">
+            <button
+              type="button"
+              onClick={handleAddToQueue}
+              aria-label={`Add ${track.title} to queue`}
+              className="flex min-h-8 min-w-8 items-center justify-center rounded border border-border-default bg-bg-overlay text-text-secondary transition-all active:scale-95 hover:border-accent hover:bg-accent-muted hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            >
+              <ListPlus className="h-3.5 w-3.5" />
+            </button>
+          </Tooltip>
+        </>
       )}
 
       {showLike && (

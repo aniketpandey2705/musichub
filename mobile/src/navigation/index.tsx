@@ -1,5 +1,5 @@
 import React from 'react'
-import { NavigationContainer } from '@react-navigation/native'
+import { NavigationContainer, useNavigation } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { MaterialIcons } from '@expo/vector-icons'
@@ -74,7 +74,8 @@ function LibraryStack() {
 // ─── Bottom tab navigator ────────────────────────────────────────────────────
 
 function TabNavigator() {
-  const { queue, currentIndex, openFullPlayer } = usePlayerStore()
+  const { queue, currentIndex } = usePlayerStore()
+  const navigation = useNavigation<any>()
   const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null
 
   return (
@@ -112,7 +113,7 @@ function TabNavigator() {
 
       {/* Mini player floats above the tab bar */}
       {currentTrack && (
-        <MiniPlayer onPress={openFullPlayer} />
+        <MiniPlayer onPress={() => navigation.navigate('FullPlayer')} />
       )}
     </View>
   )

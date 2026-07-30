@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertCircle,
@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { clearDownloadHistory } from '@/api/history'
+import { getAudioCacheStats, clearAudioCache } from '@/utils/audioCache'
 import type { DownloadFormat } from '@/types'
 import { useLibraryStore } from '@/stores/libraryStore'
 import { useToastStore } from '@/stores/toastStore'
@@ -22,6 +23,12 @@ async function checkHealth(): Promise<{ status: string }> {
   const resp = await fetch('/health')
   if (!resp.ok) throw new Error('Unreachable')
   return resp.json() as Promise<{ status: string }>
+}
+
+async function getQuotaStats(): Promise<{ configured: boolean, used: number, limit: number, cost_per_search: number, fallback_active: boolean }> {
+  const resp = await fetch('/api/v1/system/quota')
+  if (!resp.ok) throw new Error('Failed to fetch quota')
+  return resp.json()
 }
 
 export function Settings() {
@@ -45,7 +52,37 @@ export function Settings() {
     refetchOnWindowFocus: false,
   })
 
+  const { data: quota, isLoading: isCheckingQuota } = useQuery({
+    queryKey: ['quota'],
+    queryFn: getQuotaStats,
+    refetchInterval: 30000,
+  })
+
   const isConnected = !healthError && health?.status === 'ok'
+  const [cacheStats, setCacheStats] = useState({ count: 0, sizeBytes: 0 })
+  const [isClearingCache, setIsClearingCache] = useState(false)
+
+  const refreshCacheStats = () => {
+    getAudioCacheStats().then(setCacheStats).catch(console.error)
+  }
+
+  useEffect(() => {
+    refreshCacheStats()
+  }, [])
+
+  const handleClearCache = async () => {
+    setIsClearingCache(true)
+    try {
+      await clearAudioCache()
+      pushToast('success', 'Device audio cache cleared.')
+      refreshCacheStats()
+    } catch (e) {
+      pushToast('error', 'Failed to clear audio cache.')
+    } finally {
+      setIsClearingCache(false)
+    }
+  }
+
 
   return (
     <div className="mx-auto max-w-2xl px-5 py-6">
@@ -121,6 +158,28 @@ export function Settings() {
               )}
             </button>
           </SettingRow>
+          <SettingRow
+            title="Device audio cache"
+            description={`Fast playback cache (${cacheStats.count} tracks, ${(cacheStats.sizeBytes / 1024 / 1024).toFixed(1)} MB)`}
+          >
+            <button
+              onClick={handleClearCache}
+              disabled={isClearingCache || cacheStats.count === 0}
+              className="flex h-9 items-center gap-1.5 rounded border border-border-default px-3 text-xs text-text-secondary transition-colors hover:border-danger hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/50 disabled:opacity-60"
+            >
+              {isClearingCache ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Clearing…
+                </>
+              ) : (
+                <>
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Clear cache
+                </>
+              )}
+            </button>
+          </SettingRow>
         </Section>
 
         {/* ── Backend Connection ───────────────────────────────────────── */}
@@ -190,6 +249,34 @@ export function Settings() {
               <Shortcut keys={['←', '→']} label="Seek 5s" />
               <Shortcut keys={['N']} label="Next track" />
               <Shortcut keys={['P']} label="Previous track" />
+            </div>
+          </SettingRow>
+        </Section>
+
+        {/* ── Developer ────────────────────────────────────────────────── */}
+        <Section title="Developer" icon={<Server className="h-4 w-4" />}>
+          <SettingRow title="YouTube API v3" description="Daily Search Quota">
+            <div className="flex flex-col items-end text-xs">
+              {isCheckingQuota ? (
+                <Loader2 className="h-4 w-4 animate-spin text-text-tertiary" />
+              ) : quota ? (
+                <>
+                  <div className="flex items-center gap-1.5">
+                    <span className={quota.configured ? "text-success" : "text-danger"}>
+                      {quota.configured ? "Configured" : "Not configured"}
+                    </span>
+                    <span className="text-text-tertiary">|</span>
+                    <span className={quota.fallback_active ? "text-danger" : "text-text-primary"}>
+                      {quota.used} / {quota.limit} used
+                    </span>
+                  </div>
+                  {quota.fallback_active && (
+                    <span className="mt-1 rounded bg-danger/10 px-1.5 py-0.5 text-2xs text-danger">Fallback active</span>
+                  )}
+                </>
+              ) : (
+                <span className="text-text-tertiary">Unavailable</span>
+              )}
             </div>
           </SettingRow>
         </Section>

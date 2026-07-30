@@ -33,7 +33,7 @@ export function usePlaylists() {
   const addSong = (
     playlistId: string,
     song: { video_id: string; title: string; channel: string; thumbnail_url: string; duration: number }
-  ) => playlistsApi.addSong(playlistId, song)
+  ) => playlistsApi.addSong(playlistId, { ...song, duration: Math.round(song.duration) })
 
   return {
     playlists: playlists as Playlist[],

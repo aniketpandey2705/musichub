@@ -13,6 +13,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useAudioPlayer, AudioPlayer, useAudioPlayerStatus } from 'expo-audio'
 import { getProxyStreamUrl, playerApi } from '../api/player'
+import { getCachedAudioUri, cacheAudioFile } from '../utils/audioCache'
 
 export type RepeatMode = 'none' | 'one' | 'all'
 export type TrackStatus = 'loading' | 'ready' | 'error'
@@ -43,6 +44,7 @@ interface PlayerState {
   // Actions
   playTrack: (song: Omit<Track, 'tempId' | 'audioUrl'>) => Promise<void>
   addToQueue: (song: Omit<Track, 'tempId' | 'audioUrl'>) => void
+  insertNext: (song: Omit<Track, 'tempId' | 'audioUrl'>) => void
   jumpToIndex: (i: number) => void
   playNext: () => void
   playPrev: () => void
@@ -131,10 +133,13 @@ export const usePlayerStore = create<PlayerState>()(
         const newIndex = get().queue.length
         set((s) => ({ queue: [...s.queue, track], currentIndex: newIndex, currentTime: 0 }))
         if (_playerRef) {
-          _playerRef.replace({ uri: track.audioUrl })
+          const cachedUri = await getCachedAudioUri(song.video_id)
+          _playerRef.replace({ uri: cachedUri || track.audioUrl })
           _playerRef.play()
         }
         set({ isPlaying: true })
+        // Cache the audio file in the background
+        cacheAudioFile(song.video_id, track.audioUrl).catch(console.warn)
         // Record history in background
         playerApi.startPlay({
           video_id: song.video_id,
@@ -152,11 +157,36 @@ export const usePlayerStore = create<PlayerState>()(
           // If nothing was playing, start this track
           if (s.currentIndex < 0) {
             if (_playerRef) {
-              _playerRef.replace({ uri: track.audioUrl })
-              _playerRef.play()
+              getCachedAudioUri(song.video_id).then(cachedUri => {
+                _playerRef?.replace({ uri: cachedUri || track.audioUrl })
+                _playerRef?.play()
+              })
             }
             return { queue, currentIndex: 0, isPlaying: true }
           }
+          // Pre-cache it if it's not the current track
+          cacheAudioFile(song.video_id, track.audioUrl).catch(console.warn)
+          return { queue }
+        })
+      },
+
+      insertNext: (song) => {
+        const track = makeTrack(song)
+        set((s) => {
+          if (s.queue.length === 0) {
+            if (_playerRef) {
+              getCachedAudioUri(song.video_id).then(cachedUri => {
+                _playerRef?.replace({ uri: cachedUri || track.audioUrl })
+                _playerRef?.play()
+              })
+            }
+            return { queue: [track], currentIndex: 0, isPlaying: true, currentTime: 0 }
+          }
+          const queue = [...s.queue]
+          const targetIndex = s.currentIndex >= 0 ? s.currentIndex + 1 : 0
+          queue.splice(targetIndex, 0, track)
+          // Pre-cache it in background
+          cacheAudioFile(song.video_id, track.audioUrl).catch(console.warn)
           return { queue }
         })
       },
@@ -170,8 +200,10 @@ export const usePlayerStore = create<PlayerState>()(
           return
         }
         if (_playerRef) {
-          _playerRef.replace({ uri: track.audioUrl })
-          _playerRef.play()
+          getCachedAudioUri(track.video_id).then(cachedUri => {
+            _playerRef?.replace({ uri: cachedUri || track.audioUrl })
+            _playerRef?.play()
+          })
         }
         set({ currentIndex: i, currentTime: 0, isPlaying: true })
       },
@@ -244,8 +276,10 @@ export const usePlayerStore = create<PlayerState>()(
           if (newIndex >= 0 && newQueue[newIndex]) {
             const next = newQueue[newIndex]
             if (_playerRef) {
-              _playerRef.replace({ uri: next.audioUrl })
-              _playerRef.play()
+              getCachedAudioUri(next.video_id).then(cachedUri => {
+                _playerRef?.replace({ uri: cachedUri || next.audioUrl })
+                _playerRef?.play()
+              })
             }
           }
         }

@@ -1,5 +1,5 @@
 import React from 'react'
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native'
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Pressable } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { Colors, Spacing, Radii, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT } from '../constants/theme'
@@ -25,10 +25,9 @@ export function MiniPlayer({ onPress }: { onPress: () => void }) {
         <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
       </View>
 
-      <TouchableOpacity
+      <Pressable
         style={styles.container}
         onPress={onPress}
-        activeOpacity={0.9}
       >
         <Thumbnail uri={track.thumbnail_url} size={44} />
 
@@ -53,7 +52,7 @@ export function MiniPlayer({ onPress }: { onPress: () => void }) {
             <MaterialIcons name="skip-next" size={24} color={Colors.textSecondary} />
           </IconButton>
         </View>
-      </TouchableOpacity>
+      </Pressable>
     </View>
   )
 }

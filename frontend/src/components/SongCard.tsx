@@ -1,3 +1,4 @@
+import React from 'react'
 import { motion } from 'framer-motion'
 import type { SearchResult } from '@/types'
 import { formatDuration, formatPublishedDate, formatViews } from '@/utils/format'
@@ -10,10 +11,10 @@ interface SongCardProps {
   variant?: 'default' | 'row'
 }
 
-export function SongCard({ result, index, variant = 'default' }: SongCardProps) {
-  const { playTrack, togglePlayPause, queue, currentIndex } = usePlayerStore()
-  const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null
-  const isCurrent = currentTrack?.video_id === result.video_id
+export const SongCard = React.memo(function SongCard({ result, index, variant = 'default' }: SongCardProps) {
+  const isCurrent = usePlayerStore(s => s.currentIndex >= 0 && s.queue[s.currentIndex]?.video_id === result.video_id)
+  const playTrack = usePlayerStore(s => s.playTrack)
+  const togglePlayPause = usePlayerStore(s => s.togglePlayPause)
 
   const songMeta = {
     video_id: result.video_id,
@@ -73,4 +74,4 @@ export function SongCard({ result, index, variant = 'default' }: SongCardProps) 
       </div>
     </motion.div>
   )
-}
+})

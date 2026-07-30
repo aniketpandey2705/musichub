@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { useCallback } from 'react'
 import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native'
+import { useFocusEffect } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Colors, Spacing, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT } from '../constants/theme'
@@ -14,9 +15,15 @@ import { historyApi } from '../api/history'
 
 export function FavoritesScreen() {
   const insets = useSafeAreaInsets()
-  const { data: favorites = [], isLoading } = useFavoritesList()
+  const { data: favorites = [], isLoading, refetch } = useFavoritesList()
   const currentTrack = usePlayerStore((s) => s.currentIndex >= 0 ? s.queue[s.currentIndex] : null)
   const bottomPad = TAB_BAR_HEIGHT + (currentTrack ? MINI_PLAYER_HEIGHT : 0) + insets.bottom
+
+  useFocusEffect(
+    useCallback(() => {
+      refetch()
+    }, [refetch])
+  )
 
   if (isLoading) {
     return (

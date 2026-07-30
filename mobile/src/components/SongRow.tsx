@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useState, useRef } from 'react'
 import {
   View,
   TouchableOpacity,
@@ -8,6 +8,7 @@ import {
   ScrollView,
   TouchableWithoutFeedback,
 } from 'react-native'
+import { Swipeable } from 'react-native-gesture-handler'
 import { MaterialIcons } from '@expo/vector-icons'
 import { Colors, Spacing, Radii, FontSizes } from '../constants/theme'
 import { Thumbnail } from './Thumbnail'
@@ -35,12 +36,15 @@ interface Props {
   isCurrent?: boolean
   showActions?: boolean
   onPress?: () => void
+  onRemove?: () => void
 }
 
-export function SongRow({ song, isCurrent = false, showActions = true, onPress }: Props) {
+export function SongRow({ song, isCurrent = false, showActions = true, onPress, onRemove }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const swipeableRef = useRef<Swipeable>(null)
   const playTrack = usePlayerStore((s) => s.playTrack)
   const addToQueue = usePlayerStore((s) => s.addToQueue)
+  const pushToast = useToastStore((s) => s.pushToast)
 
   const handlePlay = useCallback(() => {
     if (onPress) {
@@ -50,13 +54,56 @@ export function SongRow({ song, isCurrent = false, showActions = true, onPress }
     playTrack(song)
   }, [onPress, song, playTrack])
 
+  const renderLeftActions = () => {
+    return (
+      <View style={styles.swipeActionLeft}>
+        <MaterialIcons name="queue-music" size={28} color={Colors.bgBase} />
+      </View>
+    )
+  }
+
+  const renderRightActions = () => {
+    return (
+      <View style={styles.swipeActionRight}>
+        <MaterialIcons name="playlist-play" size={28} color={Colors.bgBase} />
+      </View>
+    )
+  }
+
+  const handleSwipeLeftOpen = () => {
+    addToQueue(song)
+    pushToast('success', 'Added to queue')
+    setTimeout(() => {
+      swipeableRef.current?.close()
+    }, 200)
+  }
+
+  const handleSwipeRightOpen = () => {
+    usePlayerStore.getState().insertNext(song)
+    pushToast('success', 'Playing next')
+    setTimeout(() => {
+      swipeableRef.current?.close()
+    }, 200)
+  }
+
   return (
     <>
-      <TouchableOpacity
-        onPress={handlePlay}
-        activeOpacity={0.7}
-        style={[styles.row, isCurrent && styles.rowActive]}
+      <Swipeable
+        ref={swipeableRef}
+        renderLeftActions={renderLeftActions}
+        renderRightActions={renderRightActions}
+        onSwipeableOpen={(direction) => {
+          if (direction === 'left') handleSwipeLeftOpen()
+          if (direction === 'right') handleSwipeRightOpen()
+        }}
+        overshootLeft={false}
+        overshootRight={false}
       >
+        <TouchableOpacity
+          onPress={handlePlay}
+          activeOpacity={0.7}
+          style={[styles.row, isCurrent && styles.rowActive, { backgroundColor: Colors.bgBase }]}
+        >
         <Thumbnail uri={song.thumbnail_url} size={48} />
         <View style={styles.info}>
           <Text
@@ -74,6 +121,15 @@ export function SongRow({ song, isCurrent = false, showActions = true, onPress }
         <Text variant="tertiary" size="xs" style={styles.duration}>
           {formatDuration(song.duration)}
         </Text>
+        {onRemove && (
+          <TouchableOpacity
+            onPress={onRemove}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={styles.menuBtn}
+          >
+            <MaterialIcons name="close" size={20} color={Colors.textTertiary} />
+          </TouchableOpacity>
+        )}
         {showActions && (
           <TouchableOpacity
             onPress={() => setMenuOpen(true)}
@@ -83,7 +139,8 @@ export function SongRow({ song, isCurrent = false, showActions = true, onPress }
             <MaterialIcons name="more-vert" size={20} color={Colors.textTertiary} />
           </TouchableOpacity>
         )}
-      </TouchableOpacity>
+        </TouchableOpacity>
+      </Swipeable>
       {menuOpen && (
         <SongMenu song={song} onClose={() => setMenuOpen(false)} addToQueue={addToQueue} />
       )}
@@ -190,6 +247,14 @@ function SongMenu({
 
   return (
     <BottomSheet onClose={onClose} title={song.title}>
+      <TouchableOpacity style={styles.menuItem} onPress={() => {
+        usePlayerStore.getState().insertNext(song)
+        pushToast('success', 'Playing next')
+        onClose()
+      }}>
+        <MaterialIcons name="playlist-play" size={20} color={Colors.textSecondary} />
+        <Text size="sm">Play next</Text>
+      </TouchableOpacity>
       <TouchableOpacity style={styles.menuItem} onPress={handleAddToQueue}>
         <MaterialIcons name="queue-music" size={20} color={Colors.textSecondary} />
         <Text size="sm">Add to queue</Text>
@@ -250,6 +315,19 @@ const styles = StyleSheet.create({
   channel: { marginTop: 2 },
   duration: { marginLeft: Spacing.xs },
   menuBtn: { padding: 4 },
+  swipeActionLeft: {
+    backgroundColor: Colors.accent,
+    justifyContent: 'center',
+    paddingLeft: Spacing.xl,
+    flex: 1,
+  },
+  swipeActionRight: {
+    backgroundColor: Colors.accent,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+    paddingRight: Spacing.xl,
+    flex: 1,
+  },
   // menu / sheet
   overlay: {
     flex: 1,

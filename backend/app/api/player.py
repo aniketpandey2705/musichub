@@ -1,4 +1,5 @@
 import httpx
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,7 +34,7 @@ async def play(
         status="ready",
         progress=100.0,
         error_message=None,
-        created_at=None,
+        created_at=datetime.utcnow(),
     )
 
 
@@ -66,6 +67,10 @@ async def stream_audio(
         try:
             async for chunk in resp.aiter_bytes(chunk_size=8192):
                 yield chunk
+        except httpx.RequestError as e:
+            logger.debug(f"Stream interrupted for {video_id}: {e}")
+        except Exception as e:
+            logger.debug(f"Unexpected stream error for {video_id}: {e}")
         finally:
             await resp.aclose()
 

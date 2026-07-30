@@ -22,7 +22,11 @@ export function useFavorites(
 
   const addMutation = useMutation({
     mutationFn: () =>
-      favoritesApi.add({ video_id, ...song! }),
+      favoritesApi.add({
+        video_id,
+        ...song!,
+        duration: Math.round(song!.duration),
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['favorites'] }),
   })
 

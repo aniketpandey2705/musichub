@@ -20,6 +20,7 @@ import { SongRow } from '../components/SongRow'
 import { formatDuration } from '../utils/format'
 import { useFavorites } from '../hooks/useFavorites'
 import { useToastStore } from '../stores/toastStore'
+import { useDownloadStore } from '../stores/downloadStore'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window')
@@ -34,11 +35,12 @@ export function FullPlayerScreen({ navigation }: Props) {
     shuffle, repeat, isQueueVisible,
     togglePlayPause, playNext, playPrev, seek, setVolume, toggleMute,
     toggleShuffle, cycleRepeat, removeFromQueue, jumpToIndex, clearQueue,
-    toggleQueueVisible,
+    toggleQueueVisible, addToQueue,
   } = usePlayerStore()
 
   const track = currentIndex >= 0 ? queue[currentIndex] : null
   const pushToast = useToastStore((s) => s.pushToast)
+  const startDownload = useDownloadStore((s) => s.startDownload)
 
   const { isFavorited, toggleFavorite } = useFavorites(
     track?.video_id ?? '',
@@ -49,8 +51,12 @@ export function FullPlayerScreen({ navigation }: Props) {
 
   const handleFavorite = useCallback(async () => {
     if (!track) return
-    await toggleFavorite()
-    pushToast('success', isFavorited ? 'Removed from favorites' : 'Added to favorites')
+    try {
+      await toggleFavorite()
+      pushToast('success', isFavorited ? 'Removed from favorites' : 'Added to favorites')
+    } catch (e: any) {
+      pushToast('error', e.message ?? 'Failed to update favorite')
+    }
   }, [track, isFavorited, toggleFavorite, pushToast])
 
   const repeatIcon = repeat === 'none' ? 'repeat' : repeat === 'all' ? 'repeat' : 'repeat-one'
@@ -104,6 +110,7 @@ export function FullPlayerScreen({ navigation }: Props) {
               song={t}
               isCurrent={i === currentIndex}
               onPress={() => jumpToIndex(i)}
+              onRemove={() => removeFromQueue(i)}
             />
           ))}
         </ScrollView>
@@ -132,6 +139,30 @@ export function FullPlayerScreen({ navigation }: Props) {
                 {track.channel}
               </Text>
             </View>
+            <IconButton onPress={() => {
+              // Add to queue
+              addToQueue(track)
+              pushToast('success', 'Added to queue')
+            }}>
+              <MaterialIcons name="queue-music" size={26} color={Colors.textSecondary} />
+            </IconButton>
+            <IconButton onPress={async () => {
+              try {
+                await startDownload({
+                  video_id: track.video_id,
+                  title: track.title,
+                  channel: track.channel,
+                  thumbnail_url: track.thumbnail_url,
+                  duration: track.duration,
+                  format: 'mp3',
+                })
+                pushToast('success', 'Downloading as MP3…')
+              } catch (e: any) {
+                pushToast('error', e.message ?? 'Download failed')
+              }
+            }}>
+              <MaterialIcons name="download" size={26} color={Colors.textSecondary} />
+            </IconButton>
             <IconButton onPress={handleFavorite}>
               <MaterialIcons
                 name={isFavorited ? 'favorite' : 'favorite-border'}
