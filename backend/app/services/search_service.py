@@ -11,21 +11,30 @@ from app.schemas.search import SearchResponse, SearchResult, TrackPalette
 from app.services.palette_service import get_palette_for_thumbnail
 from app.utils.logger import logger
 from app.config import settings
+from app.redis_client import get_cache, set_cache, is_circuit_breaker_active, set_circuit_breaker, redis_client
+from app.http_client import get_http_client
 
-search_cache = TTLCache(maxsize=1000, ttl=3600)
-
-quota_state = {
-    "date": date.today(),
-    "used": 0,
-    "fallback_active": False
-}
 YOUTUBE_SEARCH_COST = 100
 
-def _check_quota_reset():
-    if quota_state["date"] < date.today():
-        quota_state["date"] = date.today()
-        quota_state["used"] = 0
-        quota_state["fallback_active"] = False
+async def _get_quota_state():
+    if not redis_client:
+        return {"used": 0, "fallback_active": False}
+    date_str = date.today().isoformat()
+    key = f"yt_quota:{date_str}"
+    used = await redis_client.get(f"{key}:used")
+    fallback = await is_circuit_breaker_active("yt_api_fallback")
+    return {"used": int(used or 0), "fallback_active": fallback, "key": key}
+
+async def _increment_quota():
+    if not redis_client:
+        return
+    date_str = date.today().isoformat()
+    key = f"yt_quota:{date_str}:used"
+    used = await redis_client.incrby(key, YOUTUBE_SEARCH_COST)
+    if used == YOUTUBE_SEARCH_COST:
+        await redis_client.expire(key, 86400 * 2) # keep for 2 days
+    if used >= 10000:
+        await set_circuit_breaker("yt_api_fallback", True, 86400) # Fallback till tomorrow
 
 def _parse_iso_duration(duration_str: str) -> int:
     match = re.match(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?', duration_str)
@@ -75,13 +84,13 @@ async def _search_youtube_api(query: str, limit: int) -> list[dict]:
         "type": "video",
         "key": api_key
     }
-    async with httpx.AsyncClient() as client:
-        resp = await client.get(url, params=params)
-        if resp.status_code == 403:
-            raise Exception("Quota exceeded")
-        resp.raise_for_status()
-        data = resp.json()
-        
+    client = get_http_client()
+    resp = await client.get(url, params=params)
+    if resp.status_code == 403:
+        raise Exception("Quota exceeded")
+    resp.raise_for_status()
+    data = resp.json()
+    
     items = data.get("items", [])
     if not items:
         return []
@@ -94,10 +103,10 @@ async def _search_youtube_api(query: str, limit: int) -> list[dict]:
         "id": ",".join(video_ids),
         "key": api_key
     }
-    async with httpx.AsyncClient() as client:
-        s_resp = await client.get(stats_url, params=stats_params)
-        s_resp.raise_for_status()
-        s_data = s_resp.json()
+    client = get_http_client()
+    s_resp = await client.get(stats_url, params=stats_params)
+    s_resp.raise_for_status()
+    s_data = s_resp.json()
         
     stats_map = {item["id"]: item for item in s_data.get("items", [])}
     
@@ -133,30 +142,29 @@ async def search(
 ) -> SearchResponse:
     logger.info(f"Searching YouTube: '{query}' (limit={limit})")
 
-    _check_quota_reset()
-
-    cache_key = f"{query}_{limit}_{duration_filter}_{upload_date_filter}_{sort}"
+    cache_key = f"search:{query}_{limit}_{duration_filter}_{upload_date_filter}_{sort}"
     
     results: list[SearchResult] = []
     
-    if cache_key in search_cache:
+    cached = await get_cache(cache_key)
+    if cached:
         logger.info(f"Returning cached search results for '{query}'")
-        results = search_cache[cache_key]
+        # Deserialize dicts back to SearchResult models
+        results = [SearchResult(**item) for item in cached]
     else:
         search_query = query if sort != "date" else f"{query}, newest"
         if upload_date_filter:
             search_query = f"{search_query}, uploaded {upload_date_filter}"
             
         raw = []
-        if not quota_state["fallback_active"] and settings.YOUTUBE_API_KEY:
+        quota = await _get_quota_state()
+        if not quota["fallback_active"] and settings.YOUTUBE_API_KEY:
             try:
                 raw = await _search_youtube_api(search_query, limit)
-                quota_state["used"] += YOUTUBE_SEARCH_COST
-                if quota_state["used"] >= 10000:
-                    quota_state["fallback_active"] = True
+                await _increment_quota()
             except Exception as e:
                 logger.warning(f"YouTube API v3 failed: {e}. Falling back to yt-dlp.")
-                quota_state["fallback_active"] = True
+                await set_circuit_breaker("yt_api_fallback", True, 3600)
                 raw = await search_youtube(search_query, limit)
         else:
             raw = await search_youtube(search_query, limit)
@@ -189,7 +197,7 @@ async def search(
                 logger.warning(f"Skipping malformed search result: {exc}")
 
         results = _sort_results(results, sort)
-        search_cache[cache_key] = results
+        await set_cache(cache_key, [r.model_dump() for r in results], 3600)
 
     # Persist search query if authenticated
     if user_id is not None:

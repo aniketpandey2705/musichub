@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_DAYS: int = 30
     YOUTUBE_API_KEY: str | None = None
+    REDIS_URL: str = "redis://localhost:6379/0"
+    COBALT_URL: str = "http://localhost:9000"
 
     class Config:
         env_file = ".env"

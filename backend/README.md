@@ -76,6 +76,24 @@ app/
 5. `GET /download/{id}/stream` SSE endpoint emits live progress every 500ms
 6. On completion, file path and size are persisted to SQLite
 
+## Optimization and Edge Caching
+
+The backend is optimized for low latency with a shared Redis fast-path layer and HTTP connection pooling.
+However, to serve audio streams at true scale, **an edge proxy cache (like NGINX or a CDN) is highly recommended**.
+A proxy can cache the `GET /player/stream/{video_id}` endpoint based on the `Range` and `video_id`, completely bypassing the Python backend and yt-dlp/Cobalt resolvers for popular tracks.
+
+Example NGINX config snippet:
+```nginx
+proxy_cache_path /tmp/nginx_cache levels=1:2 keys_zone=audio_cache:10m max_size=10g inactive=60m use_temp_path=off;
+
+location /player/stream/ {
+    proxy_cache audio_cache;
+    proxy_cache_key "$request_uri$http_range";
+    proxy_cache_valid 200 206 1h;
+    proxy_pass http://localhost:8000;
+}
+```
+
 ## Switching to PostgreSQL
 
 ```bash

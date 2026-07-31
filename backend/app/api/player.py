@@ -11,6 +11,8 @@ from app.downloader.ytdlp_client import get_stream_url
 from app.api.deps import get_current_user
 from app.models.models import User
 from app.utils.logger import logger
+from app.http_client import get_http_client
+import time
 
 router = APIRouter(prefix="/player", tags=["player"])
 
@@ -53,11 +55,15 @@ async def stream_audio(
     if range_header:
         headers["Range"] = range_header
 
-    client = httpx.AsyncClient()
+    client = get_http_client()
     
+    start_time = time.perf_counter()
     # We use build_request and send with stream=True
     req = client.build_request("GET", stream_url, headers=headers)
     resp = await client.send(req, stream=True)
+
+    ttfb = time.perf_counter() - start_time
+    logger.info(f"Stream proxy TTFB for {video_id}: {ttfb:.3f}s")
 
     if resp.status_code not in (200, 206):
         await resp.aclose()

@@ -11,11 +11,18 @@ from app.database import init_db
 from app.services.cleanup_service import schedule_cleanup
 from app.services.download_service import reconcile_stale_downloads, start_worker
 from app.utils.logger import logger
+from app.redis_client import init_redis, close_redis
+from app.http_client import init_http_client, close_http_client
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Starting MusicHub API...")
+    init_http_client()
+    try:
+        await init_redis()
+    except Exception as e:
+        logger.warning(f"Failed to connect to Redis: {e}. Falling back to non-redis mode where possible.")
     await init_db()
     await reconcile_stale_downloads()
     await start_worker()
@@ -24,6 +31,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Ready.")
     yield
     logger.info("Shutting down MusicHub API.")
+    await close_redis()
+    await close_http_client()
 
 
 app = FastAPI(
