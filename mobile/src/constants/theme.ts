@@ -28,7 +28,9 @@ export const BorderWidths = {
 } as const;
 
 export const Radii = {
+  sm: 8,
   base: 12,
+  md: 14,
   lg: 16,
   xl: 20,
 } as const;
@@ -71,9 +73,11 @@ export const Spacing = {
   xs: 4,
   sm: 8,
   base: 16,
+  md: 20,
   lg: 24,
   xl: 32,
   '2xl': 48,
+  '3xl': 64,
 } as const;
 
 export const FontSizes = {

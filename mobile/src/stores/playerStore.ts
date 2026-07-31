@@ -26,6 +26,7 @@ export interface Track {
   thumbnail_url: string
   duration: number
   audioUrl: string
+  palette?: any
 }
 
 interface PlayerState {
@@ -43,9 +44,9 @@ interface PlayerState {
 
   // Actions
   playTrack: (song: Omit<Track, 'tempId' | 'audioUrl'>) => Promise<void>
-  addToQueue: (song: Omit<Track, 'tempId' | 'audioUrl'>) => void
-  insertNext: (song: Omit<Track, 'tempId' | 'audioUrl'>) => void
-  jumpToIndex: (i: number) => void
+  addToQueue: (song: Omit<Track, 'tempId' | 'audioUrl'>) => Promise<void>
+  insertNext: (song: Omit<Track, 'tempId' | 'audioUrl'>) => Promise<void>
+  jumpToIndex: (i: number) => Promise<void>
   playNext: () => void
   playPrev: () => void
   togglePlayPause: () => void
@@ -54,7 +55,7 @@ interface PlayerState {
   toggleMute: () => void
   toggleShuffle: () => void
   cycleRepeat: () => void
-  removeFromQueue: (i: number) => void
+  removeFromQueue: (i: number) => Promise<void>
   moveQueueItem: (from: number, to: number) => void
   clearQueue: () => void
   openFullPlayer: () => void
@@ -126,18 +127,18 @@ export const usePlayerStore = create<PlayerState>()(
       playTrack: async (song) => {
         const existing = get().queue.findIndex((t) => t.video_id === song.video_id)
         if (existing >= 0) {
-          get().jumpToIndex(existing)
+          await get().jumpToIndex(existing)
           return
         }
         const track = makeTrack(song)
-        const newIndex = get().queue.length
-        set((s) => ({ queue: [...s.queue, track], currentIndex: newIndex, currentTime: 0 }))
+        const cachedUri = await getCachedAudioUri(song.video_id)
+        
+        set((s) => ({ queue: [...s.queue, track], currentIndex: s.queue.length, currentTime: 0, isPlaying: true }))
         if (_playerRef) {
-          const cachedUri = await getCachedAudioUri(song.video_id)
           _playerRef.replace({ uri: cachedUri || track.audioUrl })
           _playerRef.play()
         }
-        set({ isPlaying: true })
+
         // Cache the audio file in the background
         cacheAudioFile(song.video_id, track.audioUrl).catch(console.warn)
         // Record history in background
@@ -150,48 +151,42 @@ export const usePlayerStore = create<PlayerState>()(
         }).catch(console.warn)
       },
 
-      addToQueue: (song) => {
+      addToQueue: async (song) => {
         const track = makeTrack(song)
-        set((s) => {
-          const queue = [...s.queue, track]
-          // If nothing was playing, start this track
-          if (s.currentIndex < 0) {
-            if (_playerRef) {
-              getCachedAudioUri(song.video_id).then(cachedUri => {
-                _playerRef?.replace({ uri: cachedUri || track.audioUrl })
-                _playerRef?.play()
-              })
-            }
-            return { queue, currentIndex: 0, isPlaying: true }
+        if (get().currentIndex < 0) {
+          const cachedUri = await getCachedAudioUri(song.video_id)
+          set((s) => ({ queue: [...s.queue, track], currentIndex: 0, isPlaying: true }))
+          if (_playerRef) {
+            _playerRef.replace({ uri: cachedUri || track.audioUrl })
+            _playerRef.play()
           }
-          // Pre-cache it if it's not the current track
+        } else {
+          set((s) => ({ queue: [...s.queue, track] }))
           cacheAudioFile(song.video_id, track.audioUrl).catch(console.warn)
-          return { queue }
-        })
+        }
       },
 
-      insertNext: (song) => {
+      insertNext: async (song) => {
         const track = makeTrack(song)
-        set((s) => {
-          if (s.queue.length === 0) {
-            if (_playerRef) {
-              getCachedAudioUri(song.video_id).then(cachedUri => {
-                _playerRef?.replace({ uri: cachedUri || track.audioUrl })
-                _playerRef?.play()
-              })
-            }
-            return { queue: [track], currentIndex: 0, isPlaying: true, currentTime: 0 }
+        if (get().queue.length === 0) {
+          const cachedUri = await getCachedAudioUri(song.video_id)
+          set(() => ({ queue: [track], currentIndex: 0, isPlaying: true, currentTime: 0 }))
+          if (_playerRef) {
+            _playerRef.replace({ uri: cachedUri || track.audioUrl })
+            _playerRef.play()
           }
-          const queue = [...s.queue]
-          const targetIndex = s.currentIndex >= 0 ? s.currentIndex + 1 : 0
-          queue.splice(targetIndex, 0, track)
-          // Pre-cache it in background
+        } else {
+          set((s) => {
+            const queue = [...s.queue]
+            const targetIndex = s.currentIndex >= 0 ? s.currentIndex + 1 : 0
+            queue.splice(targetIndex, 0, track)
+            return { queue }
+          })
           cacheAudioFile(song.video_id, track.audioUrl).catch(console.warn)
-          return { queue }
-        })
+        }
       },
 
-      jumpToIndex: (i) => {
+      jumpToIndex: async (i) => {
         const { queue, currentIndex } = get()
         const track = queue[i]
         if (!track) return
@@ -199,13 +194,12 @@ export const usePlayerStore = create<PlayerState>()(
           if (_playerRef?.playing === false) _playerRef.play()
           return
         }
-        if (_playerRef) {
-          getCachedAudioUri(track.video_id).then(cachedUri => {
-            _playerRef?.replace({ uri: cachedUri || track.audioUrl })
-            _playerRef?.play()
-          })
-        }
+        const cachedUri = await getCachedAudioUri(track.video_id)
         set({ currentIndex: i, currentTime: 0, isPlaying: true })
+        if (_playerRef) {
+          _playerRef.replace({ uri: cachedUri || track.audioUrl })
+          _playerRef.play()
+        }
       },
 
       playNext: () => {
@@ -264,7 +258,7 @@ export const usePlayerStore = create<PlayerState>()(
             s.repeat === 'none' ? 'all' : s.repeat === 'all' ? 'one' : 'none',
         })),
 
-      removeFromQueue: (i) => {
+      removeFromQueue: async (i) => {
         const { queue, currentIndex } = get()
         const newQueue = queue.filter((_, idx) => idx !== i)
         let newIndex = currentIndex
@@ -275,12 +269,13 @@ export const usePlayerStore = create<PlayerState>()(
           newIndex = Math.min(currentIndex, newQueue.length - 1)
           if (newIndex >= 0 && newQueue[newIndex]) {
             const next = newQueue[newIndex]
+            const cachedUri = await getCachedAudioUri(next.video_id)
+            set({ queue: newQueue, currentIndex: newIndex })
             if (_playerRef) {
-              getCachedAudioUri(next.video_id).then(cachedUri => {
-                _playerRef?.replace({ uri: cachedUri || next.audioUrl })
-                _playerRef?.play()
-              })
+              _playerRef.replace({ uri: cachedUri || next.audioUrl })
+              _playerRef.play()
             }
+            return
           }
         }
         set({ queue: newQueue, currentIndex: newIndex })

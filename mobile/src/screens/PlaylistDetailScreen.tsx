@@ -5,6 +5,8 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Colors, Spacing, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT, Radii, BorderWidths, Shadows } from '../constants/theme'
 import { Text } from '../components/Text'
+import { Button } from '../components/Button'
+import { NeoIconButton } from '../components/NeoIconButton'
 import { SongRow } from '../components/SongRow'
 import { SkeletonRow } from '../components/SkeletonRow'
 import { EmptyState } from '../components/EmptyState'
@@ -86,16 +88,14 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
   const handleDownloadAll = async () => {
     const songs = playlist?.songs ?? []
     if (songs.length === 0) return
-    let count = 0
-    for (const song of songs) {
-      try {
-        await startDownload({ ...song, format: 'mp3' })
-        count++
-      } catch (e) {
-        console.error(e)
-      }
+    try {
+      pushToast('info', `Downloading ${songs.length} songs...`)
+      await Promise.allSettled(
+        songs.map(song => startDownload({ ...song, format: 'mp3' }))
+      )
+    } catch (e) {
+      console.error(e)
     }
-    pushToast('success', `Downloading ${count} songs...`)
   }
 
   if (isLoading) {
@@ -117,16 +117,9 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
         </View>
         {(playlist?.songs?.length ?? 0) > 0 && (
           <View style={styles.actionRow}>
-            <TouchableOpacity style={styles.actionBtn} onPress={handlePlayAll}>
-              <MaterialIcons name="play-arrow" size={20} color={Colors.accentInk} />
-              <Text size="sm" weight="semibold" style={{ color: Colors.accentInk }}>Play</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionBtnSecondary} onPress={handleShuffleAll}>
-              <MaterialIcons name="shuffle" size={18} color={Colors.textPrimary} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionBtnSecondary} onPress={handleDownloadAll}>
-              <MaterialIcons name="download" size={18} color={Colors.textPrimary} />
-            </TouchableOpacity>
+            <Button label="Play" onPress={handlePlayAll} />
+            <NeoIconButton icon="shuffle" onPress={handleShuffleAll} size={40} iconSize={20} />
+            <NeoIconButton icon="download" onPress={handleDownloadAll} size={40} iconSize={20} />
           </View>
         )}
       </View>
@@ -175,26 +168,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
-  },
-  actionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.accent,
-    paddingHorizontal: Spacing.sm + 4,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: Radii.base,
-    borderWidth: BorderWidths.base,
-    borderColor: Colors.black,
-    ...Shadows.base,
-  },
-  actionBtnSecondary: {
-    backgroundColor: Colors.bgSurface,
-    padding: Spacing.xs + 2,
-    borderRadius: Radii.base,
-    borderWidth: BorderWidths.base,
-    borderColor: Colors.black,
-    ...Shadows.base,
   },
   songRow: {
     flexDirection: 'row',

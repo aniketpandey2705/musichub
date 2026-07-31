@@ -35,9 +35,12 @@ export function AudioPlayerBridge() {
     player.muted = isMuted
     
     // Only set initial state on mount, do not auto-play
-    const { queue, currentIndex } = usePlayerStore.getState()
+    const { queue, currentIndex, currentTime } = usePlayerStore.getState()
     if (currentIndex >= 0 && queue[currentIndex]) {
       player.replace({ uri: queue[currentIndex].audioUrl })
+      if (currentTime > 0) {
+        player.seekTo(currentTime)
+      }
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 

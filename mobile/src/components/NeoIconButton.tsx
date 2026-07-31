@@ -33,7 +33,7 @@ export function NeoIconButton({ icon, onPress, color, isActive, disabled, style,
         disabled && styles.disabled,
         pressed && !disabled && {
           transform: [{ translateX: 2 }, { translateY: 2 }],
-          shadowOffset: { width: 0, height: 0 },
+          shadowOffset: { width: 1, height: 1 },
           backgroundColor: color || Colors.bgBase,
         }
       ]}

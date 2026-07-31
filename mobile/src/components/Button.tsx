@@ -42,8 +42,8 @@ export function Button({
         fullWidth && styles.fullWidth,
         style,
         pressed && !isDisabled && {
-          transform: [{ translateX: 2 }, { translateY: 2 }],
-          shadowOffset: { width: 2, height: 2 }, // compress shadow
+          transform: [{ translateX: 1 }, { translateY: 1 }],
+          shadowOffset: { width: 1, height: 1 }, // compress shadow
         }
       ]}
     >
