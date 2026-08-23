@@ -2,7 +2,7 @@ import { apiClient } from './client'
 import type { User } from '../types'
 
 export interface AuthResponse {
-  id: number
+  id: string
   email: string
   token: string
 }

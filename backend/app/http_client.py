@@ -8,7 +8,7 @@ def init_http_client():
     global http_client
     # Connection pooling limits for expected concurrency
     limits = httpx.Limits(max_keepalive_connections=50, max_connections=100)
-    http_client = httpx.AsyncClient(limits=limits, timeout=10.0)
+    http_client = httpx.AsyncClient(limits=limits, timeout=10.0, follow_redirects=True)
 
 async def close_http_client():
     global http_client

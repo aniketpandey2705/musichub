@@ -1,43 +1,42 @@
 import React from 'react'
-import { Pressable, StyleSheet, ViewStyle } from 'react-native'
-import { Colors } from '../constants/theme'
+import { TouchableOpacity, StyleSheet, type ViewStyle } from 'react-native'
+import { Colors, GlassElevated, Radii } from '../constants/theme'
 
 interface Props {
-  onPress: () => void
   children: React.ReactNode
-  disabled?: boolean
+  onPress?: () => void
+  size?: number
   style?: ViewStyle
-  hitSlop?: number
+  variant?: 'glass' | 'plain'
 }
 
-export function IconButton({ onPress, children, disabled, style, hitSlop = 8 }: Props) {
+/**
+ * Circular icon button — glass variant for secondary actions (back, more, etc.)
+ * Plain variant for transport controls in the player.
+ */
+export function IconButton({ children, onPress, size = 40, style, variant = 'plain' }: Props) {
   return (
-    <Pressable
+    <TouchableOpacity
       onPress={onPress}
-      disabled={disabled}
-      hitSlop={{ top: hitSlop, bottom: hitSlop, left: hitSlop, right: hitSlop }}
-      style={({ pressed }) => [
-        styles.btn,
-        disabled && styles.disabled,
+      activeOpacity={0.7}
+      style={[
+        styles.base,
+        { width: size, height: size, borderRadius: size / 2 },
+        variant === 'glass' && styles.glass,
         style,
-        pressed && !disabled && {
-          transform: [{ translateX: 2 }, { translateY: 2 }],
-        }
       ]}
     >
       {children}
-    </Pressable>
+    </TouchableOpacity>
   )
 }
 
 const styles = StyleSheet.create({
-  btn: {
+  base: {
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 32,
-    minHeight: 32,
   },
-  disabled: {
-    opacity: 0.35,
+  glass: {
+    ...GlassElevated,
   },
 })

@@ -39,8 +39,10 @@ export async function cacheAudioFile(videoId: string, streamUrl: string): Promis
 }
 
 async function enforceCacheLimits() {
+  await initCache()
   const MAX_FILES = 20
   const dirContent = await FileSystem.readDirectoryAsync(CACHE_DIR)
+
   if (dirContent.length <= MAX_FILES) return
 
   // Get stats for all files to sort by modification time (or just delete random/oldest)

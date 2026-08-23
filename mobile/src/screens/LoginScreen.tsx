@@ -10,7 +10,14 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons } from '@expo/vector-icons'
-import { Colors, Spacing, Radii, FontSizes, BorderWidths, Shadows } from '../constants/theme'
+import {
+  Colors,
+  Spacing,
+  Radii,
+  FontSizes,
+  FontWeights,
+  GlassElevated,
+} from '../constants/theme'
 import { useAuthStore } from '../stores/authStore'
 import { useToastStore } from '../stores/toastStore'
 import { Button } from '../components/Button'
@@ -19,6 +26,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 
 type Props = NativeStackScreenProps<any, 'Login'>
 
+/** Maps to POST /auth/login */
 export function LoginScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets()
   const [email, setEmail] = useState('')
@@ -36,8 +44,9 @@ export function LoginScreen({ navigation }: Props) {
     setLoading(true)
     try {
       await login(email.trim().toLowerCase(), password)
-    } catch (e: any) {
-      pushToast('error', e.message ?? 'Login failed')
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Login failed'
+      pushToast('error', msg)
     } finally {
       setLoading(false)
     }
@@ -52,16 +61,24 @@ export function LoginScreen({ navigation }: Props) {
         contentContainerStyle={[styles.container, { paddingTop: insets.top + Spacing.xl }]}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Logo mark */}
+        {/* Logo */}
         <View style={styles.logoArea}>
-          <MaterialIcons name="album" size={56} color={Colors.accent} />
-          <Text size="2xl" weight="bold" style={styles.brand}>MusicHub</Text>
-          <Text variant="tertiary" size="sm">Sign in to your account</Text>
+          <View style={styles.glowRing} />
+          <MaterialIcons name="album" size={52} color={Colors.accent} />
+          <Text size="2xl" weight="extrabold" style={styles.brand}>
+            MusicHub
+          </Text>
+          <Text variant="tertiary" size="sm">
+            Sign in to your account
+          </Text>
         </View>
 
         <View style={styles.form}>
+          {/* Email */}
           <View style={styles.field}>
-            <Text size="xs" weight="medium" variant="secondary" style={styles.label}>Email</Text>
+            <Text size="xs" weight="medium" variant="secondary" style={styles.label}>
+              Email
+            </Text>
             <TextInput
               style={styles.input}
               placeholder="you@example.com"
@@ -74,9 +91,12 @@ export function LoginScreen({ navigation }: Props) {
             />
           </View>
 
+          {/* Password */}
           <View style={styles.field}>
-            <Text size="xs" weight="medium" variant="secondary" style={styles.label}>Password</Text>
-            <View style={styles.passwordRow}>
+            <Text size="xs" weight="medium" variant="secondary" style={styles.label}>
+              Password
+            </Text>
+            <View>
               <TextInput
                 style={[styles.input, styles.passwordInput]}
                 placeholder="••••••••"
@@ -85,7 +105,11 @@ export function LoginScreen({ navigation }: Props) {
                 value={password}
                 onChangeText={setPassword}
               />
-              <TouchableOpacity onPress={() => setShowPass((v) => !v)} style={styles.eyeBtn}>
+              <TouchableOpacity
+                onPress={() => setShowPass((v) => !v)}
+                style={styles.eyeBtn}
+                hitSlop={8}
+              >
                 <MaterialIcons
                   name={showPass ? 'visibility-off' : 'visibility'}
                   size={20}
@@ -95,19 +119,34 @@ export function LoginScreen({ navigation }: Props) {
             </View>
           </View>
 
+          {/* Forgot password */}
+          <TouchableOpacity
+            onPress={() => navigation.navigate('ForgotPassword')}
+            style={styles.forgotRow}
+          >
+            <Text size="xs" style={{ color: Colors.accent }}>
+              Forgot password?
+            </Text>
+          </TouchableOpacity>
+
           <Button
             label="Sign in"
             onPress={handleLogin}
             loading={loading}
             fullWidth
+            size="lg"
             style={styles.submitBtn}
           />
         </View>
 
         <View style={styles.footer}>
-          <Text variant="tertiary" size="sm">Don't have an account? </Text>
+          <Text variant="tertiary" size="sm">
+            Don't have an account?{' '}
+          </Text>
           <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
-            <Text size="sm" style={{ color: Colors.accent }} weight="semibold">Sign up</Text>
+            <Text size="sm" style={{ color: Colors.accent }} weight="semibold">
+              Sign up
+            </Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -119,27 +158,36 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.bgBase },
   container: {
     flexGrow: 1,
-    paddingHorizontal: Spacing['2xl'],
+    paddingHorizontal: Spacing.xl,
     paddingBottom: Spacing['3xl'],
     justifyContent: 'center',
   },
-  logoArea: { alignItems: 'center', marginBottom: Spacing['3xl'], gap: Spacing.sm },
-  brand: { color: Colors.textPrimary, marginTop: Spacing.xs },
-  form: { gap: Spacing.lg },
+  logoArea: {
+    alignItems: 'center',
+    marginBottom: Spacing['3xl'],
+    gap: Spacing.sm,
+  },
+  glowRing: {
+    position: 'absolute',
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    backgroundColor: 'rgba(198,241,53,0.08)',
+    top: -18,
+  },
+  brand: { color: Colors.textPrimary, letterSpacing: -0.5 },
+  form: { gap: Spacing.base },
   field: { gap: Spacing.xs },
-  label: { letterSpacing: 0.5 },
+  label: { letterSpacing: 0.5, marginLeft: Spacing.xs },
   input: {
-    backgroundColor: Colors.white,
-    borderWidth: BorderWidths.base,
-    borderColor: Colors.black,
-    borderRadius: Radii.base,
+    ...GlassElevated,
+    borderRadius: Radii.lg,
     paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm + 2,
+    paddingVertical: Spacing.sm + 4,
     color: Colors.textPrimary,
     fontSize: FontSizes.sm,
-    minHeight: 44,
+    minHeight: 48,
   },
-  passwordRow: { position: 'relative' },
   passwordInput: { paddingRight: 48 },
   eyeBtn: {
     position: 'absolute',
@@ -149,7 +197,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 4,
   },
-  submitBtn: { marginTop: Spacing.sm },
+  forgotRow: { alignSelf: 'flex-end' },
+  submitBtn: { marginTop: Spacing.xs },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',

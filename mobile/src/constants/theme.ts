@@ -1,73 +1,110 @@
 /**
- * Strict Adaptive Neo-Brutalist tokens for mobile.
+ * MusicHub — Dark Glassmorphism Design Tokens
+ *
+ * Single source of truth. Every screen and component must import from here.
+ * No hardcoded color, radius, shadow, or spacing values anywhere else.
  */
 
-export const Colors = {
-  black: '#000000',
-  white: '#FFFFFF',
-  accent: '#FF4747',
-  accentInk: '#FFFFFF',
-  accentMuted: '#FFDADA',
-  textPrimary: '#000000',
-  textSecondary: '#4A4A4A',
-  textTertiary: '#757575',
-  borderDefault: '#000000',
-  danger: '#EF476F',
-  bgSurface: '#FFFFFF',
-  bgElevated: '#FFFFFF',
-  borderSubtle: '#000000',
-  bgBase: '#FDF9F1',
-  bgOverlay: 'rgba(0,0,0,0.6)',
-  borderStrong: '#000000',
-  success: '#06D6A0',
-} as const;
+// ─── Colors ───────────────────────────────────────────────────────────────────
 
-export const BorderWidths = {
-  base: 3,
-  lg: 5,
-} as const;
+export const Colors = {
+  // Base backgrounds
+  bgBase: '#000000',
+  bgSurface: 'rgba(255,255,255,0.04)',     // glass card / list surface
+  bgElevated: 'rgba(255,255,255,0.08)',    // elevated glass (modals, inputs)
+  bgSheet: '#050508',                      // bottom sheets — near-opaque dark
+  bgOverlay: 'rgba(0,0,0,0.75)',           // dimmer behind sheets/modals
+  bgTabBar: '#000000',                     // jet black bottom bar
+
+
+  // Accent — lime-green, used ONLY for: active tab, play button, active pill, seek bar
+  accent: '#C6F135',
+  accentInk: '#0A0A0F',                   // text on accent-filled surfaces
+
+  // Text
+  textPrimary: '#F0F0F5',
+  textSecondary: 'rgba(240,240,245,0.65)',
+  textTertiary: 'rgba(240,240,245,0.38)',
+
+  // Borders
+  glassBorder: 'rgba(255,255,255,0.10)',   // 1px border on glass elements
+  glassBorderStrong: 'rgba(255,255,255,0.18)',
+
+  // Semantic
+  danger: '#FF6B6B',
+  dangerMuted: 'rgba(255,107,107,0.15)',
+  success: '#4ADE80',
+  successMuted: 'rgba(74,222,128,0.15)',
+  warning: '#FBBF24',
+
+  // Misc
+  white: '#FFFFFF',
+  black: '#000000',
+  transparent: 'transparent',
+} as const
+
+// ─── Glass Preset ─────────────────────────────────────────────────────────────
+// Apply to glass-surfaced Views as a spread: { ...GlassStyle }
+
+export const GlassStyle = {
+  backgroundColor: Colors.bgSurface,
+  borderWidth: 1,
+  borderColor: Colors.glassBorder,
+} as const
+
+export const GlassElevated = {
+  backgroundColor: Colors.bgElevated,
+  borderWidth: 1,
+  borderColor: Colors.glassBorder,
+} as const
+
+// ─── Shadows ──────────────────────────────────────────────────────────────────
+// Soft, blurred, low-opacity — no hard offset shadows
+
+export const Shadows = {
+  // Used on floating elements: tab bar, modals, MiniPlayer
+  float: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.45,
+    shadowRadius: 24,
+    elevation: 16,
+  },
+  // Used on cards
+  card: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.30,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  // Subtle — artwork, thumbnails
+  subtle: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.20,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+} as const
+
+// ─── Radii ────────────────────────────────────────────────────────────────────
 
 export const Radii = {
+  xs: 4,
   sm: 8,
   base: 12,
   md: 14,
-  lg: 16,
-  xl: 20,
-} as const;
+  lg: 18,
+  xl: 24,
+  hero: 24,    // hero cards / large artwork
+  card: 18,    // playlist cards
+  thumb: 10,   // list thumbnails
+  sheet: 28,   // bottom sheets (top corners only)
+  pill: 999,   // full pill: buttons, filter tabs, tab bar
+} as const
 
-export const Shadows = {
-  base: {
-    shadowColor: '#111111',
-    shadowOffset: { width: 4, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 4,
-  },
-  lg: {
-    shadowColor: '#111111',
-    shadowOffset: { width: 8, height: 8 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 8,
-  },
-  pressed: {
-    shadowColor: '#111111',
-    shadowOffset: { width: 1, height: 1 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 1,
-  }
-} as const;
-
-export const Typography = {
-  fontFamily: 'System', 
-  weights: {
-    regular: '400' as const,
-    medium: '500' as const,
-    bold: '700' as const,
-    extrabold: '800' as const,
-  }
-} as const;
+// ─── Spacing ──────────────────────────────────────────────────────────────────
 
 export const Spacing = {
   xs: 4,
@@ -78,7 +115,20 @@ export const Spacing = {
   xl: 32,
   '2xl': 48,
   '3xl': 64,
-} as const;
+} as const
+
+// ─── Typography ───────────────────────────────────────────────────────────────
+
+export const Typography = {
+  fontFamily: 'System',
+  weights: {
+    regular: '400' as const,
+    medium: '500' as const,
+    semibold: '600' as const,
+    bold: '700' as const,
+    extrabold: '800' as const,
+  },
+} as const
 
 export const FontSizes = {
   xs: 12,
@@ -87,7 +137,8 @@ export const FontSizes = {
   lg: 20,
   xl: 24,
   '2xl': 32,
-} as const;
+  '3xl': 40,
+} as const
 
 export const FontWeights = {
   regular: '400',
@@ -95,7 +146,32 @@ export const FontWeights = {
   semibold: '600',
   bold: '700',
   extrabold: '800',
-} as const;
+  black: '900',
+} as const
 
-export const TAB_BAR_HEIGHT = 64;
-export const MINI_PLAYER_HEIGHT = 64;
+
+// ─── Layout Constants ─────────────────────────────────────────────────────────
+
+export const TAB_BAR_HEIGHT = 56      // sleek edge-to-edge tab bar height
+export const MINI_PLAYER_HEIGHT = 60  // mini player height
+export const MINI_PLAYER_MARGIN = 8   // gap above tab bar
+
+import { Platform } from 'react-native'
+
+/**
+ * For an edge-to-edge tab bar, the bottom offset is 0.
+ * The total space taken at the bottom of the screen is TAB_BAR_HEIGHT + insetsBottom.
+ */
+export function tabBarHeight(insetsBottom: number): number {
+  return TAB_BAR_HEIGHT + insetsBottom
+}
+
+/**
+ * Returns the paddingBottom for scrollable screen content so the last item
+ * is never obscured by the tab bar or mini player.
+ */
+export function getBottomPad(insetsBottom: number, hasTrack: boolean): number {
+  const tabBar = tabBarHeight(insetsBottom)
+  const miniPlayer = hasTrack ? MINI_PLAYER_HEIGHT + MINI_PLAYER_MARGIN : 0
+  return tabBar + miniPlayer
+}

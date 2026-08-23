@@ -23,7 +23,10 @@ env/
 .env
 .env.*
 !.env.example
-
+oauth.json
+*oauth*.json
+www.youtube.com_cookies.txt
+mobile_app_design_spec.md
 # ── Database ──────────────────────────────────────────────────────────────────
 *.db
 *.sqlite

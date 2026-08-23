@@ -1,17 +1,27 @@
-import React, { useState, useCallback, useRef } from 'react'
+import React, { useState, useCallback, useRef, useEffect } from 'react'
 import {
   View,
   StyleSheet,
   TextInput,
-  ScrollView,
   TouchableOpacity,
   FlatList,
-  ActivityIndicator,
+  ScrollView,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Colors, Spacing, Radii, FontSizes, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT, BorderWidths, Shadows } from '../constants/theme'
+import {
+  Colors,
+  Spacing,
+  Radii,
+  FontSizes,
+  GlassElevated,
+  MINI_PLAYER_HEIGHT,
+  TAB_BAR_HEIGHT,
+  MINI_PLAYER_MARGIN,
+  getBottomPad,
+  FontWeights,
+} from '../constants/theme'
 import { Text } from '../components/Text'
 import { SongRow } from '../components/SongRow'
 import { SkeletonRow } from '../components/SkeletonRow'
@@ -20,12 +30,12 @@ import { searchApi } from '../api/search'
 import { historyApi } from '../api/history'
 import { useAuthStore } from '../stores/authStore'
 import { usePlayerStore } from '../stores/playerStore'
-import { useToastStore } from '../stores/toastStore'
 import type { SearchResult } from '../types'
 
 const DURATION_OPTS = [null, 'short', 'medium', 'long'] as const
 const SORT_OPTS = ['relevance', 'views', 'date'] as const
 
+/** GET /search, GET /history/searches, DELETE /history/searches */
 export function SearchScreen() {
   const insets = useSafeAreaInsets()
   const [query, setQuery] = useState('')
@@ -33,11 +43,13 @@ export function SearchScreen() {
   const [duration, setDuration] = useState<'short' | 'medium' | 'long' | null>(null)
   const [sort, setSort] = useState<'relevance' | 'views' | 'date'>('relevance')
   const inputRef = useRef<TextInput>(null)
+  const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
-  const currentTrack = usePlayerStore((s) => s.currentIndex >= 0 ? s.queue[s.currentIndex] : null)
-  const pushToast = useToastStore((s) => s.pushToast)
+  const currentTrack = usePlayerStore(
+    (s) => (s.currentIndex >= 0 ? s.queue[s.currentIndex] : null)
+  )
 
-  const { data: searchHistory } = useQuery({
+  const { data: searchHistory, refetch: refetchHistory } = useQuery({
     queryKey: ['search-history'],
     queryFn: () => historyApi.getSearches(10),
     enabled: !!user && !submittedQuery,
@@ -53,8 +65,8 @@ export function SearchScreen() {
     queryKey: ['search', submittedQuery, duration, sort],
     queryFn: () => searchApi.search(submittedQuery, { duration, sort }),
     enabled: !!submittedQuery,
-    staleTime: 1000 * 60 * 60, // 1 hour
-    gcTime: 1000 * 60 * 60 * 2, // 2 hours
+    staleTime: 1000 * 60 * 60,
+    gcTime: 1000 * 60 * 60 * 2,
   })
 
   const handleSubmit = useCallback(() => {
@@ -69,111 +81,164 @@ export function SearchScreen() {
     inputRef.current?.focus()
   }
 
-  const bottomPad = TAB_BAR_HEIGHT + (currentTrack ? MINI_PLAYER_HEIGHT : 0) + insets.bottom
+  const handleClearHistory = async () => {
+    await historyApi.clearSearches()
+    queryClient.invalidateQueries({ queryKey: ['search-history'] })
+  }
+
+  const handleRemoveHistoryItem = async (_item: string) => {
+    // No per-item delete endpoint — clear all as closest available action
+    await historyApi.clearSearches()
+    queryClient.invalidateQueries({ queryKey: ['search-history'] })
+  }
+
+  const bottomPad = getBottomPad(insets.bottom, !!currentTrack) + Spacing.base
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       {/* Search bar */}
-      <View style={styles.searchBar}>
-        <MaterialIcons name="search" size={20} color={Colors.textTertiary} />
-        <TextInput
-          ref={inputRef}
-          style={styles.input}
-          placeholder="Search for songs…"
-          placeholderTextColor={Colors.textTertiary}
-          value={query}
-          onChangeText={setQuery}
-          onSubmitEditing={handleSubmit}
-          returnKeyType="search"
-          autoCorrect={false}
-          autoCapitalize="none"
-        />
-        {query.length > 0 && (
-          <TouchableOpacity onPress={handleClear}>
-            <MaterialIcons name="close" size={18} color={Colors.textTertiary} />
-          </TouchableOpacity>
-        )}
-        {(isLoading || isFetching) && (
-          <ActivityIndicator size="small" color={Colors.accent} />
-        )}
+      <View style={styles.searchRow}>
+        <View style={styles.searchBar}>
+          <MaterialIcons name="search" size={20} color={Colors.textTertiary} />
+          <TextInput
+            ref={inputRef}
+            style={styles.input}
+            placeholder="Search for songs…"
+            placeholderTextColor={Colors.textTertiary}
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={handleSubmit}
+            returnKeyType="search"
+            autoCorrect={false}
+            autoCapitalize="none"
+          />
+          {query.length > 0 && (
+            <TouchableOpacity onPress={handleClear} hitSlop={8}>
+              <MaterialIcons name="close" size={18} color={Colors.textTertiary} />
+            </TouchableOpacity>
+          )}
+          {(isLoading || isFetching) && (
+            <View style={styles.loadingDot} />
+          )}
+        </View>
       </View>
 
-      {/* Filters */}
+      {/* Filter pills — only when results are showing */}
       {submittedQuery ? (
-        <View style={styles.filters}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-            {DURATION_OPTS.map((d) => (
-              <TouchableOpacity
-                key={String(d)}
-                style={[styles.chip, duration === d && styles.chipActive]}
-                onPress={() => setDuration(d)}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+          style={styles.filterScroll}
+        >
+          {DURATION_OPTS.map((d) => (
+            <TouchableOpacity
+              key={String(d)}
+              style={[styles.pill, duration === d && styles.pillActive]}
+              onPress={() => setDuration(d)}
+            >
+              <Text
+                size="xs"
+                weight="medium"
+                style={{ color: duration === d ? Colors.accentInk : Colors.textSecondary }}
               >
-                <Text size="xs" style={{ color: duration === d ? Colors.accentInk : Colors.textSecondary }}>
-                  {d === null ? 'Any length' : d.charAt(0).toUpperCase() + d.slice(1)}
-                </Text>
-              </TouchableOpacity>
-            ))}
-            {SORT_OPTS.map((s) => (
-              <TouchableOpacity
-                key={s}
-                style={[styles.chip, sort === s && styles.chipActive]}
-                onPress={() => setSort(s)}
+                {d === null ? 'Any length' : d.charAt(0).toUpperCase() + d.slice(1)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+          {SORT_OPTS.map((s) => (
+            <TouchableOpacity
+              key={s}
+              style={[styles.pill, sort === s && styles.pillActive]}
+              onPress={() => setSort(s)}
+            >
+              <Text
+                size="xs"
+                weight="medium"
+                style={{ color: sort === s ? Colors.accentInk : Colors.textSecondary }}
               >
-                <Text size="xs" style={{ color: sort === s ? Colors.accentInk : Colors.textSecondary }}>
-                  {s.charAt(0).toUpperCase() + s.slice(1)}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
+                {s.charAt(0).toUpperCase() + s.slice(1)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
       ) : null}
 
-      {/* Results / empty states */}
+      {/* Content area */}
       {!submittedQuery ? (
-        <ScrollView
-          contentContainerStyle={[styles.suggestionContent, { paddingBottom: bottomPad }]}
-        >
-          {searchHistory && searchHistory.length > 0 && (
-            <View style={styles.historySection}>
-              <Text variant="tertiary" size="xs" weight="semibold" style={styles.historyLabel}>
-                RECENT SEARCHES
-              </Text>
-              {searchHistory.map((q) => (
-                <TouchableOpacity
-                  key={q}
-                  style={styles.historyItem}
-                  onPress={() => { setQuery(q); setSubmittedQuery(q) }}
-                >
-                  <MaterialIcons name="history" size={16} color={Colors.textTertiary} />
-                  <Text size="sm">{q}</Text>
+        /* Pre-search: recent searches */
+        <ScrollView contentContainerStyle={[styles.historyContent, { paddingBottom: bottomPad }]}>
+          {searchHistory && searchHistory.length > 0 ? (
+            <>
+              <View style={styles.historyHeader}>
+                <Text size="xs" weight="semibold" variant="tertiary" style={styles.historyLabel}>
+                  RECENT SEARCHES
+                </Text>
+                <TouchableOpacity onPress={handleClearHistory}>
+                  <Text size="xs" style={{ color: Colors.accent }}>
+                    Clear all
+                  </Text>
                 </TouchableOpacity>
+              </View>
+              {searchHistory.map((q) => (
+                <View key={q} style={styles.historyItem}>
+                  <TouchableOpacity
+                    style={styles.historyItemContent}
+                    onPress={() => { setQuery(q); setSubmittedQuery(q) }}
+                  >
+                    <MaterialIcons name="history" size={16} color={Colors.textTertiary} />
+                    <Text size="sm">{q}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => handleRemoveHistoryItem(q)}
+                    hitSlop={8}
+                    style={styles.removeBtn}
+                  >
+                    <MaterialIcons name="close" size={16} color={Colors.textTertiary} />
+                  </TouchableOpacity>
+                </View>
               ))}
-            </View>
-          )}
-          {(!searchHistory || searchHistory.length === 0) && (
-            <EmptyState icon="search" title="Search for music" subtitle="Find songs from YouTube by title or artist" />
+            </>
+          ) : (
+            <EmptyState
+              icon="search"
+              title="Search for music"
+              subtitle="Find songs from YouTube by title or artist"
+            />
           )}
         </ScrollView>
       ) : error ? (
-        <EmptyState icon="error-outline" title="Search failed" subtitle={(error as Error).message} />
+        <EmptyState
+          icon="error-outline"
+          title="Search failed"
+          subtitle={(error as Error).message}
+        />
       ) : isLoading ? (
         <ScrollView contentContainerStyle={{ paddingBottom: bottomPad }}>
-          {Array.from({ length: 8 }).map((_, i) => <SkeletonRow key={i} />)}
+          {Array.from({ length: 8 }).map((_, i) => (
+            <SkeletonRow key={i} />
+          ))}
         </ScrollView>
       ) : results && results.results.length === 0 ? (
-        <EmptyState icon="search-off" title={`No results for "${submittedQuery}"`} subtitle="Try different keywords or filters" />
-      ) : (
-        <FlatList
-          data={results?.results ?? []}
-          keyExtractor={(item) => item.video_id}
-          renderItem={({ item }) => (
-            <SongRow
-              song={item}
-              isCurrent={currentTrack?.video_id === item.video_id}
-            />
-          )}
-          contentContainerStyle={{ paddingBottom: bottomPad }}
+        <EmptyState
+          icon="search-off"
+          title={`No results for "${submittedQuery}"`}
+          subtitle="Try different keywords or filters"
         />
+      ) : (
+        <View style={{ flex: 1 }}>
+          <FlatList
+            data={results?.results ?? []}
+            keyExtractor={(item) => item.video_id}
+            renderItem={({ item }) => (
+              <SongRow
+                song={item}
+                isCurrent={currentTrack?.video_id === item.video_id}
+              />
+            )}
+            contentContainerStyle={{ paddingBottom: bottomPad }}
+          />
+        </View>
       )}
     </View>
   )
@@ -181,18 +246,18 @@ export function SearchScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.bgBase },
+  searchRow: {
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.sm,
+  },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    margin: Spacing.base,
-    backgroundColor: Colors.white,
-    borderRadius: Radii.base,
-    borderWidth: BorderWidths.base,
-    borderColor: Colors.black,
-    ...Shadows.base,
+    ...GlassElevated,
+    borderRadius: Radii.pill,
     paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.sm + 2,
     minHeight: 44,
   },
   input: {
@@ -201,40 +266,58 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.sm,
     padding: 0,
   },
-  filters: {
-    borderBottomWidth: BorderWidths.base,
-    borderColor: Colors.black,
+  loadingDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.accent,
+  },
+  filterScroll: {
+    // ANDROID FIX: explicit height prevents the horizontal ScrollView from expanding
+    // to fill remaining flex space (a known Android React Native behavior where
+    // horizontal scroll views without a bounded height stretch to fill the parent).
+    height: 44,
+    flexGrow: 0,
+    flexShrink: 0,
     marginBottom: Spacing.xs,
   },
   filterRow: {
     paddingHorizontal: Spacing.base,
-    paddingBottom: Spacing.sm,
-    gap: Spacing.xs,
+    gap: Spacing.sm,
+    alignItems: 'center',   // prevents pills from stretching to scroll view height
+    height: 44,
   },
-  chip: {
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radii.xl,
-    backgroundColor: Colors.white,
-    borderWidth: BorderWidths.base,
-    borderColor: Colors.black,
+  pill: {
+    paddingHorizontal: Spacing.sm + 4,
+    paddingVertical: Spacing.xs + 2,
+    borderRadius: Radii.pill,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    alignSelf: 'center',    // extra guard: don't stretch vertically even if parent does
   },
-  chipActive: {
+  pillActive: {
     backgroundColor: Colors.accent,
     borderColor: Colors.accent,
   },
-  suggestionContent: {
-    paddingTop: Spacing.base,
-  },
-  historySection: { paddingHorizontal: Spacing.base },
-  historyLabel: {
-    letterSpacing: 0.8,
+  historyContent: { paddingTop: Spacing.sm, paddingHorizontal: Spacing.base },
+  historyHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: Spacing.sm,
   },
+  historyLabel: { letterSpacing: 0.8 },
   historyItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
     paddingVertical: Spacing.sm + 2,
   },
+  historyItemContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  removeBtn: { padding: 4 },
 })

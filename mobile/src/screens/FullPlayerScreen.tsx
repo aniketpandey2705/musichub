@@ -1,361 +1,1079 @@
-import React, { useCallback } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   View,
   StyleSheet,
   TouchableOpacity,
-  ScrollView,
-  Dimensions,
-  StatusBar,
   Pressable,
+  Animated,
+  Dimensions,
+  BackHandler,
+  FlatList,
 } from 'react-native'
+import { useFocusEffect } from '@react-navigation/native'
+import { PanGestureHandler, State, ScrollView } from 'react-native-gesture-handler'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Image } from 'expo-image'
+import { LinearGradient } from 'expo-linear-gradient'
 import { MaterialIcons } from '@expo/vector-icons'
+
 import Slider from '@react-native-community/slider'
-import { Colors, Spacing, Radii, FontSizes, BorderWidths, Shadows } from '../constants/theme'
+import {
+  Colors,
+  Spacing,
+  Radii,
+  FontSizes,
+  FontWeights,
+  Shadows,
+} from '../constants/theme'
 import { usePlayerStore } from '../stores/playerStore'
-import { Thumbnail } from '../components/Thumbnail'
 import { Text } from '../components/Text'
-import { IconButton } from '../components/IconButton'
-import { NeoIconButton } from '../components/NeoIconButton'
 import { SongRow } from '../components/SongRow'
 import { formatDuration } from '../utils/format'
 import { useFavorites } from '../hooks/useFavorites'
 import { useToastStore } from '../stores/toastStore'
 import { useDownloadStore } from '../stores/downloadStore'
+import { playerApi } from '../api/player'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window')
-const ART_SIZE = Math.min(SCREEN_WIDTH - Spacing['2xl'] * 2, 320)
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
+const ART_SIZE = Math.min(SCREEN_WIDTH - 90, 270)
 
 type Props = NativeStackScreenProps<any, 'FullPlayer'>
+
+interface LyricItem {
+  id: number
+  text: string
+  timestampSec: number
+}
 
 export function FullPlayerScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets()
   const {
-    queue, currentIndex, isPlaying, currentTime, volume, isMuted,
-    shuffle, repeat, isQueueVisible,
-    togglePlayPause, playNext, playPrev, seek, setVolume, toggleMute,
-    toggleShuffle, cycleRepeat, removeFromQueue, jumpToIndex, clearQueue,
-    toggleQueueVisible, addToQueue,
+    queue,
+    currentIndex,
+    isPlaying,
+    currentTime,
+    shuffle,
+    repeat,
+    isQueueVisible,
+    togglePlayPause,
+    playNext,
+    playPrev,
+    seek,
+    toggleShuffle,
+    cycleRepeat,
+    removeFromQueue,
+    jumpToIndex,
+    clearQueue,
+    toggleQueueVisible,
   } = usePlayerStore()
 
   const track = currentIndex >= 0 ? queue[currentIndex] : null
   const pushToast = useToastStore((s) => s.pushToast)
   const startDownload = useDownloadStore((s) => s.startDownload)
 
+  const handleDownloadTrack = async () => {
+    if (!track) return
+    try {
+      await startDownload({
+        video_id: track.video_id ?? (track as any).id,
+        title: track.title,
+        channel: track.channel,
+        thumbnail_url: track.thumbnail_url,
+        duration: track.duration,
+        format: 'mp3',
+      })
+      pushToast('success', 'Downloading track as MP3…')
+    } catch (err: any) {
+      pushToast('error', err?.message || 'Download failed')
+    }
+  }
+
+  const handleToggleShuffle = () => {
+    toggleShuffle()
+    pushToast('info', !shuffle ? 'Shuffle Enabled 🔀' : 'Shuffle Disabled')
+  }
+
+  const handleCycleRepeat = () => {
+    cycleRepeat()
+    const msg =
+      repeat === 'none'
+        ? 'Repeat All 🔁'
+        : repeat === 'all'
+        ? 'Repeat One Track 🔂'
+        : 'Repeat Off'
+    pushToast('info', msg)
+  }
+
+
+
   const { isFavorited, toggleFavorite } = useFavorites(
     track?.video_id ?? '',
     track
-      ? { title: track.title, channel: track.channel, thumbnail_url: track.thumbnail_url, duration: track.duration }
+      ? {
+          title: track.title,
+          channel: track.channel,
+          thumbnail_url: track.thumbnail_url,
+          duration: track.duration,
+        }
       : undefined
+  )
+
+  // Buffering pulse animation
+  const pulseAnim = useRef(new Animated.Value(1)).current
+  const [isBuffering, setIsBuffering] = useState(false)
+
+  useEffect(() => {
+    if (isBuffering) {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, { toValue: 0.4, duration: 600, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+        ])
+      ).start()
+    } else {
+      pulseAnim.stopAnimation()
+      Animated.timing(pulseAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start()
+    }
+  }, [isBuffering, pulseAnim])
+
+  // Lyrics state
+  const [showLyrics, setShowLyrics] = useState(false)
+  const [rawLyricsText, setRawLyricsText] = useState<string | null>(null)
+  const [loadingLyrics, setLoadingLyrics] = useState(false)
+
+  const currentVideoId = track?.video_id ?? (track as any)?.id ?? ''
+  const durationSec = track?.duration || 0
+
+  useEffect(() => {
+    setRawLyricsText(null)
+    setShowLyrics(false)
+    if (currentVideoId && track) {
+      playerApi.getLyrics(currentVideoId, track.title, track.channel).then((data) => {
+        if (data?.lyrics) {
+          setRawLyricsText(data.lyrics)
+        }
+      }).catch(() => {})
+    }
+  }, [currentVideoId, track?.title, track?.channel])
+
+
+  // Parse raw lyrics into timestamped LyricItems
+  const parsedLyrics = useMemo<LyricItem[]>(() => {
+    if (!rawLyricsText) return []
+    const lines = rawLyricsText
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0)
+
+    if (lines.length === 0) return []
+
+    // Check if LRC format timestamps exist e.g. [00:12.34]
+    const lrcRegex = /^\[(\d{2}):(\d{2})(?:\.(\d{2,3}))?\](.*)/
+    const hasLrc = lines.some((l) => lrcRegex.test(l))
+
+    if (hasLrc) {
+      const items: LyricItem[] = []
+      lines.forEach((line, idx) => {
+        const match = lrcRegex.exec(line)
+        if (match) {
+          const min = parseInt(match[1], 10)
+          const sec = parseInt(match[2], 10)
+          const ms = match[3] ? parseInt(match[3], 10) / (match[3].length === 2 ? 100 : 1000) : 0
+          const time = min * 60 + sec + ms
+          const text = match[4].trim()
+          if (text) {
+            items.push({ id: idx, text, timestampSec: time })
+          }
+        }
+      })
+      if (items.length > 0) return items
+    }
+
+    // Proportional timestamp fallback for time-synced auto scrolling
+    const total = lines.length
+    const duration = durationSec > 0 ? durationSec : 180
+    return lines.map((text, idx) => ({
+      id: idx,
+      text,
+      timestampSec: (idx / total) * duration,
+    }))
+  }, [rawLyricsText, durationSec])
+
+  // Compute active line index for real-time synchronization
+  const activeLineIndex = useMemo(() => {
+    if (parsedLyrics.length === 0) return 0
+    let active = 0
+    for (let i = 0; i < parsedLyrics.length; i++) {
+      if (currentTime >= parsedLyrics[i].timestampSec) {
+        active = i
+      } else {
+        break
+      }
+    }
+    return active
+  }, [currentTime, parsedLyrics])
+
+  // Fade-up animation for mini lyrics preview
+  const lyricFadeAnim = useRef(new Animated.Value(1)).current
+  const lyricTranslateY = useRef(new Animated.Value(0)).current
+
+  useEffect(() => {
+    lyricFadeAnim.setValue(0.25)
+    lyricTranslateY.setValue(12)
+    Animated.parallel([
+      Animated.timing(lyricFadeAnim, {
+        toValue: 1,
+        duration: 260,
+        useNativeDriver: true,
+      }),
+      Animated.spring(lyricTranslateY, {
+        toValue: 0,
+        bounciness: 3,
+        speed: 22,
+        useNativeDriver: true,
+      }),
+    ]).start()
+  }, [activeLineIndex])
+
+  // Auto-scroll FlatList to active line
+  const flatListRef = useRef<FlatList>(null)
+
+
+  useEffect(() => {
+    if (showLyrics && flatListRef.current && parsedLyrics.length > 0) {
+      try {
+        flatListRef.current.scrollToIndex({
+          index: activeLineIndex,
+          animated: true,
+          viewPosition: 0.35,
+        })
+      } catch {}
+    }
+  }, [activeLineIndex, showLyrics, parsedLyrics.length])
+
+  const handleToggleLyrics = async () => {
+    if (showLyrics) {
+      setShowLyrics(false)
+      return
+    }
+    setShowLyrics(true)
+    if (!rawLyricsText && currentVideoId) {
+      setLoadingLyrics(true)
+      try {
+        const data = await playerApi.getLyrics(currentVideoId, track?.title, track?.channel)
+        if (data?.lyrics) {
+
+          setRawLyricsText(data.lyrics)
+        } else {
+          setRawLyricsText('No lyrics found for this track.')
+        }
+      } catch (err) {
+        setRawLyricsText('Could not load lyrics. Please try again.')
+      } finally {
+        setLoadingLyrics(false)
+      }
+    }
+  }
+
+  // Heart toggle pop animation
+  const heartScale = useRef(new Animated.Value(1)).current
+
+  // Play/pause icon opacity flash
+  const playIconOpacity = useRef(new Animated.Value(1)).current
+  const prevIsPlaying = useRef(isPlaying)
+  useEffect(() => {
+    if (prevIsPlaying.current !== isPlaying) {
+      prevIsPlaying.current = isPlaying
+      Animated.sequence([
+        Animated.timing(playIconOpacity, { toValue: 0.15, duration: 80, useNativeDriver: true }),
+        Animated.timing(playIconOpacity, { toValue: 1, duration: 150, useNativeDriver: true }),
+      ]).start()
+    }
+  }, [isPlaying, playIconOpacity])
+
+  // Handle hardware back button on Android
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        if (usePlayerStore.getState().isQueueVisible) {
+          toggleQueueVisible()
+          return true
+        }
+        if (showLyrics) {
+          setShowLyrics(false)
+          return true
+        }
+        return false
+      }
+
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress)
+      return () => subscription.remove()
+    }, [toggleQueueVisible, showLyrics])
   )
 
   const handleFavorite = useCallback(async () => {
     if (!track) return
+    Animated.sequence([
+      Animated.spring(heartScale, {
+        toValue: 1.35,
+        useNativeDriver: true,
+        speed: 40,
+        bounciness: 6,
+      }),
+      Animated.spring(heartScale, {
+        toValue: 1,
+        useNativeDriver: true,
+        speed: 30,
+        bounciness: 4,
+      }),
+    ]).start()
     try {
       await toggleFavorite()
       pushToast('success', isFavorited ? 'Removed from favorites' : 'Added to favorites')
-    } catch (e: any) {
-      pushToast('error', e.message ?? 'Failed to update favorite')
+    } catch {
+      pushToast('error', 'Failed to update favorite')
     }
-  }, [track, isFavorited, toggleFavorite, pushToast])
-
-  const repeatIcon = repeat === 'none' ? 'repeat' : repeat === 'all' ? 'repeat' : 'repeat-one'
+  }, [track, isFavorited, toggleFavorite, pushToast, heartScale])
 
   if (!track) return null
 
-  const palette = track.palette
-  const tintColor = palette?.primary ? `${palette.primary}33` : Colors.bgBase
+  // Format remaining time with minus sign (e.g. -2:15)
+  const remainingSec = Math.max(0, durationSec - Math.floor(currentTime))
+  const remainingFormatted = `-${formatDuration(remainingSec)}`
+
+  // Gestures & Animations
+  const modalTranslateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current
+  const queueTranslateY = useRef(new Animated.Value(isQueueVisible ? 0 : SCREEN_HEIGHT)).current
+  const modalPanRef = useRef<any>(null)
+  const queuePanRef = useRef<any>(null)
+  const scrollRef = useRef<any>(null)
+
+  useEffect(() => {
+    Animated.spring(modalTranslateY, {
+      toValue: 0,
+      useNativeDriver: true,
+      bounciness: 0,
+      speed: 28,
+    }).start()
+  }, [modalTranslateY])
+
+  useEffect(() => {
+    Animated.spring(queueTranslateY, {
+      toValue: isQueueVisible ? 0 : SCREEN_HEIGHT,
+      useNativeDriver: true,
+      bounciness: 2,
+      speed: 22,
+    }).start()
+  }, [isQueueVisible, queueTranslateY])
+
+  const onModalGestureEvent = Animated.event(
+    [{ nativeEvent: { translationY: modalTranslateY } }],
+    { useNativeDriver: true }
+  )
+
+  const onModalHandlerStateChange = (event: any) => {
+    if (event.nativeEvent.state === State.END) {
+      if (event.nativeEvent.translationY > 120 || event.nativeEvent.velocityY > 600) {
+        Animated.timing(modalTranslateY, {
+          toValue: SCREEN_HEIGHT,
+          duration: 180,
+          useNativeDriver: true,
+        }).start(() => navigation.goBack())
+      } else {
+        Animated.spring(modalTranslateY, {
+          toValue: 0,
+          useNativeDriver: true,
+          bounciness: 4,
+          speed: 24,
+        }).start()
+      }
+    }
+  }
+
+  const onQueueGestureEvent = Animated.event(
+    [{ nativeEvent: { translationY: queueTranslateY } }],
+    { useNativeDriver: true }
+  )
+
+  const onQueueHandlerStateChange = (event: any) => {
+    if (event.nativeEvent.state === State.END) {
+      if (event.nativeEvent.translationY > 100 || event.nativeEvent.velocityY > 600) {
+        Animated.timing(queueTranslateY, {
+          toValue: SCREEN_HEIGHT,
+          duration: 180,
+          useNativeDriver: true,
+        }).start(() => {
+          if (usePlayerStore.getState().isQueueVisible) {
+            toggleQueueVisible()
+          }
+        })
+      } else {
+        Animated.spring(queueTranslateY, {
+          toValue: 0,
+          useNativeDriver: true,
+          bounciness: 2,
+          speed: 22,
+        }).start()
+      }
+    }
+  }
+
+  // Derive preview verses for main player view
+  const prevVerse = parsedLyrics[activeLineIndex - 1]?.text ?? 'Whispers in the midnight breeze,'
+  const activeVerse = parsedLyrics[activeLineIndex]?.text ?? 'Carrying dreams across the seas,'
+  const nextVerse = parsedLyrics[activeLineIndex + 1]?.text ?? 'I close my eyes, let go, and drift away.'
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top, backgroundColor: tintColor }]}>
-      <StatusBar barStyle="light-content" />
-
-      {/* Blurred background */}
-      <View style={StyleSheet.absoluteFill}>
-        <Image
-          source={{ uri: track.thumbnail_url }}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          blurRadius={60}
-          transition={500}
-        />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(253, 249, 241, 0.75)' }]} />
-      </View>
-
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={8}>
-          <MaterialIcons name="keyboard-arrow-down" size={28} color={Colors.textPrimary} />
-        </TouchableOpacity>
-        <Text size="xs" weight="semibold" variant="tertiary" style={styles.headerTitle}>
-          NOW PLAYING
-        </Text>
-        <TouchableOpacity onPress={toggleQueueVisible} hitSlop={8}>
-          <MaterialIcons
-            name="queue-music"
-            size={24}
-            color={isQueueVisible ? Colors.accent : Colors.textTertiary}
-          />
-        </TouchableOpacity>
-      </View>
-
-      {isQueueVisible ? (
-        /* Queue view */
-        <ScrollView style={styles.queueScroll} contentContainerStyle={styles.queueContent}>
-          <View style={styles.queueHeader}>
-            <Text weight="semibold">Queue ({queue.length})</Text>
-            {queue.length > 0 && (
-              <TouchableOpacity onPress={() => { clearQueue(); navigation.goBack() }}>
-                <Text variant="danger" size="sm">Clear</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-          {queue.map((t, i) => (
-            <SongRow
-              key={t.tempId}
-              song={t}
-              isCurrent={i === currentIndex}
-              onPress={() => jumpToIndex(i)}
-              onRemove={() => removeFromQueue(i)}
-            />
-          ))}
-        </ScrollView>
-      ) : (
-        /* Player view */
-        <ScrollView
-          contentContainerStyle={styles.playerContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Artwork */}
-          <View style={styles.artContainer}>
+    <PanGestureHandler
+      ref={modalPanRef}
+      onGestureEvent={onModalGestureEvent}
+      onHandlerStateChange={onModalHandlerStateChange}
+      activeOffsetY={[-20, 20]}
+      enabled={!isQueueVisible && !showLyrics}
+    >
+      <Animated.View
+        style={[
+          styles.root,
+          { paddingTop: insets.top, transform: [{ translateY: modalTranslateY }] },
+        ]}
+      >
+        {/* Blurred ambient background image overlay - covers top section till lyrics, solid black below */}
+        <View style={StyleSheet.absoluteFill}>
+          <View style={{ height: '72%', width: '100%', overflow: 'hidden' }}>
             <Image
               source={{ uri: track.thumbnail_url }}
-              style={styles.art}
+              style={StyleSheet.absoluteFill}
               contentFit="cover"
+              blurRadius={28}
+            />
+            <LinearGradient
+              colors={[
+                'rgba(0,0,0,0.02)',
+                'rgba(0,0,0,0.06)',
+                'rgba(0,0,0,0.15)',
+                'rgba(0,0,0,0.30)',
+                'rgba(0,0,0,0.52)',
+                'rgba(0,0,0,0.76)',
+                'rgba(0,0,0,0.94)',
+                '#000000',
+              ]}
+              locations={[0, 0.20, 0.38, 0.54, 0.68, 0.80, 0.90, 1.0]}
+              style={StyleSheet.absoluteFill}
             />
           </View>
 
-          {/* Track info */}
-          <View style={styles.trackInfo}>
-            <Text size="xl" weight="semibold" numberOfLines={2} style={styles.title}>
-              {track.title}
+          <View style={{ flex: 1, backgroundColor: '#000000' }} />
+        </View>
+
+
+
+
+        {/* Top Header */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            onPress={isQueueVisible ? toggleQueueVisible : () => navigation.goBack()}
+            hitSlop={10}
+            style={styles.headerGlassCircleBtn}
+          >
+            <MaterialIcons
+              name={isQueueVisible ? 'arrow-back' : 'keyboard-arrow-down'}
+              size={26}
+              color="#FFFFFF"
+            />
+          </TouchableOpacity>
+
+          <View style={styles.headerTitleWrap}>
+            <Text style={styles.headerTitleText}>
+              {isQueueVisible ? `Playing Queue (${queue.length})` : 'Now Playing'}
             </Text>
-            <Text variant="secondary" size="md" numberOfLines={1}>
-              {track.channel}
-            </Text>
           </View>
 
-          {/* Action Buttons Row */}
-          <View style={styles.actionsRow}>
-            <NeoIconButton 
-              icon="queue-music" 
-              color="#3B82F6" 
-              onPress={() => {
-                addToQueue(track)
-                pushToast('success', 'Added to queue')
-              }} 
-            />
-            <NeoIconButton 
-              icon="download" 
-              color="#10B981" 
-              onPress={async () => {
-                try {
-                  await startDownload({
-                    video_id: track.video_id,
-                    title: track.title,
-                    channel: track.channel,
-                    thumbnail_url: track.thumbnail_url,
-                    duration: track.duration,
-                    format: 'mp3',
-                  })
-                  pushToast('success', 'Downloading as MP3…')
-                } catch (e: any) {
-                  pushToast('error', e.message ?? 'Download failed')
-                }
-              }} 
-            />
-            <NeoIconButton 
-              icon={isFavorited ? 'favorite' : 'favorite-border'} 
-              color="#F43F5E" 
-              isActive={isFavorited} 
-              onPress={handleFavorite} 
-            />
-          </View>
+          <TouchableOpacity
+            onPress={isQueueVisible ? () => navigation.goBack() : handleFavorite}
+            style={styles.headerGlassCircleBtn}
+            hitSlop={10}
+          >
+            {isQueueVisible ? (
+              <MaterialIcons name="keyboard-arrow-down" size={26} color="#FFFFFF" />
+            ) : (
+              <Animated.View style={{ transform: [{ scale: heartScale }] }}>
+                <MaterialIcons
+                  name={isFavorited ? 'favorite' : 'favorite-border'}
+                  size={22}
+                  color={isFavorited ? Colors.danger : '#FFFFFF'}
+                />
+              </Animated.View>
+            )}
+          </TouchableOpacity>
+        </View>
 
-          {/* Seek slider */}
-          <View style={styles.seekRow}>
-            <Slider
-              style={styles.slider}
-              minimumValue={0}
-              maximumValue={track.duration || 1}
-              value={currentTime}
-              minimumTrackTintColor={Colors.accent}
-              maximumTrackTintColor={Colors.borderDefault}
-              thumbTintColor={Colors.accent}
-              onSlidingComplete={seek}
-            />
-            <View style={styles.timeRow}>
-              <Text variant="tertiary" size="xs" style={styles.mono}>
-                {formatDuration(Math.floor(currentTime))}
+        {/* Main Content Layout */}
+        <View style={{ flex: 1 }}>
+          <View style={styles.playerContent}>
+            {/* 1. Circular Artwork */}
+            <View style={styles.artWrap}>
+              <View style={styles.artContainer}>
+                <Image
+                  source={{ uri: track.thumbnail_url }}
+                  style={styles.art}
+                  contentFit="cover"
+                  transition={150}
+                />
+              </View>
+            </View>
+
+            {/* 2. Track Title & Artist Subtitle */}
+            <View style={styles.infoRow}>
+              <Text weight="black" numberOfLines={1} style={styles.titleText}>
+                {track.title}
               </Text>
-              <Text variant="tertiary" size="xs" style={styles.mono}>
-                {formatDuration(track.duration)}
+              <Text weight="bold" numberOfLines={1} style={styles.artistText}>
+                {track.channel}
               </Text>
             </View>
+
+            {/* 3. Inline Apple Music Style Lyrics Preview Stanzas (Animated Fade Up) */}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={handleToggleLyrics}
+              style={styles.appleLyricsPreviewBox}
+            >
+              <Animated.View
+                style={{
+                  width: '100%',
+                  alignItems: 'center',
+                  opacity: lyricFadeAnim,
+                  transform: [{ translateY: lyricTranslateY }],
+                }}
+              >
+                <Text weight="bold" numberOfLines={1} style={styles.lyricSubtleText}>
+                  {prevVerse}
+                </Text>
+                <Text weight="black" numberOfLines={1} style={styles.lyricActiveText}>
+                  {activeVerse}
+                </Text>
+                <Text weight="bold" numberOfLines={1} style={styles.lyricSubtleText}>
+                  {nextVerse}
+                </Text>
+              </Animated.View>
+            </TouchableOpacity>
+
+
+
+            {/* 4. Seek Slider Bar */}
+            <View style={styles.seekContainer}>
+              <Animated.View style={{ opacity: isBuffering ? pulseAnim : 1, width: '100%' }}>
+                <Slider
+                  style={styles.slider}
+                  minimumValue={0}
+                  maximumValue={durationSec || 1}
+                  value={currentTime}
+                  minimumTrackTintColor={Colors.accent}
+                  maximumTrackTintColor="rgba(255,255,255,0.16)"
+                  thumbTintColor={Colors.accent}
+                  onSlidingComplete={seek}
+                />
+              </Animated.View>
+              <View style={styles.timeRow}>
+                <Text style={styles.timeText}>
+                  {formatDuration(Math.floor(currentTime))}
+                </Text>
+                <Text style={styles.timeText}>
+                  {remainingFormatted}
+                </Text>
+              </View>
+            </View>
+
+            {/* 5. Secondary Action Row (Shuffle, Lyrics, Queue, Download, Repeat) */}
+            <View style={styles.actionRow}>
+              {/* Shuffle */}
+              <TouchableOpacity onPress={handleToggleShuffle} hitSlop={10}>
+                <MaterialIcons
+                  name="shuffle"
+                  size={22}
+                  color={shuffle ? Colors.accent : 'rgba(255,255,255,0.65)'}
+                />
+              </TouchableOpacity>
+
+              {/* Lyrics */}
+              <TouchableOpacity onPress={handleToggleLyrics} hitSlop={10}>
+                <MaterialIcons
+                  name="subtitles"
+                  size={22}
+                  color={showLyrics ? Colors.accent : 'rgba(255,255,255,0.65)'}
+                />
+              </TouchableOpacity>
+
+              {/* Queue */}
+              <TouchableOpacity onPress={toggleQueueVisible} hitSlop={10}>
+                <MaterialIcons
+                  name="queue-music"
+                  size={22}
+                  color={isQueueVisible ? Colors.accent : 'rgba(255,255,255,0.65)'}
+                />
+              </TouchableOpacity>
+
+              {/* Download */}
+              <TouchableOpacity onPress={handleDownloadTrack} hitSlop={10}>
+                <MaterialIcons
+                  name="file-download"
+                  size={22}
+                  color="rgba(255,255,255,0.65)"
+                />
+              </TouchableOpacity>
+
+              {/* Repeat */}
+              <TouchableOpacity onPress={handleCycleRepeat} hitSlop={10}>
+                <MaterialIcons
+                  name={repeat === 'none' ? 'repeat' : repeat === 'all' ? 'repeat' : 'repeat-one'}
+                  size={22}
+                  color={repeat !== 'none' ? Colors.accent : 'rgba(255,255,255,0.65)'}
+                />
+              </TouchableOpacity>
+            </View>
+
+
+            {/* 6. Primary Transport Row */}
+            <View style={styles.transportRow}>
+              {/* Skip Previous */}
+              <TouchableOpacity onPress={playPrev} hitSlop={10} style={styles.controlDarkBtn}>
+                <MaterialIcons name="skip-previous" size={28} color="#FFFFFF" />
+              </TouchableOpacity>
+
+              {/* Primary Play/Pause (Vibrant Lime Circle) */}
+              <Pressable onPress={togglePlayPause} style={styles.playLimeBtn}>
+                <Animated.View style={{ opacity: playIconOpacity }}>
+                  <MaterialIcons
+                    name={isBuffering ? 'hourglass-top' : isPlaying ? 'pause' : 'play-arrow'}
+                    size={38}
+                    color="#0D0D12"
+                  />
+                </Animated.View>
+              </Pressable>
+
+              {/* Skip Next */}
+              <TouchableOpacity onPress={playNext} hitSlop={10} style={styles.controlDarkBtn}>
+                <MaterialIcons name="skip-next" size={28} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+
           </View>
 
-          {/* Transport controls */}
-          <View style={styles.transport}>
-            <IconButton onPress={toggleShuffle}>
-              <MaterialIcons
-                name="shuffle"
-                size={22}
-                color={shuffle ? Colors.accent : Colors.textTertiary}
-              />
-            </IconButton>
-            <IconButton onPress={playPrev}>
-              <MaterialIcons name="skip-previous" size={30} color={Colors.textPrimary} />
-            </IconButton>
-            <Pressable
-              onPress={togglePlayPause}
-              style={({ pressed }) => [
-                styles.playBtn,
-                pressed && {
-                  transform: [{ translateX: 2 }, { translateY: 2 }],
-                  shadowOffset: { width: 2, height: 2 },
-                }
+          {/* Queue View Sheet Overlay */}
+          <PanGestureHandler
+            ref={queuePanRef}
+            simultaneousHandlers={scrollRef}
+            onGestureEvent={onQueueGestureEvent}
+            onHandlerStateChange={onQueueHandlerStateChange}
+            activeOffsetY={[-20, 20]}
+            enabled={isQueueVisible}
+          >
+            <Animated.View
+              pointerEvents={isQueueVisible ? 'auto' : 'none'}
+              style={[
+                StyleSheet.absoluteFillObject,
+                {
+                  backgroundColor: '#0D0D12',
+                  transform: [{ translateY: queueTranslateY }],
+                },
               ]}
             >
-              <MaterialIcons
-                name={isPlaying ? 'pause' : 'play-arrow'}
-                size={36}
-                color={Colors.accentInk}
-              />
-            </Pressable>
-            <IconButton onPress={playNext}>
-              <MaterialIcons name="skip-next" size={30} color={Colors.textPrimary} />
-            </IconButton>
-            <IconButton onPress={cycleRepeat}>
-              <MaterialIcons
-                name={repeatIcon}
-                size={22}
-                color={repeat !== 'none' ? Colors.accent : Colors.textTertiary}
-              />
-            </IconButton>
-          </View>
+              <ScrollView
+                ref={scrollRef}
+                simultaneousHandlers={queuePanRef}
+                style={styles.queueScroll}
+                contentContainerStyle={styles.queueContent}
+              >
+                <View style={styles.queueHeader}>
+                  <Text weight="semibold" style={{ color: '#FFF' }}>Queue ({queue.length})</Text>
+                  {queue.length > 0 && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        clearQueue()
+                        navigation.goBack()
+                      }}
+                    >
+                      <Text variant="danger" size="sm">
+                        Clear
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                {queue.map((t, i) => (
+                  <SongRow
+                    key={`${t.video_id ?? (t as any).id ?? i}-${i}`}
+                    song={t as any}
+                    isCurrent={i === currentIndex}
+                    onPress={() => jumpToIndex(i)}
+                    onRemove={() => removeFromQueue(i)}
+                  />
+                ))}
+              </ScrollView>
+            </Animated.View>
+          </PanGestureHandler>
+        </View>
 
-          {/* Volume */}
-          <View style={styles.volumeRow}>
-            <IconButton onPress={toggleMute}>
-              <MaterialIcons
-                name={isMuted || volume === 0 ? 'volume-off' : volume < 0.5 ? 'volume-down' : 'volume-up'}
-                size={20}
-                color={Colors.textTertiary}
+        {/* Full-Page Apple Music Time-Synced Lyrics Mode */}
+        {showLyrics && (
+          <View
+            style={[
+              styles.fullAppleLyricsContainer,
+              { position: 'absolute', top: -insets.top, left: 0, right: 0, bottom: 0, zIndex: 1000 },
+            ]}
+          >
+            {/* Ambient Background */}
+            <View style={StyleSheet.absoluteFill}>
+              <Image
+                source={{ uri: track.thumbnail_url }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                blurRadius={30}
               />
-            </IconButton>
-            <Slider
-              style={styles.volumeSlider}
-              minimumValue={0}
-              maximumValue={1}
-              value={isMuted ? 0 : volume}
-              minimumTrackTintColor={Colors.accent}
-              maximumTrackTintColor={Colors.borderDefault}
-              thumbTintColor={Colors.accent}
-              onValueChange={setVolume}
-            />
+              <LinearGradient
+                colors={[
+                  'rgba(0,0,0,0.02)',
+                  'rgba(0,0,0,0.08)',
+                  'rgba(0,0,0,0.20)',
+                  'rgba(0,0,0,0.40)',
+                  'rgba(0,0,0,0.65)',
+                  'rgba(0,0,0,0.85)',
+                  'rgba(0,0,0,0.96)',
+                  '#000000',
+                ]}
+                locations={[0, 0.18, 0.35, 0.50, 0.65, 0.78, 0.90, 1.0]}
+                style={StyleSheet.absoluteFill}
+              />
+            </View>
+
+            {/* Full Lyrics Top Header with Prominent Back Button */}
+            <View style={[styles.fullLyricsHeader, { paddingTop: Math.max(insets.top, 36) + Spacing.base }]}>
+              <TouchableOpacity
+                onPress={() => setShowLyrics(false)}
+                style={styles.headerGlassCircleBtn}
+                hitSlop={10}
+              >
+                <MaterialIcons name="arrow-back" size={26} color="#FFFFFF" />
+              </TouchableOpacity>
+
+              <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: Spacing.xs }}>
+                <Text weight="black" numberOfLines={1} style={styles.fullLyricsSongTitle}>
+                  {track.title}
+                </Text>
+                <Text weight="bold" numberOfLines={1} style={styles.fullLyricsArtist}>
+                  {track.channel}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                onPress={() => setShowLyrics(false)}
+                style={styles.headerGlassCircleBtn}
+                hitSlop={10}
+              >
+                <MaterialIcons name="keyboard-arrow-down" size={26} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+
+
+            {/* Time-Synced Lyrics List with Auto-Scroll */}
+            {loadingLyrics ? (
+              <View style={styles.lyricsLoadingCenter}>
+                <Text weight="bold" style={styles.lyricSubtleText}>Loading lyrics...</Text>
+              </View>
+            ) : parsedLyrics.length === 0 ? (
+              <View style={styles.lyricsLoadingCenter}>
+                <Text weight="bold" style={styles.lyricSubtleText}>No lyrics available for this song.</Text>
+              </View>
+            ) : (
+              <FlatList
+                ref={flatListRef}
+                data={parsedLyrics}
+                keyExtractor={(item) => `lyric-${item.id}`}
+                style={{ flex: 1, paddingHorizontal: Spacing.xl }}
+                contentContainerStyle={{
+                  paddingTop: SCREEN_HEIGHT * 0.22,
+                  paddingBottom: SCREEN_HEIGHT * 0.35,
+                }}
+                showsVerticalScrollIndicator={false}
+                onScrollToIndexFailed={() => {}}
+                renderItem={({ item, index }) => {
+                  const dist = Math.abs(index - activeLineIndex)
+                  const isFocused = dist === 0
+
+                  // Distance-based fade effect for lines above and below
+                  let lineOpacity = 1.0
+                  let lineScale = 1.0
+                  if (dist === 0) {
+                    lineOpacity = 1.0
+                    lineScale = 1.04
+                  } else if (dist === 1) {
+                    lineOpacity = 0.55
+                    lineScale = 0.98
+                  } else if (dist === 2) {
+                    lineOpacity = 0.32
+                    lineScale = 0.94
+                  } else if (dist === 3) {
+                    lineOpacity = 0.18
+                    lineScale = 0.91
+                  } else {
+                    lineOpacity = 0.10
+                    lineScale = 0.88
+                  }
+
+                  return (
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => seek(item.timestampSec)}
+                      style={[
+                        styles.appleLyricLineTouchable,
+                        {
+                          opacity: lineOpacity,
+                          transform: [{ scale: lineScale }],
+                        },
+                      ]}
+                    >
+                      <Text
+                        weight={isFocused ? 'black' : 'extrabold'}
+                        style={[
+                          styles.appleFullLyricText,
+                          isFocused ? styles.appleFullLyricFocused : styles.appleFullLyricSubtle,
+                        ]}
+                      >
+                        {item.text}
+                      </Text>
+                    </TouchableOpacity>
+                  )
+                }}
+
+              />
+            )}
+
+
+            {/* Bottom Integrated Mini Controls Bar */}
+            <View style={[styles.lyricsBottomBar, { paddingBottom: insets.bottom + Spacing.sm }]}>
+              <View style={styles.seekContainer}>
+                <Slider
+                  style={styles.slider}
+                  minimumValue={0}
+                  maximumValue={durationSec || 1}
+                  value={currentTime}
+                  minimumTrackTintColor={Colors.accent}
+                  maximumTrackTintColor="rgba(255,255,255,0.16)"
+                  thumbTintColor={Colors.accent}
+                  onSlidingComplete={seek}
+                />
+                <View style={styles.timeRow}>
+                  <Text style={styles.timeText}>{formatDuration(Math.floor(currentTime))}</Text>
+                  <Text style={styles.timeText}>{remainingFormatted}</Text>
+                </View>
+              </View>
+
+              <View style={styles.lyricsTransportRow}>
+                <TouchableOpacity onPress={handleToggleShuffle} hitSlop={10}>
+                  <MaterialIcons
+                    name="shuffle"
+                    size={22}
+                    color={shuffle ? Colors.accent : 'rgba(255,255,255,0.65)'}
+                  />
+                </TouchableOpacity>
+
+                <TouchableOpacity onPress={playPrev} hitSlop={10} style={styles.controlDarkBtn}>
+                  <MaterialIcons name="skip-previous" size={26} color="#FFFFFF" />
+                </TouchableOpacity>
+
+                <Pressable onPress={togglePlayPause} style={styles.playLimeBtn}>
+                  <MaterialIcons
+                    name={isPlaying ? 'pause' : 'play-arrow'}
+                    size={36}
+                    color="#0D0D12"
+                  />
+                </Pressable>
+
+                <TouchableOpacity onPress={playNext} hitSlop={10} style={styles.controlDarkBtn}>
+                  <MaterialIcons name="skip-next" size={26} color="#FFFFFF" />
+                </TouchableOpacity>
+
+                <TouchableOpacity onPress={handleCycleRepeat} hitSlop={10}>
+                  <MaterialIcons
+                    name={repeat === 'none' ? 'repeat' : repeat === 'all' ? 'repeat' : 'repeat-one'}
+                    size={22}
+                    color={repeat !== 'none' ? Colors.accent : 'rgba(255,255,255,0.65)'}
+                  />
+                </TouchableOpacity>
+              </View>
+
+            </View>
           </View>
-        </ScrollView>
-      )}
-    </View>
+        )}
+      </Animated.View>
+    </PanGestureHandler>
   )
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.bgBase },
+  root: { flex: 1, backgroundColor: '#000000' },
+
+
+  // Header
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.base,
+    paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
-    borderBottomWidth: BorderWidths.base,
-    borderColor: Colors.black,
-    zIndex: 1,
+    zIndex: 2,
   },
-  headerTitle: {
-    letterSpacing: 1.2,
-  },
-  playerContent: {
+  headerTitleWrap: {
+    flex: 1,
     alignItems: 'center',
+  },
+  headerTitleText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  headerGlassCircleBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Player Content
+  playerContent: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing['3xl'],
-    gap: Spacing.xl,
+    paddingBottom: Spacing.xl,
+  },
+
+  // Circular Artwork Container
+  artWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: Spacing.xs,
   },
   artContainer: {
-    width: '100%',
-    maxWidth: 400,
-    marginTop: Spacing.xl,
-    borderRadius: Radii.xl,
+    width: ART_SIZE,
+    height: ART_SIZE,
+    borderRadius: ART_SIZE / 2,
     overflow: 'hidden',
-    borderWidth: BorderWidths.base,
-    borderColor: Colors.black,
-    aspectRatio: 1, // 1:1 square for better screen utilization
-    ...Shadows.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.15)',
+    ...Shadows.float,
   },
   art: {
     width: '100%',
     height: '100%',
-    borderRadius: Radii.xl,
   },
-  trackInfo: {
-    width: '100%',
+
+  // Track Info
+  infoRow: {
     alignItems: 'center',
+    width: '100%',
     marginTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
   },
-  title: { marginBottom: 4, textAlign: 'center' },
-  actionsRow: {
-    flexDirection: 'row',
+  titleText: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    textAlign: 'center',
+    letterSpacing: -0.3,
+  },
+  artistText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.70)',
+    textAlign: 'center',
+    marginTop: 4,
+  },
+
+  // Inline Apple Music Style Lyrics Preview Stanzas
+  appleLyricsPreviewBox: {
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.lg,
-    width: '100%',
+    paddingVertical: Spacing.xs,
+    marginVertical: Spacing.xs,
   },
-  seekRow: { width: '100%' },
-  slider: { width: '100%', height: 40 },
+  lyricSubtleText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.30)',
+    opacity: 0.35,
+    textAlign: 'center',
+  },
+
+  lyricActiveText: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    textAlign: 'center',
+    marginVertical: 4,
+  },
+
+  // Seek Container
+  seekContainer: {
+    width: '100%',
+    marginTop: Spacing.xs,
+  },
+  slider: {
+    width: '100%',
+    height: 36,
+  },
   timeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: -8,
+    marginTop: -4,
   },
-  mono: { fontVariant: ['tabular-nums'] },
-  transport: {
+  timeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.65)',
+  },
+
+  // Control Bar
+  actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     width: '100%',
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    marginVertical: Spacing.xs,
   },
-  playBtn: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
+  transportRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xl,
+    width: '100%',
+    paddingHorizontal: Spacing.sm,
+    marginTop: Spacing.xs,
+  },
+
+  controlDarkBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playLimeBtn: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     backgroundColor: Colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: BorderWidths.base,
-    borderColor: Colors.black,
-    ...Shadows.base,
+    ...Shadows.card,
   },
-  volumeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    gap: Spacing.sm,
-  },
-  volumeSlider: { flex: 1, height: 40 },
-  // Queue
+
+  // Queue View Sheet
   queueScroll: { flex: 1, zIndex: 1 },
   queueContent: { paddingBottom: Spacing['3xl'] },
   queueHeader: {
@@ -364,7 +1082,73 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.md,
-    borderBottomWidth: BorderWidths.base,
-    borderColor: Colors.black,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+
+  // Full-Page Apple Music Lyrics Mode
+  fullAppleLyricsContainer: {
+    position: 'absolute',
+    zIndex: 100,
+    backgroundColor: '#000000',
+  },
+  fullLyricsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.xl,
+    paddingBottom: Spacing.md,
+    zIndex: 10,
+  },
+  fullLyricsSongTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.3,
+  },
+  fullLyricsArtist: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.70)',
+    marginTop: 2,
+  },
+  lyricsLoadingCenter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  appleLyricLineTouchable: {
+    paddingVertical: 10,
+    marginVertical: 4,
+  },
+  appleFullLyricText: {
+    letterSpacing: -0.3,
+  },
+  appleFullLyricFocused: {
+    fontSize: 32,
+    fontWeight: '900',
+    lineHeight: 46,
+    color: '#FFFFFF',
+    opacity: 1,
+  },
+  appleFullLyricSubtle: {
+    fontSize: 26,
+    fontWeight: '800',
+    lineHeight: 40,
+    color: 'rgba(255,255,255,0.38)',
+  },
+
+  lyricsBottomBar: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.sm,
+    backgroundColor: 'transparent',
+    borderTopWidth: 0,
+  },
+  lyricsTransportRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xl,
+    marginTop: Spacing.xs,
   },
 })

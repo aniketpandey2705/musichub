@@ -1,0 +1,252 @@
+import json
+import os
+import tempfile
+from pathlib import Path
+from typing import Any, Optional
+
+from ytmusicapi import YTMusic
+
+from app.config import settings
+from app.downloader.source_errors import SourceError, classify_ytmusic_error
+from app.utils.logger import logger
+
+_ytmusic_client: Optional[YTMusic] = None
+_temp_oauth_file: Optional[str] = None
+
+
+def get_ytmusic_client() -> YTMusic:
+    """Return the cached YTMusic client or initialize a new instance."""
+    global _ytmusic_client, _temp_oauth_file
+    if _ytmusic_client is not None:
+        return _ytmusic_client
+
+    auth_target: Any = None
+
+    if settings.YTMUSIC_OAUTH_FILE and Path(settings.YTMUSIC_OAUTH_FILE).exists():
+        auth_target = settings.YTMUSIC_OAUTH_FILE
+        logger.info(f"Initializing YTMusic client using OAuth file at {auth_target}")
+    elif settings.YTMUSIC_OAUTH_JSON:
+        try:
+            oauth_data = json.loads(settings.YTMUSIC_OAUTH_JSON)
+            temp_fd, temp_path = tempfile.mkstemp(suffix="_oauth.json")
+            with os.fdopen(temp_fd, "w") as f:
+                json.dump(oauth_data, f)
+            _temp_oauth_file = temp_path
+            auth_target = temp_path
+            logger.info("Initializing YTMusic client using inline YTMUSIC_OAUTH_JSON")
+        except Exception as e:
+            logger.error(f"Failed to parse YTMUSIC_OAUTH_JSON env variable: {e}")
+
+    oauth_creds = None
+    if settings.YTMUSIC_CLIENT_ID and settings.YTMUSIC_CLIENT_SECRET:
+        try:
+            from ytmusicapi.auth.oauth import OAuthCredentials
+            oauth_creds = OAuthCredentials(
+                client_id=settings.YTMUSIC_CLIENT_ID,
+                client_secret=settings.YTMUSIC_CLIENT_SECRET,
+            )
+        except Exception as err:
+            logger.warning(f"Could not build OAuthCredentials: {err}")
+
+    try:
+        if auth_target:
+            _ytmusic_client = YTMusic(auth=auth_target, oauth_credentials=oauth_creds)
+        else:
+            logger.info("YTMUSIC_OAUTH_FILE/JSON not set or not found. Initializing unauthenticated YTMusic client.")
+            _ytmusic_client = YTMusic()
+        return _ytmusic_client
+    except Exception as exc:
+        classified = classify_ytmusic_error(exc)
+        logger.critical(f"Failed to initialize authenticated YTMusic client: {classified}. Falling back to unauthenticated client.")
+        try:
+            _ytmusic_client = YTMusic()
+            return _ytmusic_client
+        except Exception as fallback_exc:
+            raise classified from fallback_exc
+
+
+
+def verify_ytmusic_startup() -> bool:
+    """Startup verification check for ytmusicapi.
+
+    Verifies client initialization and makes one lightweight search call.
+    Fails loudly and logs clearly if auth is invalid or expired.
+    """
+    logger.info("Performing YTMusic startup check...")
+    try:
+        client = get_ytmusic_client()
+        res = client.search("test", limit=1, filter="songs")
+        logger.info(f"YTMusic startup check successful (retrieved {len(res)} result).")
+        return True
+    except Exception as exc:
+        classified = classify_ytmusic_error(exc)
+        logger.warning(
+            f"Authenticated YTMusic startup check encountered error: {classified}. Testing unauthenticated fallback..."
+        )
+        try:
+            fallback_client = YTMusic()
+            res = fallback_client.search("test", limit=1, filter="songs")
+            logger.info(f"YTMusic startup check successful via unauthenticated fallback (retrieved {len(res)} result).")
+            return True
+        except Exception as fallback_exc:
+            logger.critical(
+                f"YTMusic startup check FAILED loudly: [{classified.failure}] {classified.message}"
+            )
+            return False
+
+
+def _parse_duration_seconds(duration_str: str | None) -> int:
+    """Parse 'MM:SS' or 'HH:MM:SS' into total seconds."""
+    if not duration_str:
+        return 0
+    try:
+        parts = [int(p) for p in duration_str.strip().split(":")]
+        if len(parts) == 1:
+            return parts[0]
+        if len(parts) == 2:
+            return parts[0] * 60 + parts[1]
+        if len(parts) == 3:
+            return parts[0] * 3600 + parts[1] * 60 + parts[2]
+        return 0
+    except ValueError:
+        return 0
+
+
+def _extract_best_thumbnail(thumbnails: list[dict]) -> str:
+    """Select the highest resolution thumbnail URL from YTMusic thumbnail objects."""
+    if not thumbnails:
+        return ""
+    best = max(thumbnails, key=lambda t: t.get("width", 0))
+    url = best.get("url", "")
+    if "=w" in url and "-h" in url:
+        url = url.split("=w")[0]
+    return url
+
+
+def search_ytmusic_songs(query: str, limit: int = 20) -> list[dict]:
+    """Execute search on YTMusic, returning filtered song entries with rich metadata.
+
+    Raises SourceError if the call fails.
+    """
+    raw_results: list[dict] = []
+    try:
+        client = get_ytmusic_client()
+        raw_results = client.search(query, filter="songs", limit=limit)
+    except Exception as exc:
+        logger.warning(f"Authenticated YTMusic search failed ({exc}). Retrying with unauthenticated YTMusic client.")
+        try:
+            fallback_client = YTMusic()
+            raw_results = fallback_client.search(query, filter="songs", limit=limit)
+        except Exception as fallback_exc:
+            raise classify_ytmusic_error(exc) from fallback_exc
+
+
+    results: list[dict] = []
+    for item in raw_results:
+        try:
+            video_id = item.get("videoId")
+            if not video_id:
+                continue
+
+            artists_list = item.get("artists") or []
+            artist_name = ", ".join(a.get("name", "") for a in artists_list if a.get("name"))
+            if not artist_name:
+                artist_name = item.get("author") or "Unknown Artist"
+
+            album_info = item.get("album") or {}
+            album_name = album_info.get("name") if isinstance(album_info, dict) else None
+
+            thumbnails = item.get("thumbnails") or []
+            thumbnail_url = _extract_best_thumbnail(thumbnails)
+            if not thumbnail_url:
+                thumbnail_url = f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
+
+            duration_sec = item.get("duration_seconds")
+            if duration_sec is None:
+                duration_sec = _parse_duration_seconds(item.get("duration"))
+
+            results.append({
+                "id": video_id,
+                "title": item.get("title") or "Unknown Title",
+                "channel": artist_name,
+                "artist_name": artist_name,
+                "album_name": album_name,
+                "thumbnail_url": thumbnail_url,
+                "thumbnails": [{"url": thumbnail_url}],
+                "duration": int(duration_sec or 0),
+                "view_count": None,
+                "upload_date": None,
+                "webpage_url": f"https://youtube.com/watch?v={video_id}",
+            })
+        except Exception as parse_exc:
+            logger.warning(f"Error parsing YTMusic search result item: {parse_exc}")
+            continue
+
+    return results
+
+
+def get_track_lyrics(video_id: str, title: str = "", artist: str = "") -> dict:
+    """Fetch track lyrics with LRCLIB synced lyrics support and YTMusic fallback."""
+    search_title = title
+    search_artist = artist
+
+    # 1. First attempt to fetch millisecond-accurate synced LRC lyrics from LRCLIB
+    try:
+        if not search_title:
+            unauth = YTMusic()
+            playlist = unauth.get_watch_playlist(video_id)
+            tracks = playlist.get("tracks") or []
+            if tracks:
+                search_title = tracks[0].get("title", "")
+                search_artist = tracks[0].get("byline", "")
+
+        if search_title:
+            import httpx
+            resp = httpx.get(
+                "https://lrclib.net/api/get",
+                params={"track_name": search_title, "artist_name": search_artist},
+                timeout=4.0
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                synced = data.get("syncedLyrics")
+                if synced:
+                    return {"lyrics": synced, "source": "lrclib", "synced": True}
+                plain = data.get("plainLyrics")
+                if plain:
+                    return {"lyrics": plain, "source": "lrclib", "synced": False}
+    except Exception as lrc_err:
+        logger.debug(f"LRCLIB synced lyrics lookup skipped/failed for {video_id}: {lrc_err}")
+
+    # 2. Fallback to YTMusic lyrics
+    try:
+        client = get_ytmusic_client()
+        watch_playlist = client.get_watch_playlist(video_id)
+        lyrics_id = watch_playlist.get("lyrics")
+        if not lyrics_id:
+            return {"lyrics": None, "source": None, "synced": False}
+        lyrics_data = client.get_lyrics(lyrics_id)
+        return {
+            "lyrics": lyrics_data.get("lyrics"),
+            "source": lyrics_data.get("source"),
+            "synced": False,
+        }
+    except Exception as exc:
+        logger.warning(f"Failed to fetch lyrics for {video_id} with client: {exc}. Trying unauthenticated fallback...")
+        try:
+            unauth = YTMusic()
+            watch_playlist = unauth.get_watch_playlist(video_id)
+            lyrics_id = watch_playlist.get("lyrics")
+            if not lyrics_id:
+                return {"lyrics": None, "source": None, "synced": False}
+            lyrics_data = unauth.get_lyrics(lyrics_id)
+            return {
+                "lyrics": lyrics_data.get("lyrics"),
+                "source": lyrics_data.get("source"),
+                "synced": False,
+            }
+        except Exception as fallback_exc:
+            logger.warning(f"Failed to fetch lyrics for {video_id}: {fallback_exc}")
+            return {"lyrics": None, "source": None, "synced": False}
+
+

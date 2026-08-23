@@ -1,64 +1,54 @@
 import React from 'react'
-import { Pressable, StyleSheet, ViewStyle } from 'react-native'
+import { TouchableOpacity, StyleSheet, type ViewStyle } from 'react-native'
 import { MaterialIcons } from '@expo/vector-icons'
-import { Colors, BorderWidths, Radii, Shadows } from '../constants/theme'
+import { Colors, GlassElevated, Radii } from '../constants/theme'
 
 interface Props {
   icon: keyof typeof MaterialIcons.glyphMap
-  onPress: () => void
-  color?: string // Semantic color (e.g. #F43F5E)
-  isActive?: boolean
-  disabled?: boolean
-  style?: ViewStyle
+  onPress?: () => void
   size?: number
-  iconSize?: number
+  buttonSize?: number
+  color?: string
+  isActive?: boolean
+  style?: ViewStyle
 }
 
-export function NeoIconButton({ icon, onPress, color, isActive, disabled, style, size = 44, iconSize = 24 }: Props) {
-  const bgColor = isActive && color ? color : Colors.white
-  const iconColor = isActive ? Colors.white : Colors.black
-
+/**
+ * Circular glass icon button — used for action buttons in player and rows.
+ * Active state uses the provided color as fill; default is glass.
+ */
+export function NeoIconButton({
+  icon,
+  onPress,
+  size = 22,
+  buttonSize = 40,
+  color = Colors.textSecondary,
+  isActive = false,
+  style,
+}: Props) {
   return (
-    <Pressable
+    <TouchableOpacity
       onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [
-        styles.btn,
-        { 
-          width: size, 
-          height: size,
-          backgroundColor: bgColor 
-        },
+      activeOpacity={0.75}
+      style={[
+        styles.base,
+        { width: buttonSize, height: buttonSize, borderRadius: buttonSize / 2 },
+        isActive ? { backgroundColor: `${color}25`, borderColor: `${color}50` } : styles.glass,
         style,
-        disabled && styles.disabled,
-        pressed && !disabled && {
-          transform: [{ translateX: 2 }, { translateY: 2 }],
-          shadowOffset: { width: 1, height: 1 },
-          backgroundColor: color || Colors.bgBase,
-        }
       ]}
     >
-      {({ pressed }) => (
-        <MaterialIcons 
-          name={icon} 
-          size={iconSize} 
-          color={pressed && color ? Colors.white : iconColor} 
-        />
-      )}
-    </Pressable>
+      <MaterialIcons name={icon} size={size} color={isActive ? color : Colors.textSecondary} />
+    </TouchableOpacity>
   )
 }
 
 const styles = StyleSheet.create({
-  btn: {
+  base: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radii.base,
-    borderWidth: BorderWidths.base,
-    borderColor: Colors.black,
-    ...Shadows.base,
+    borderWidth: 1,
   },
-  disabled: {
-    opacity: 0.5,
+  glass: {
+    ...GlassElevated,
   },
 })

@@ -21,4 +21,9 @@ export const searchApi = {
         },
       })
       .then((r) => r.data),
+  getFeaturedMix: () =>
+    apiClient
+      .get<{ title: string; subtitle: string; tracks: any[] }>('/search/featured-mix')
+      .then((r) => r.data),
 }
+

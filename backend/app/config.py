@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings
+from pydantic import Field
 from pathlib import Path
 from typing import List
 
@@ -12,11 +13,21 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_DAYS: int = 30
     YOUTUBE_API_KEY: str | None = None
-    REDIS_URL: str = "redis://localhost:6379/0"
-    COBALT_URL: str = "http://localhost:9000"
+    ytdlp_cookies_file: str = Field(..., description="Path to the cookies file for ytdlp")
+    SUPABASE_URL: str | None = None
+    SUPABASE_SERVICE_ROLE_KEY: str | None = None
+    SUPABASE_ANON_KEY: str | None = None
+    SUPABASE_JWT_SECRET: str | None = None
+    YTMUSIC_OAUTH_FILE: str | None = None
+    YTMUSIC_OAUTH_JSON: str | None = None
+    YTMUSIC_CLIENT_ID: str | None = None
+    YTMUSIC_CLIENT_SECRET: str | None = None
+
 
     class Config:
         env_file = ".env"
+        extra = "ignore"
+
 
 
 settings = Settings()

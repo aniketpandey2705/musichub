@@ -4,6 +4,7 @@ from sqlalchemy import select
 from app.database import get_db
 from app.models.models import User
 import jwt
+import uuid
 from app.config import settings
 
 
@@ -20,6 +21,32 @@ def _extract_token(request: Request) -> str | None:
     return request.cookies.get("session_token")
 
 
+from cachetools import TTLCache
+
+# Cache validated tokens for 5 minutes to avoid network hop on every request
+_token_cache = TTLCache(maxsize=1000, ttl=300)
+
+def _verify_token(token: str) -> uuid.UUID:
+    from app.api.auth import get_supabase
+    
+    if token in _token_cache:
+        return _token_cache[token]
+        
+    try:
+        supabase = get_supabase()
+        res = supabase.auth.get_user(token)
+        if not res or not res.user:
+            raise ValueError("Invalid token")
+            
+        user_id = uuid.UUID(res.user.id)
+        _token_cache[token] = user_id
+        return user_id
+    except Exception as e:
+        print(f"Supabase Token Verification Error: {e}")
+        raise ValueError("Invalid token")
+
+import asyncio
+
 async def get_current_user(
     request: Request,
     db: AsyncSession = Depends(get_db)
@@ -31,19 +58,14 @@ async def get_current_user(
             detail="Not authenticated"
         )
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        user_id = payload.get("sub")
-        if user_id is None:
-            raise HTTPException(status_code=401, detail="Invalid token")
-    except jwt.PyJWTError:
-        raise HTTPException(status_code=401, detail="Invalid token")
+        user_id = await asyncio.wait_for(
+            asyncio.to_thread(_verify_token, token),
+            timeout=5.0
+        )
+    except (ValueError, asyncio.TimeoutError):
+        raise HTTPException(status_code=401, detail="Invalid token or authentication timeout")
     
-    result = await db.execute(select(User).where(User.id == int(user_id)))
-    user = result.scalar_one_or_none()
-    if not user:
-        raise HTTPException(status_code=401, detail="User not found")
-        
-    return user
+    return User(id=user_id)
 
 async def get_optional_user(
     request: Request,
@@ -53,12 +75,11 @@ async def get_optional_user(
     if not token:
         return None
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        user_id: int = payload.get("sub")
-        if user_id is None:
-            return None
-    except jwt.PyJWTError:
+        user_id = await asyncio.wait_for(
+            asyncio.to_thread(_verify_token, token),
+            timeout=5.0
+        )
+        return User(id=user_id)
+    except (ValueError, asyncio.TimeoutError):
         return None
-    
-    result = await db.execute(select(User).where(User.id == user_id))
-    return result.scalar_one_or_none()
+

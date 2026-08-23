@@ -3,14 +3,14 @@ import {
   View,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   Modal,
   ScrollView,
   TouchableWithoutFeedback,
 } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Swipeable } from 'react-native-gesture-handler'
 import { MaterialIcons } from '@expo/vector-icons'
-import { Colors, Spacing, Radii, FontSizes } from '../constants/theme'
+import { Colors, Spacing, Radii, FontSizes, FontWeights, Shadows } from '../constants/theme'
 import { Thumbnail } from './Thumbnail'
 import { Text } from './Text'
 import { formatDuration } from '../utils/format'
@@ -47,43 +47,36 @@ export function SongRow({ song, isCurrent = false, showActions = true, onPress, 
   const pushToast = useToastStore((s) => s.pushToast)
 
   const handlePlay = useCallback(() => {
-    if (onPress) {
-      onPress()
-      return
-    }
+    if (onPress) { onPress(); return }
     playTrack(song)
   }, [onPress, song, playTrack])
 
-  const renderLeftActions = () => {
-    return (
-      <View style={styles.swipeActionLeft}>
-        <MaterialIcons name="queue-music" size={28} color={Colors.bgBase} />
-      </View>
-    )
-  }
+  // Left swipe → Add to Queue
+  const renderLeftActions = () => (
+    <View style={styles.swipeLeft}>
+      <MaterialIcons name="queue-music" size={24} color={Colors.bgBase} />
+      <Text size="xs" weight="medium" style={{ color: Colors.bgBase }}>Queue</Text>
+    </View>
+  )
 
-  const renderRightActions = () => {
-    return (
-      <View style={styles.swipeActionRight}>
-        <MaterialIcons name="playlist-play" size={28} color={Colors.bgBase} />
-      </View>
-    )
-  }
+  // Right swipe → Play Next
+  const renderRightActions = () => (
+    <View style={styles.swipeRight}>
+      <MaterialIcons name="playlist-play" size={24} color={Colors.bgBase} />
+      <Text size="xs" weight="medium" style={{ color: Colors.bgBase }}>Next</Text>
+    </View>
+  )
 
   const handleSwipeLeftOpen = () => {
     addToQueue(song)
     pushToast('success', 'Added to queue')
-    setTimeout(() => {
-      swipeableRef.current?.close()
-    }, 200)
+    setTimeout(() => swipeableRef.current?.close(), 200)
   }
 
   const handleSwipeRightOpen = () => {
     usePlayerStore.getState().insertNext(song)
     pushToast('success', 'Playing next')
-    setTimeout(() => {
-      swipeableRef.current?.close()
-    }, 200)
+    setTimeout(() => swipeableRef.current?.close(), 200)
   }
 
   return (
@@ -101,50 +94,40 @@ export function SongRow({ song, isCurrent = false, showActions = true, onPress, 
       >
         <TouchableOpacity
           onPress={handlePlay}
+          onLongPress={() => setMenuOpen(true)}
           activeOpacity={0.7}
-          style={[
-            styles.row,
-            isCurrent && styles.rowActive,
-            !isCurrent && song.palette ? { backgroundColor: `${song.palette.primary}1A`, borderLeftColor: song.palette.primary } : { backgroundColor: Colors.bgBase, borderLeftColor: 'transparent' }
-          ]}
+          style={[styles.row, isCurrent && styles.rowActive]}
         >
-        <Thumbnail uri={song.thumbnail_url} size={48} />
-        <View style={styles.info}>
-          <Text
-            size="sm"
-            weight="medium"
-            numberOfLines={1}
-            style={isCurrent ? { color: Colors.accent } : undefined}
-          >
-            {song.title}
-          </Text>
-          <Text variant="tertiary" size="xs" numberOfLines={1} style={styles.channel}>
-            {song.subtitle ?? song.channel}
-          </Text>
-        </View>
-        <Text variant="tertiary" size="sm" style={styles.duration}>
-          {formatDuration(song.duration)}
-        </Text>
-        {onRemove && (
-          <TouchableOpacity
-            onPress={onRemove}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={styles.menuBtn}
-          >
-            <MaterialIcons name="close" size={20} color={Colors.textTertiary} />
-          </TouchableOpacity>
-        )}
-        {showActions && (
-          <TouchableOpacity
-            onPress={() => setMenuOpen(true)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={styles.menuBtn}
-          >
-            <MaterialIcons name="more-vert" size={20} color={Colors.textTertiary} />
-          </TouchableOpacity>
-        )}
+          <Thumbnail uri={song.thumbnail_url} size={56} radius={Radii.base} />
+          <View style={styles.info}>
+            <Text
+              size="md"
+              weight="semibold"
+              numberOfLines={1}
+              style={isCurrent ? { color: Colors.accent } : undefined}
+            >
+              {song.title}
+            </Text>
+            <Text variant="tertiary" size="xs" numberOfLines={1} style={styles.channel}>
+              By {song.subtitle ?? song.channel} • {formatDuration(song.duration)}
+            </Text>
+          </View>
+          {onRemove ? (
+            <TouchableOpacity
+              onPress={onRemove}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={styles.actionBtn}
+            >
+              <MaterialIcons name="close" size={18} color={Colors.textTertiary} />
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.playIconBtn}>
+              <MaterialIcons name="play-arrow" size={18} color={Colors.textPrimary} />
+            </View>
+          )}
         </TouchableOpacity>
       </Swipeable>
+
       {menuOpen && (
         <SongMenu song={song} onClose={() => setMenuOpen(false)} addToQueue={addToQueue} />
       )}
@@ -152,7 +135,7 @@ export function SongRow({ song, isCurrent = false, showActions = true, onPress, 
   )
 }
 
-// ─── Contextual menu ──────────────────────────────────────────────────────────
+// ─── Context menu bottom sheet ────────────────────────────────────────────────
 
 function SongMenu({
   song,
@@ -205,22 +188,25 @@ function SongMenu({
         format,
       })
       pushToast('success', `Downloading as ${format.toUpperCase()}…`)
-    } catch (e: any) {
-      pushToast('error', e.message ?? 'Download failed')
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Download failed'
+      pushToast('error', msg)
     }
     onClose()
   }
 
   if (showPlaylists) {
     return (
-      <BottomSheet onClose={onClose} title="Add to playlist">
+      <GlassSheet onClose={onClose} title="Add to playlist">
         {playlists.length === 0 ? (
-          <Text variant="tertiary" style={{ padding: Spacing.base }}>No playlists yet.</Text>
+          <Text variant="tertiary" style={sheetStyles.emptyMsg}>
+            No playlists yet.
+          </Text>
         ) : (
           playlists.map((pl) => (
             <TouchableOpacity
               key={pl.id}
-              style={styles.menuItem}
+              style={sheetStyles.menuItem}
               onPress={() => handleAddToPlaylist(pl.id, pl.title)}
             >
               <MaterialIcons name="playlist-add" size={20} color={Colors.textSecondary} />
@@ -228,62 +214,58 @@ function SongMenu({
             </TouchableOpacity>
           ))
         )}
-      </BottomSheet>
+      </GlassSheet>
     )
   }
 
   if (showDownload) {
     return (
-      <BottomSheet onClose={onClose} title="Download format">
+      <GlassSheet onClose={onClose} title="Download format">
         {(['mp3', 'm4a'] as DownloadFormat[]).map((fmt) => (
           <TouchableOpacity
             key={fmt}
-            style={styles.menuItem}
+            style={sheetStyles.menuItem}
             onPress={() => handleDownload(fmt)}
           >
             <MaterialIcons name="download" size={20} color={Colors.textSecondary} />
             <Text size="sm">{fmt.toUpperCase()}</Text>
           </TouchableOpacity>
         ))}
-      </BottomSheet>
+      </GlassSheet>
     )
   }
 
   return (
-    <BottomSheet onClose={onClose} title={song.title}>
-      <TouchableOpacity style={styles.menuItem} onPress={() => {
-        usePlayerStore.getState().insertNext(song)
-        pushToast('success', 'Playing next')
-        onClose()
-      }}>
-        <MaterialIcons name="playlist-play" size={20} color={Colors.textSecondary} />
-        <Text size="sm">Play next</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.menuItem} onPress={handleAddToQueue}>
-        <MaterialIcons name="queue-music" size={20} color={Colors.textSecondary} />
-        <Text size="sm">Add to queue</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.menuItem} onPress={handleFavorite}>
-        <MaterialIcons
-          name={isFavorited ? 'favorite' : 'favorite-border'}
-          size={20}
-          color={isFavorited ? Colors.accent : Colors.textSecondary}
-        />
-        <Text size="sm">{isFavorited ? 'Remove from favorites' : 'Add to favorites'}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.menuItem} onPress={() => setShowPlaylists(true)}>
-        <MaterialIcons name="playlist-add" size={20} color={Colors.textSecondary} />
-        <Text size="sm">Add to playlist</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.menuItem} onPress={() => setShowDownload(true)}>
-        <MaterialIcons name="download" size={20} color={Colors.textSecondary} />
-        <Text size="sm">Download</Text>
-      </TouchableOpacity>
-    </BottomSheet>
+    <GlassSheet onClose={onClose} title={song.title}>
+      <SheetItem
+        icon="playlist-play"
+        label="Play next"
+        onPress={() => {
+          usePlayerStore.getState().insertNext(song)
+          pushToast('success', 'Playing next')
+          onClose()
+        }}
+      />
+      <SheetItem icon="queue-music" label="Add to queue" onPress={handleAddToQueue} />
+      <SheetItem
+        icon={isFavorited ? 'favorite' : 'favorite-border'}
+        label={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
+        onPress={handleFavorite}
+        color={isFavorited ? Colors.danger : undefined}
+      />
+      <SheetItem
+        icon="playlist-add"
+        label="Add to playlist"
+        onPress={() => setShowPlaylists(true)}
+      />
+      <SheetItem icon="download" label="Download" onPress={() => setShowDownload(true)} />
+    </GlassSheet>
   )
 }
 
-function BottomSheet({
+// ─── Shared glass bottom sheet ────────────────────────────────────────────────
+
+export function GlassSheet({
   children,
   onClose,
   title,
@@ -292,79 +274,127 @@ function BottomSheet({
   onClose: () => void
   title: string
 }) {
+  const insets = useSafeAreaInsets()
   return (
-    <Modal transparent animationType="slide" onRequestClose={onClose}>
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.overlay} />
-      </TouchableWithoutFeedback>
-      <View style={styles.sheet}>
-        <View style={styles.sheetHandle} />
-        <Text weight="semibold" numberOfLines={1} style={styles.sheetTitle}>{title}</Text>
-        <ScrollView>{children}</ScrollView>
+    <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={sheetStyles.modalWrapper}>
+        <TouchableWithoutFeedback onPress={onClose}>
+          <View style={sheetStyles.overlay} />
+        </TouchableWithoutFeedback>
+        <View style={[sheetStyles.sheet, { paddingBottom: insets.bottom + Spacing.lg }]}>
+          <View style={sheetStyles.handle} />
+        <Text
+          size="xs"
+          weight="semibold"
+          variant="tertiary"
+          style={sheetStyles.sheetTitle}
+          numberOfLines={1}
+        >
+          {title.toUpperCase()}
+        </Text>
+        <ScrollView showsVerticalScrollIndicator={false}>{children}</ScrollView>
+      </View>
       </View>
     </Modal>
   )
 }
 
+function SheetItem({
+  icon,
+  label,
+  onPress,
+  color,
+}: {
+  icon: keyof typeof MaterialIcons.glyphMap
+  label: string
+  onPress: () => void
+  color?: string
+}) {
+  return (
+    <TouchableOpacity style={sheetStyles.menuItem} onPress={onPress}>
+      <MaterialIcons name={icon} size={20} color={color ?? Colors.textSecondary} />
+      <Text size="sm" style={color ? { color } : undefined}>
+        {label}
+      </Text>
+    </TouchableOpacity>
+  )
+}
+
+// ─── Styles ───────────────────────────────────────────────────────────────────
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.sm,       // was Spacing.sm + 2 (arbitrary offset — now on-scale)
     paddingHorizontal: Spacing.base,
     gap: Spacing.sm,
-    borderLeftWidth: 8,
+    backgroundColor: Colors.bgBase,
   },
-  rowActive: { backgroundColor: Colors.bgSurface, borderLeftColor: Colors.black },
-  info: { flex: 1, minWidth: 0 },
-  channel: { marginTop: 2 },
-  duration: { marginLeft: Spacing.xs, fontVariant: ['tabular-nums'] },
-  menuBtn: { padding: 4 },
-  swipeActionLeft: {
+  rowActive: {
+    backgroundColor: 'rgba(198,241,53,0.06)',
+  },
+  info: { flex: 1, minWidth: 0, gap: Spacing.xs },  // gap replaces hardcoded marginTop on channel
+  channel: {},                                        // marginTop removed — handled by info gap
+  actionBtn: { padding: 4 },
+  playIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // Swipe actions
+  swipeLeft: {
     backgroundColor: Colors.accent,
     justifyContent: 'center',
-    paddingLeft: Spacing.xl,
-    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.xs,
   },
-  swipeActionRight: {
-    backgroundColor: Colors.accent,
+  swipeRight: {
+    backgroundColor: 'rgba(198,241,53,0.8)',
     justifyContent: 'center',
-    alignItems: 'flex-end',
-    paddingRight: Spacing.xl,
-    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.xs,
   },
-  // menu / sheet
+})
+
+const sheetStyles = StyleSheet.create({
+  modalWrapper: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
   overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: Colors.bgOverlay,
   },
   sheet: {
-    backgroundColor: Colors.bgElevated,
-    borderTopLeftRadius: Radii.xl,
-    borderTopRightRadius: Radii.xl,
-    paddingBottom: Spacing['2xl'],
+    backgroundColor: Colors.bgSheet,
+    borderTopLeftRadius: Radii.sheet,
+    borderTopRightRadius: Radii.sheet,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
     paddingTop: Spacing.sm,
-    maxHeight: '70%',
-    borderTopWidth: 3,
-    borderLeftWidth: 3,
-    borderRightWidth: 3,
-    borderColor: Colors.black,
+    maxHeight: '75%',
+    ...Shadows.float,
   },
-  sheetHandle: {
+  handle: {
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: Colors.borderStrong,
+    backgroundColor: 'rgba(255,255,255,0.20)',
     alignSelf: 'center',
     marginBottom: Spacing.base,
   },
   sheetTitle: {
-    color: Colors.textSecondary,
+    letterSpacing: 0.8,
     paddingHorizontal: Spacing.base,
     paddingBottom: Spacing.sm,
-    fontSize: FontSizes.xs,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
   },
   menuItem: {
     flexDirection: 'row',
@@ -372,5 +402,8 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.base,
+  },
+  emptyMsg: {
+    padding: Spacing.base,
   },
 })

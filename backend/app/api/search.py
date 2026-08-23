@@ -27,5 +27,26 @@ async def search_youtube(
         user_id=user.id if user else None,
         duration_filter=duration,
         upload_date_filter=upload_date,
-        sort=sort,
     )
+
+
+from app.services.ytmusic import search_ytmusic_songs
+
+@router.get("/featured-mix")
+
+async def get_featured_mix():
+    """Fetch curated recommended playlist tracks for the Featured Mix home section."""
+    try:
+        results = search_ytmusic_songs("Global Top Charts Hits Mix 2026", limit=15)
+        return {
+            "title": "Weekly Featured Mix",
+            "subtitle": "Curated top charts & trending discoveries",
+            "tracks": results,
+        }
+    except Exception:
+        return {
+            "title": "Weekly Featured Mix",
+            "subtitle": "Curated top charts & trending discoveries",
+            "tracks": [],
+        }
+

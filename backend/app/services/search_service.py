@@ -6,7 +6,9 @@ from cachetools import TTLCache
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.downloader.ytdlp_client import search_youtube
+from app.services.ytmusic import search_ytmusic_songs
 from app.models.models import SearchHistory
+
 from app.schemas.search import SearchResponse, SearchResult, TrackPalette
 from app.services.palette_service import get_palette_for_thumbnail
 from app.utils.logger import logger
@@ -140,7 +142,7 @@ async def search(
     upload_date_filter: str | None = None,
     sort: str = "relevance",
 ) -> SearchResponse:
-    logger.info(f"Searching YouTube: '{query}' (limit={limit})")
+    logger.info(f"Searching Music: '{query}' (limit={limit})")
 
     cache_key = f"search:{query}_{limit}_{duration_filter}_{upload_date_filter}_{sort}"
     
@@ -149,7 +151,6 @@ async def search(
     cached = await get_cache(cache_key)
     if cached:
         logger.info(f"Returning cached search results for '{query}'")
-        # Deserialize dicts back to SearchResult models
         results = [SearchResult(**item) for item in cached]
     else:
         search_query = query if sort != "date" else f"{query}, newest"
@@ -157,17 +158,33 @@ async def search(
             search_query = f"{search_query}, uploaded {upload_date_filter}"
             
         raw = []
-        quota = await _get_quota_state()
-        if not quota["fallback_active"] and settings.YOUTUBE_API_KEY:
-            try:
-                raw = await _search_youtube_api(search_query, limit)
-                await _increment_quota()
-            except Exception as e:
-                logger.warning(f"YouTube API v3 failed: {e}. Falling back to yt-dlp.")
-                await set_circuit_breaker("yt_api_fallback", True, 3600)
+        ytmusic_failed = False
+        loop = asyncio.get_running_loop()
+
+        # Primary Search: ytmusicapi (filtered to songs)
+        try:
+            raw = await loop.run_in_executor(None, search_ytmusic_songs, search_query, limit)
+            logger.info(f"ytmusicapi returned {len(raw)} song results for query '{query}'")
+        except Exception as exc:
+            ytmusic_failed = True
+            logger.warning(
+                f"ytmusicapi search failed ({exc}). Falling back to secondary search (YouTube API / yt-dlp)."
+            )
+
+        # Fallback Search if ytmusicapi failed or returned no results
+        if ytmusic_failed or not raw:
+            quota = await _get_quota_state()
+            if not quota["fallback_active"] and settings.YOUTUBE_API_KEY:
+                try:
+                    raw = await _search_youtube_api(search_query, limit)
+                    await _increment_quota()
+                except Exception as e:
+                    logger.warning(f"YouTube API v3 failed: {e}. Falling back to yt-dlp.")
+                    await set_circuit_breaker("yt_api_fallback", True, 3600)
+                    raw = await search_youtube(search_query, limit)
+            else:
                 raw = await search_youtube(search_query, limit)
-        else:
-            raw = await search_youtube(search_query, limit)
+
 
         for item in raw:
             try:

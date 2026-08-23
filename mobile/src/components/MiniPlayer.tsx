@@ -1,100 +1,244 @@
-import React from 'react'
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Pressable } from 'react-native'
+import React, { useEffect, useRef } from 'react'
+import { View, Pressable, StyleSheet, Animated, Platform } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { BlurView } from 'expo-blur'
 import { MaterialIcons } from '@expo/vector-icons'
-import { Colors, Spacing, Radii, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT, BorderWidths } from '../constants/theme'
+import {
+  Colors,
+  Spacing,
+  Radii,
+  MINI_PLAYER_HEIGHT,
+  tabBarHeight,
+  MINI_PLAYER_MARGIN,
+  Shadows,
+} from '../constants/theme'
 import { usePlayerStore } from '../stores/playerStore'
 import { Thumbnail } from './Thumbnail'
 import { Text } from './Text'
-import { IconButton } from './IconButton'
-import { NeoIconButton } from './NeoIconButton'
-import { formatDuration } from '../utils/format'
 
-export function MiniPlayer({ onPress }: { onPress: () => void }) {
+interface Props {
+  onPress: () => void
+}
+
+/**
+ * Modern Glassmorphic Floating MiniPlayer.
+ * Features track artwork color tinting, clean controls, and a subtle glowing progress line.
+ */
+export function MiniPlayer({ onPress }: Props) {
+  const insets = useSafeAreaInsets()
   const { queue, currentIndex, isPlaying, currentTime, togglePlayPause, playNext } =
     usePlayerStore()
 
   const track = currentIndex >= 0 ? queue[currentIndex] : null
+
+  // ── Mount animation ──────────────────────────────────────────────────────────
+  const mountAnim = useRef(new Animated.Value(0)).current
+  const prevTrackId = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (track && track.tempId !== prevTrackId.current) {
+      prevTrackId.current = track.tempId
+      mountAnim.setValue(0)
+      Animated.spring(mountAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        bounciness: 4,
+        speed: 20,
+      }).start()
+    }
+  }, [track, mountAnim])
+
+  // ── Play/pause icon flash animation ─────────────────────────────────────────
+  const iconOpacity = useRef(new Animated.Value(1)).current
+  const prevIsPlaying = useRef(isPlaying)
+
+  useEffect(() => {
+    if (prevIsPlaying.current !== isPlaying) {
+      prevIsPlaying.current = isPlaying
+      Animated.sequence([
+        Animated.timing(iconOpacity, { toValue: 0.2, duration: 80, useNativeDriver: true }),
+        Animated.timing(iconOpacity, { toValue: 1, duration: 120, useNativeDriver: true }),
+      ]).start()
+    }
+  }, [isPlaying, iconOpacity])
+
   if (!track) return null
 
   const progress = track.duration > 0 ? currentTime / track.duration : 0
 
-  return (
-    <View style={styles.wrapper}>
-      {/* Progress bar at top */}
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
-      </View>
+  const translateY = mountAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [16, 0],
+  })
+  const opacity = mountAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 1],
+  })
 
-      <Pressable
-        style={styles.container}
-        onPress={onPress}
-      >
-        <Thumbnail uri={track.thumbnail_url} size={44} />
+  // Subtle color tint from track palette if available
+  const tintColor = track.palette?.primary || Colors.accent
+
+  return (
+    <Animated.View
+      style={[
+        styles.wrapper,
+        {
+          bottom: tabBarHeight(insets.bottom) + MINI_PLAYER_MARGIN,
+          transform: [{ translateY }],
+          opacity,
+        },
+      ]}
+    >
+      <BlurView
+        intensity={Platform.OS === 'android' ? 0 : 85}
+        tint="dark"
+        style={StyleSheet.absoluteFill}
+      />
+
+      {/* Elevated Dark Glass Surface Background */}
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            backgroundColor: 'rgba(22, 22, 32, 0.97)',
+          },
+        ]}
+      />
+
+
+
+      <Pressable style={styles.container} onPress={onPress}>
+        <View style={styles.thumbWrap}>
+          <Thumbnail uri={track.thumbnail_url} size={42} radius={Radii.md} />
+        </View>
 
         <View style={styles.info}>
-          <Text size="sm" weight="medium" numberOfLines={1}>
+          <Text size="sm" weight="semibold" numberOfLines={1} style={styles.title}>
             {track.title}
           </Text>
-          <Text variant="tertiary" size="xs" numberOfLines={1}>
+          <Text variant="secondary" size="xs" numberOfLines={1}>
             {track.channel}
           </Text>
         </View>
 
         <View style={styles.controls}>
-          <NeoIconButton 
-            icon={isPlaying ? 'pause' : 'play-arrow'} 
-            color={Colors.accent} 
-            onPress={() => togglePlayPause()} 
-            size={40}
-          />
-          <IconButton onPress={() => playNext()}>
-            <MaterialIcons name="skip-next" size={28} color={Colors.textPrimary} />
-          </IconButton>
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation()
+              togglePlayPause()
+            }}
+            style={styles.playBtn}
+            hitSlop={8}
+          >
+            <Animated.View style={{ opacity: iconOpacity }}>
+              <MaterialIcons
+                name={isPlaying ? 'pause' : 'play-arrow'}
+                size={22}
+                color={Colors.accentInk}
+              />
+            </Animated.View>
+          </Pressable>
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation()
+              playNext()
+            }}
+            style={styles.nextBtn}
+            hitSlop={8}
+          >
+            <MaterialIcons name="skip-next" size={24} color={Colors.textPrimary} />
+          </Pressable>
         </View>
       </Pressable>
-    </View>
+
+      {/* Glowing progress line at the bottom edge */}
+      <View style={styles.progressTrack}>
+        <View
+          style={[
+            styles.progressFill,
+            {
+              width: `${Math.min(progress * 100, 100)}%`,
+              backgroundColor: Colors.accent,
+            },
+          ]}
+        />
+      </View>
+    </Animated.View>
   )
 }
 
 const styles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: TAB_BAR_HEIGHT,
+    left: Spacing.sm,
+    right: Spacing.sm,
     height: MINI_PLAYER_HEIGHT,
-    backgroundColor: Colors.white,
-    borderTopWidth: 3,
-    borderColor: Colors.black,
-    zIndex: 100,
-  },
-  progressTrack: {
-    height: 6,
-    backgroundColor: Colors.white,
-    borderBottomWidth: BorderWidths.base,
-    borderColor: Colors.black,
-  },
-  progressFill: {
-    height: 6,
-    backgroundColor: Colors.accent,
-    borderRightWidth: BorderWidths.base,
-    borderColor: Colors.black,
+    borderRadius: 12,
+    overflow: 'hidden',
+
+    borderWidth: 1,
+    backgroundColor: '#161622',
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.70,
+    shadowRadius: 16,
+    elevation: 14,
+
   },
   container: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.base,
+    paddingHorizontal: Spacing.sm,
     gap: Spacing.sm,
+  },
+  thumbWrap: {
+    ...Shadows.subtle,
   },
   info: {
     flex: 1,
     minWidth: 0,
+    justifyContent: 'center',
+  },
+  title: {
+    letterSpacing: -0.2,
   },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs,
+    gap: 4,
+  },
+  playBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: Colors.accent,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.35,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  nextBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressTrack: {
+    height: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    width: '100%',
+  },
+  progressFill: {
+    height: 2,
+    shadowColor: Colors.accent,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 3,
+    elevation: 2,
   },
 })

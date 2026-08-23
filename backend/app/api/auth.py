@@ -1,14 +1,15 @@
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException, status, Response
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from app.database import get_db
-from app.models.models import User
-from app.schemas.auth import UserCreate, UserLogin, UserResponse, UserResponseWithToken
-from app.utils.auth import get_password_hash, verify_password, create_access_token
-from app.api.deps import get_current_user
+from pydantic import BaseModel
+from supabase import create_client, Client
+from app.config import settings
 
 router = APIRouter()
 
+def get_supabase() -> Client:
+    if not settings.SUPABASE_URL or not settings.SUPABASE_ANON_KEY:
+        raise HTTPException(status_code=500, detail="Supabase not configured properly.")
+    return create_client(settings.SUPABASE_URL, settings.SUPABASE_ANON_KEY)
 
 def _set_session_cookie(response: Response, token: str) -> None:
     response.set_cookie(
@@ -20,39 +21,80 @@ def _set_session_cookie(response: Response, token: str) -> None:
         max_age=30 * 24 * 60 * 60,
     )
 
+class UserAuthRequest(BaseModel):
+    email: str
+    password: str
+
+class UserResponseWithToken(BaseModel):
+    id: str
+    email: str
+    token: str
+
+from app.utils.logger import logger
 
 @router.post("/signup", response_model=UserResponseWithToken)
-async def signup(user_in: UserCreate, response: Response, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(User).where(User.email == user_in.email))
-    if result.scalar_one_or_none():
-        raise HTTPException(status_code=400, detail="Email already registered")
-    
-    hashed_password = get_password_hash(user_in.password)
-    user = User(email=user_in.email, password_hash=hashed_password)
-    db.add(user)
-    await db.commit()
-    await db.refresh(user)
-    
-    token = create_access_token({"sub": str(user.id)})
-    # Set httpOnly cookie for web clients
+async def signup(user_in: UserAuthRequest, response: Response):
+    logger.info(f"[AUTH] Signup attempt for email: {user_in.email}")
+    supabase = get_supabase()
+    try:
+        res = await asyncio.wait_for(
+            asyncio.to_thread(
+                supabase.auth.sign_up,
+                {"email": user_in.email, "password": user_in.password}
+            ),
+            timeout=10.0
+        )
+    except asyncio.TimeoutError:
+        logger.error(f"[AUTH] Supabase signup timed out for {user_in.email}")
+        raise HTTPException(status_code=504, detail="Authentication server timed out")
+    except Exception as e:
+        error_msg = str(e)
+        if hasattr(e, "message"):
+            error_msg = e.message
+        elif hasattr(e, "json"):
+            error_msg = e.json().get("message", str(e))
+        logger.error(f"[AUTH] Supabase signup error: {error_msg}")
+        raise HTTPException(status_code=400, detail=f"Supabase error: {error_msg}")
+        
+    if not res.user:
+        raise HTTPException(status_code=400, detail="Signup failed completely. No user returned.")
+        
+    if not res.session:
+        raise HTTPException(status_code=400, detail="Signup succeeded but email confirmation is required. Please disable 'Confirm Email' in Supabase Auth settings.")
+        
+    token = res.session.access_token
     _set_session_cookie(response, token)
-    # Also return token in body so mobile (non-cookie) clients can store it
-    return UserResponseWithToken(id=user.id, email=user.email, token=token)
+    logger.info(f"[AUTH] Signup successful for {user_in.email}")
+    return UserResponseWithToken(id=res.user.id, email=res.user.email, token=token)
 
 
 @router.post("/login", response_model=UserResponseWithToken)
-async def login(user_in: UserLogin, response: Response, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(User).where(User.email == user_in.email))
-    user = result.scalar_one_or_none()
-    
-    if not user or not verify_password(user_in.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Invalid email or password")
-    
-    token = create_access_token({"sub": str(user.id)})
-    # Set httpOnly cookie for web clients
+async def login(user_in: UserAuthRequest, response: Response):
+    logger.info(f"[AUTH] Login attempt for email: {user_in.email}")
+    supabase = get_supabase()
+    try:
+        res = await asyncio.wait_for(
+            asyncio.to_thread(
+                supabase.auth.sign_in_with_password,
+                {"email": user_in.email, "password": user_in.password}
+            ),
+            timeout=10.0
+        )
+    except asyncio.TimeoutError:
+        logger.error(f"[AUTH] Supabase login timed out for {user_in.email}")
+        raise HTTPException(status_code=504, detail="Authentication server timed out. Please check network.")
+    except Exception as e:
+        logger.error(f"[AUTH] Supabase login error: {e}")
+        raise HTTPException(status_code=401, detail=f"Invalid email or password ({str(e)})")
+        
+    if not res.user or not res.session:
+        raise HTTPException(status_code=401, detail="Login failed")
+        
+    token = res.session.access_token
     _set_session_cookie(response, token)
-    # Also return token in body so mobile (non-cookie) clients can store it
-    return UserResponseWithToken(id=user.id, email=user.email, token=token)
+    logger.info(f"[AUTH] Login successful for {user_in.email}")
+    return UserResponseWithToken(id=res.user.id, email=res.user.email, token=token)
+
 
 
 @router.post("/logout")
@@ -60,7 +102,9 @@ async def logout(response: Response):
     response.delete_cookie("session_token", secure=True, samesite="none")
     return {"message": "Logged out successfully"}
 
+from app.api.deps import get_current_user
+from app.models.models import User
 
-@router.get("/me", response_model=UserResponse)
-async def get_me(current_user: User = Depends(get_current_user)):
-    return current_user
+@router.get("/me")
+async def get_me(user: User = Depends(get_current_user)):
+    return {"id": str(user.id), "email": "user@supabase"}

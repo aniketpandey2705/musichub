@@ -1,23 +1,25 @@
 import React from 'react'
 import {
-  Pressable,
-  ActivityIndicator,
+  TouchableOpacity,
   StyleSheet,
-  ViewStyle,
-  TextStyle,
+  ActivityIndicator,
+  type ViewStyle,
+  type TextStyle,
 } from 'react-native'
-import { Colors, Radii, FontSizes, FontWeights, Spacing, BorderWidths, Shadows } from '../constants/theme'
+import { Colors, Radii, Spacing, FontSizes, FontWeights, GlassElevated } from '../constants/theme'
 import { Text } from './Text'
+
+export type ButtonVariant = 'primary' | 'glass' | 'ghost' | 'danger'
 
 interface Props {
   label: string
   onPress: () => void
-  variant?: 'primary' | 'ghost' | 'danger'
+  variant?: ButtonVariant
   loading?: boolean
   disabled?: boolean
-  style?: ViewStyle
-  textStyle?: TextStyle
   fullWidth?: boolean
+  size?: 'sm' | 'md' | 'lg'
+  style?: ViewStyle
 }
 
 export function Button({
@@ -26,65 +28,85 @@ export function Button({
   variant = 'primary',
   loading = false,
   disabled = false,
-  style,
-  textStyle,
   fullWidth = false,
+  size = 'md',
+  style,
 }: Props) {
   const isDisabled = disabled || loading
+
   return (
-    <Pressable
+    <TouchableOpacity
       onPress={onPress}
       disabled={isDisabled}
-      style={({ pressed }) => [
+      activeOpacity={0.75}
+      style={[
         styles.base,
-        variantStyles[variant],
-        isDisabled && styles.disabled,
+        styles[variant],
+        styles[`size_${size}`],
         fullWidth && styles.fullWidth,
+        isDisabled && styles.disabled,
         style,
-        pressed && !isDisabled && {
-          transform: [{ translateX: 1 }, { translateY: 1 }],
-          shadowOffset: { width: 1, height: 1 }, // compress shadow
-        }
       ]}
     >
       {loading ? (
         <ActivityIndicator
-          color={variant === 'primary' ? Colors.accentInk : Colors.textPrimary}
           size="small"
+          color={variant === 'primary' ? Colors.accentInk : Colors.accent}
         />
       ) : (
         <Text
-          size="sm"
-          weight="semibold"
           style={[
-            { color: variant === 'primary' ? Colors.accentInk : variant === 'danger' ? Colors.danger : Colors.textPrimary },
-            textStyle,
+            styles.label,
+            labelColors[variant],
+            size === 'sm' && { fontSize: FontSizes.xs },
+            size === 'lg' && { fontSize: FontSizes.md },
           ]}
+          weight="semibold"
         >
           {label}
         </Text>
       )}
-    </Pressable>
+    </TouchableOpacity>
   )
+}
+
+const labelColors: Record<ButtonVariant, TextStyle> = {
+  primary: { color: Colors.accentInk },
+  glass: { color: Colors.textPrimary },
+  ghost: { color: Colors.accent },
+  danger: { color: Colors.danger },
 }
 
 const styles = StyleSheet.create({
   base: {
-    paddingVertical: Spacing.sm + 2,
-    paddingHorizontal: Spacing.base,
-    borderRadius: Radii.base,
+    borderRadius: Radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    gap: Spacing.xs,
-    minHeight: 44,
   },
   fullWidth: { alignSelf: 'stretch' },
-  disabled: { opacity: 0.5 },
-})
 
-const variantStyles: Record<string, ViewStyle> = {
-  primary: { backgroundColor: Colors.accent, borderWidth: BorderWidths.base, borderColor: Colors.black, ...Shadows.base },
-  ghost: { backgroundColor: Colors.bgSurface, borderWidth: BorderWidths.base, borderColor: Colors.borderDefault },
-  danger: { backgroundColor: Colors.bgSurface, borderWidth: BorderWidths.base, borderColor: Colors.black },
-}
+  // Variants
+  primary: {
+    backgroundColor: Colors.accent,
+  },
+  glass: {
+    ...GlassElevated,
+  },
+  ghost: {
+    backgroundColor: Colors.transparent,
+  },
+  danger: {
+    backgroundColor: Colors.dangerMuted,
+    borderWidth: 1,
+    borderColor: Colors.danger,
+  },
+
+  // Sizes
+  size_sm: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs + 2, minHeight: 36 },
+  size_md: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm + 2, minHeight: 44 },
+  size_lg: { paddingHorizontal: Spacing.xl, paddingVertical: Spacing.base, minHeight: 52 },
+
+  disabled: { opacity: 0.45 },
+  label: { fontSize: FontSizes.sm, fontWeight: FontWeights.semibold },
+})

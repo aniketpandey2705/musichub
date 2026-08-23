@@ -1,42 +1,65 @@
 import React from 'react'
-import { Text as RNText, TextStyle, StyleSheet } from 'react-native'
+import {
+  Text as RNText,
+  StyleSheet,
+  type TextProps,
+  type TextStyle,
+} from 'react-native'
 import { Colors, FontSizes, FontWeights } from '../constants/theme'
 
-interface Props extends React.ComponentProps<typeof RNText> {
-  variant?: 'primary' | 'secondary' | 'tertiary' | 'accent' | 'danger'
-  size?: keyof typeof FontSizes
-  weight?: keyof typeof FontWeights
+type SizeKey = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl'
+type WeightKey = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold' | 'black'
+
+type Variant = 'primary' | 'secondary' | 'tertiary' | 'accent' | 'danger' | 'success'
+
+interface Props extends TextProps {
+  size?: SizeKey
+  weight?: WeightKey
+  variant?: Variant
+  tabular?: boolean
 }
 
 export function Text({
-  variant = 'primary',
   size = 'md',
   weight = 'regular',
+  variant = 'primary',
+  tabular = false,
   style,
-  ...props
+  children,
+  ...rest
 }: Props) {
   return (
     <RNText
       style={[
         styles.base,
-        { color: colorMap[variant], fontSize: FontSizes[size], fontWeight: FontWeights[weight] },
+        { fontSize: FontSizes[size] },
+        { fontWeight: FontWeights[weight] },
+        variantColors[variant],
+        tabular && styles.tabular,
         style,
       ]}
-      {...props}
-    />
+      {...rest}
+    >
+      {children}
+    </RNText>
   )
 }
 
-const colorMap: Record<string, string> = {
-  primary:   Colors.textPrimary,
-  secondary: Colors.textSecondary,
-  tertiary:  Colors.textTertiary,
-  accent:    Colors.accent,
-  danger:    Colors.danger,
+const variantColors: Record<Variant, TextStyle> = {
+  primary: { color: Colors.textPrimary },
+  secondary: { color: Colors.textSecondary },
+  tertiary: { color: Colors.textTertiary },
+  accent: { color: Colors.accent },
+  danger: { color: Colors.danger },
+  success: { color: Colors.success },
 }
 
 const styles = StyleSheet.create({
   base: {
-    fontFamily: undefined, // system font — Inter would require expo-font loading
+    color: Colors.textPrimary,
+    fontFamily: 'System',
+  },
+  tabular: {
+    fontVariant: ['tabular-nums'],
   },
 })

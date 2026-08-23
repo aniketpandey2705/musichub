@@ -81,7 +81,7 @@ async def stream_audio(
             await resp.aclose()
 
     response_headers = {}
-    for key in ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"]:
+    for key in ["Content-Type", "Content-Range", "Accept-Ranges"]:
         if key in resp.headers:
             response_headers[key] = resp.headers[key]
 
@@ -90,3 +90,13 @@ async def stream_audio(
         status_code=resp.status_code,
         headers=response_headers,
     )
+
+
+@router.get("/lyrics/{video_id}")
+async def get_lyrics(video_id: str, title: str = "", artist: str = ""):
+    """Fetch track lyrics with LRCLIB time-synced support."""
+    import asyncio
+    from app.services.ytmusic import get_track_lyrics
+    return await asyncio.to_thread(get_track_lyrics, video_id, title, artist)
+
+

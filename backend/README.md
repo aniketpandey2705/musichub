@@ -78,9 +78,9 @@ app/
 
 ## Optimization and Edge Caching
 
-The backend is optimized for low latency with a shared Redis fast-path layer and HTTP connection pooling.
+The backend is optimized for low latency with HTTP connection pooling.
 However, to serve audio streams at true scale, **an edge proxy cache (like NGINX or a CDN) is highly recommended**.
-A proxy can cache the `GET /player/stream/{video_id}` endpoint based on the `Range` and `video_id`, completely bypassing the Python backend and yt-dlp/Cobalt resolvers for popular tracks.
+A proxy can cache the `GET /player/stream/{video_id}` endpoint based on the `Range` and `video_id`, completely bypassing the Python backend and yt-dlp resolver for popular tracks.
 
 Example NGINX config snippet:
 ```nginx

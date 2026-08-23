@@ -17,4 +17,14 @@ export function getProxyStreamUrl(video_id: string): string {
 export const playerApi = {
   startPlay: (req: PlayRequest) =>
     apiClient.post('/player', req).then((r) => r.data),
+
+  getLyrics: (video_id: string, title?: string, artist?: string) =>
+    apiClient
+      .get<{ lyrics: string | null; source: string | null; synced?: boolean }>(
+        `/player/lyrics/${video_id}`,
+        { params: { title, artist } }
+      )
+      .then((r) => r.data),
 }
+
+

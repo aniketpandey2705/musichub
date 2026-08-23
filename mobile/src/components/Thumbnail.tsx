@@ -2,36 +2,36 @@ import React from 'react'
 import { View, StyleSheet } from 'react-native'
 import { Image } from 'expo-image'
 import { Colors, Radii } from '../constants/theme'
-import { MaterialIcons } from '@expo/vector-icons'
 
 interface Props {
-  uri: string | null | undefined
+  uri?: string | null
   size?: number
   radius?: number
 }
 
-export function Thumbnail({ uri, size = 48, radius = Radii.base }: Props) {
+export function Thumbnail({ uri, size = 48, radius = Radii.thumb }: Props) {
   return (
-    <View style={[styles.container, { width: size, height: size, borderRadius: radius }]}>
+    <View style={[styles.wrapper, { width: size, height: size, borderRadius: radius }]}>
       {uri ? (
         <Image
           source={{ uri }}
-          style={{ width: size, height: size, borderRadius: radius }}
+          style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
           contentFit="cover"
           transition={200}
         />
       ) : (
-        <MaterialIcons name="music-note" size={size * 0.5} color={Colors.textTertiary} />
+        <View style={[StyleSheet.absoluteFill, styles.placeholder, { borderRadius: radius }]} />
       )}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: Colors.bgOverlay,
+  wrapper: {
     overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: Colors.bgElevated,
+  },
+  placeholder: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
 })

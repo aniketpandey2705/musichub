@@ -1,28 +1,30 @@
 import React, { useCallback } from 'react'
-import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native'
+import { FlatList, StyleSheet, View } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Colors, Spacing, MINI_PLAYER_HEIGHT, TAB_BAR_HEIGHT } from '../constants/theme'
+import {
+  Colors,
+  Spacing,
+  MINI_PLAYER_HEIGHT,
+  TAB_BAR_HEIGHT,
+  MINI_PLAYER_MARGIN,
+  getBottomPad,
+} from '../constants/theme'
 import { SongRow } from '../components/SongRow'
 import { SkeletonRow } from '../components/SkeletonRow'
 import { EmptyState } from '../components/EmptyState'
-import { Text } from '../components/Text'
 import { useFavoritesList } from '../hooks/useFavorites'
 import { usePlayerStore } from '../stores/playerStore'
-import { useToastStore } from '../stores/toastStore'
-import { historyApi } from '../api/history'
 
+/** GET /favorites, DELETE /favorites/{video_id} */
 export function FavoritesScreen() {
   const insets = useSafeAreaInsets()
   const { data: favorites = [], isLoading, refetch } = useFavoritesList()
-  const currentTrack = usePlayerStore((s) => s.currentIndex >= 0 ? s.queue[s.currentIndex] : null)
-  const bottomPad = TAB_BAR_HEIGHT + (currentTrack ? MINI_PLAYER_HEIGHT : 0) + insets.bottom
+  const currentTrack = usePlayerStore((s) => (s.currentIndex >= 0 ? s.queue[s.currentIndex] : null))
+  const bottomPad = getBottomPad(insets.bottom, !!currentTrack)
 
   useFocusEffect(
-    useCallback(() => {
-      refetch()
-    }, [refetch])
+    useCallback(() => { refetch() }, [refetch])
   )
 
   if (isLoading) {
@@ -31,7 +33,7 @@ export function FavoritesScreen() {
         data={Array.from({ length: 6 })}
         keyExtractor={(_, i) => String(i)}
         renderItem={() => <SkeletonRow />}
-        style={styles.root}
+        style={[styles.root, { paddingTop: insets.top }]}
         contentContainerStyle={{ paddingBottom: bottomPad }}
       />
     )
@@ -39,17 +41,19 @@ export function FavoritesScreen() {
 
   if (favorites.length === 0) {
     return (
-      <EmptyState
-        icon="favorite-border"
-        title="No favorites yet"
-        subtitle="Tap the heart icon on any song to add it here"
-      />
+      <View style={styles.root}>
+        <EmptyState
+          icon="favorite-border"
+          title="No liked songs yet"
+          subtitle="Tap the heart on any song to save it here"
+        />
+      </View>
     )
   }
 
   return (
     <FlatList
-      style={styles.root}
+      style={[styles.root, { paddingTop: insets.top }]}
       data={favorites}
       keyExtractor={(item) => item.id}
       renderItem={({ item }) => (

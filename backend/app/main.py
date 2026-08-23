@@ -7,9 +7,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.config import settings
-from app.database import init_db
+from app.database import init_db, engine
+from sqlalchemy import text
 from app.services.cleanup_service import schedule_cleanup
 from app.services.download_service import reconcile_stale_downloads, start_worker
+from app.services.ytmusic import verify_ytmusic_startup
 from app.utils.logger import logger
 from app.redis_client import init_redis, close_redis
 from app.http_client import init_http_client, close_http_client
@@ -19,13 +21,25 @@ from app.http_client import init_http_client, close_http_client
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Starting MusicHub API...")
     init_http_client()
-    try:
-        await init_redis()
-    except Exception as e:
-        logger.warning(f"Failed to connect to Redis: {e}. Falling back to non-redis mode where possible.")
+    await init_redis()
     await init_db()
+    
+    # DB Health check
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(text("SELECT 1"))
+        logger.info("Database connection established successfully.")
+    except Exception as e:
+        logger.error(f"Failed to connect to the database: {e}")
+        raise e
+
+    # Perform YTMusic client startup check
+    await asyncio.to_thread(verify_ytmusic_startup)
+
+
     await reconcile_stale_downloads()
     await start_worker()
+
     # Cleanup old sessions on startup, then every hour
     asyncio.create_task(schedule_cleanup())
     logger.info("Ready.")
@@ -46,7 +60,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
+    allow_origin_regex=r".*",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

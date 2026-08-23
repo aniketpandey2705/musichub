@@ -14,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useAudioPlayer, AudioPlayer, useAudioPlayerStatus } from 'expo-audio'
 import { getProxyStreamUrl, playerApi } from '../api/player'
 import { getCachedAudioUri, cacheAudioFile } from '../utils/audioCache'
+import { extractArtworkColor } from '../utils/artworkColor'
 
 export type RepeatMode = 'none' | 'one' | 'all'
 export type TrackStatus = 'loading' | 'ready' | 'error'
@@ -65,6 +66,7 @@ interface PlayerState {
   _setCurrentTime: (t: number) => void
   _setIsPlaying: (v: boolean) => void
   _onTrackEnded: () => void
+  pause: () => void
 }
 
 // Module-level reference to the player instance — set by the hook bridge component
@@ -100,18 +102,22 @@ export const usePlayerStore = create<PlayerState>()(
       _setCurrentTime: (t) => set({ currentTime: t }),
       _setIsPlaying: (v) => set({ isPlaying: v }),
 
-      _onTrackEnded: () => {
+      _onTrackEnded: async () => {
         const { queue, currentIndex, repeat, shuffle } = get()
-        if (repeat === 'one') {
-          _playerRef?.seekTo(0)
-          _playerRef?.play()
+        if (repeat === 'one' && currentIndex >= 0) {
+          const track = queue[currentIndex]
+          if (track && _playerRef) {
+            const cachedUri = await getCachedAudioUri(track.video_id)
+            set({ currentTime: 0, isPlaying: true })
+            _playerRef.replace({ uri: cachedUri || track.audioUrl })
+            _playerRef.play()
+          }
           return
         }
-        if (shuffle) {
-          const indices = queue.map((_, i) => i).filter((i) => i !== currentIndex)
-          if (indices.length > 0) {
-            get().jumpToIndex(indices[Math.floor(Math.random() * indices.length)])
-          }
+        if (shuffle && queue.length > 1) {
+          const candidates = queue.map((_, i) => i).filter((i) => i !== currentIndex)
+          const next = candidates[Math.floor(Math.random() * candidates.length)]
+          get().jumpToIndex(next)
           return
         }
         const next = currentIndex + 1
@@ -124,6 +130,7 @@ export const usePlayerStore = create<PlayerState>()(
         }
       },
 
+
       playTrack: async (song) => {
         const existing = get().queue.findIndex((t) => t.video_id === song.video_id)
         if (existing >= 0) {
@@ -132,12 +139,23 @@ export const usePlayerStore = create<PlayerState>()(
         }
         const track = makeTrack(song)
         const cachedUri = await getCachedAudioUri(song.video_id)
-        
+
         set((s) => ({ queue: [...s.queue, track], currentIndex: s.queue.length, currentTime: 0, isPlaying: true }))
         if (_playerRef) {
           _playerRef.replace({ uri: cachedUri || track.audioUrl })
           _playerRef.play()
         }
+
+        // Extract artwork color and update palette on the track (background)
+        extractArtworkColor(song.thumbnail_url).then((palette) => {
+          set((s) => {
+            const idx = s.queue.findIndex((t) => t.video_id === song.video_id)
+            if (idx < 0) return {}
+            const newQueue = [...s.queue]
+            newQueue[idx] = { ...newQueue[idx], palette }
+            return { queue: newQueue }
+          })
+        }).catch(() => {})
 
         // Cache the audio file in the background
         cacheAudioFile(song.video_id, track.audioUrl).catch(console.warn)
@@ -202,14 +220,29 @@ export const usePlayerStore = create<PlayerState>()(
         }
       },
 
-      playNext: () => {
-        const { queue, currentIndex, shuffle } = get()
+      playNext: async () => {
+        const { queue, currentIndex, shuffle, repeat } = get()
         if (!queue.length) return
-        const next = shuffle
-          ? Math.floor(Math.random() * queue.length)
-          : (currentIndex + 1) % queue.length
+        if (repeat === 'one' && currentIndex >= 0) {
+          const track = queue[currentIndex]
+          if (track && _playerRef) {
+            const cachedUri = await getCachedAudioUri(track.video_id)
+            set({ currentTime: 0, isPlaying: true })
+            _playerRef.replace({ uri: cachedUri || track.audioUrl })
+            _playerRef.play()
+          }
+          return
+        }
+        if (shuffle && queue.length > 1) {
+          const candidates = queue.map((_, i) => i).filter((i) => i !== currentIndex)
+          const next = candidates[Math.floor(Math.random() * candidates.length)]
+          get().jumpToIndex(next)
+          return
+        }
+        const next = (currentIndex + 1) % queue.length
         get().jumpToIndex(next)
       },
+
 
       playPrev: () => {
         const { currentTime, currentIndex, queue } = get()
@@ -306,6 +339,11 @@ export const usePlayerStore = create<PlayerState>()(
       openFullPlayer: () => set({ isFullPlayerOpen: true }),
       closeFullPlayer: () => set({ isFullPlayerOpen: false }),
       toggleQueueVisible: () => set((s) => ({ isQueueVisible: !s.isQueueVisible })),
+
+      pause: () => {
+        _playerRef?.pause()
+        set({ isPlaying: false })
+      },
     }),
     {
       name: 'musichub-player-mobile',
