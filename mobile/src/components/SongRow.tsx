@@ -6,6 +6,7 @@ import {
   Modal,
   ScrollView,
   TouchableWithoutFeedback,
+  Platform,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Swipeable } from 'react-native-gesture-handler'
@@ -200,7 +201,7 @@ function SongMenu({
       <GlassSheet onClose={onClose} title="Add to playlist">
         {playlists.length === 0 ? (
           <Text variant="tertiary" style={sheetStyles.emptyMsg}>
-            No playlists yet.
+            No playlists created yet.
           </Text>
         ) : (
           playlists.map((pl) => (
@@ -209,8 +210,10 @@ function SongMenu({
               style={sheetStyles.menuItem}
               onPress={() => handleAddToPlaylist(pl.id, pl.title)}
             >
-              <MaterialIcons name="playlist-add" size={20} color={Colors.textSecondary} />
-              <Text size="sm">{pl.title}</Text>
+              <View style={sheetStyles.iconBadge}>
+                <MaterialIcons name="playlist-add" size={20} color={Colors.accent} />
+              </View>
+              <Text weight="semibold" size="sm" style={sheetStyles.menuLabel}>{pl.title}</Text>
             </TouchableOpacity>
           ))
         )}
@@ -220,15 +223,17 @@ function SongMenu({
 
   if (showDownload) {
     return (
-      <GlassSheet onClose={onClose} title="Download format">
+      <GlassSheet onClose={onClose} title="Select Download Format">
         {(['mp3', 'm4a'] as DownloadFormat[]).map((fmt) => (
           <TouchableOpacity
             key={fmt}
             style={sheetStyles.menuItem}
             onPress={() => handleDownload(fmt)}
           >
-            <MaterialIcons name="download" size={20} color={Colors.textSecondary} />
-            <Text size="sm">{fmt.toUpperCase()}</Text>
+            <View style={sheetStyles.iconBadge}>
+              <MaterialIcons name="file-download" size={20} color={Colors.accent} />
+            </View>
+            <Text weight="semibold" size="sm" style={sheetStyles.menuLabel}>{fmt.toUpperCase()}</Text>
           </TouchableOpacity>
         ))}
       </GlassSheet>
@@ -236,7 +241,20 @@ function SongMenu({
   }
 
   return (
-    <GlassSheet onClose={onClose} title={song.title}>
+    <GlassSheet onClose={onClose} title="Song Actions">
+      {/* Song Header Preview inside sheet */}
+      <View style={sheetStyles.songHeaderPreview}>
+        <Thumbnail uri={song.thumbnail_url} size={44} radius={10} />
+        <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
+          <Text weight="bold" size="sm" numberOfLines={1} style={{ color: '#FFFFFF' }}>
+            {song.title}
+          </Text>
+          <Text weight="medium" size="xs" numberOfLines={1} style={{ color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
+            {song.channel}
+          </Text>
+        </View>
+      </View>
+
       <SheetItem
         icon="playlist-play"
         label="Play next"
@@ -258,12 +276,14 @@ function SongMenu({
         label="Add to playlist"
         onPress={() => setShowPlaylists(true)}
       />
-      <SheetItem icon="download" label="Download" onPress={() => setShowDownload(true)} />
+      <SheetItem icon="file-download" label="Download MP3" onPress={() => setShowDownload(true)} />
     </GlassSheet>
   )
 }
 
 // ─── Shared glass bottom sheet ────────────────────────────────────────────────
+
+import { BlurView } from 'expo-blur'
 
 export function GlassSheet({
   children,
@@ -274,26 +294,34 @@ export function GlassSheet({
   onClose: () => void
   title: string
 }) {
-  const insets = useSafeAreaInsets()
   return (
-    <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={sheetStyles.modalWrapper}>
+    <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <View style={sheetStyles.centeredWrapper}>
         <TouchableWithoutFeedback onPress={onClose}>
-          <View style={sheetStyles.overlay} />
+          <View style={StyleSheet.absoluteFillObject}>
+            <BlurView
+              intensity={75}
+              tint="dark"
+              style={StyleSheet.absoluteFill}
+            />
+            <View style={sheetStyles.overlayDim} />
+          </View>
         </TouchableWithoutFeedback>
-        <View style={[sheetStyles.sheet, { paddingBottom: insets.bottom + Spacing.lg }]}>
-          <View style={sheetStyles.handle} />
-        <Text
-          size="xs"
-          weight="semibold"
-          variant="tertiary"
-          style={sheetStyles.sheetTitle}
-          numberOfLines={1}
-        >
-          {title.toUpperCase()}
-        </Text>
-        <ScrollView showsVerticalScrollIndicator={false}>{children}</ScrollView>
-      </View>
+
+        <View style={sheetStyles.centeredCard}>
+          <View style={sheetStyles.cardHeader}>
+            <Text weight="bold" style={sheetStyles.cardTitle} numberOfLines={1}>
+              {title}
+            </Text>
+            <TouchableOpacity onPress={onClose} hitSlop={10}>
+              <MaterialIcons name="close" size={20} color="rgba(255,255,255,0.6)" />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }}>
+            {children}
+          </ScrollView>
+        </View>
       </View>
     </Modal>
   )
@@ -312,8 +340,10 @@ function SheetItem({
 }) {
   return (
     <TouchableOpacity style={sheetStyles.menuItem} onPress={onPress}>
-      <MaterialIcons name={icon} size={20} color={color ?? Colors.textSecondary} />
-      <Text size="sm" style={color ? { color } : undefined}>
+      <View style={sheetStyles.iconBadge}>
+        <MaterialIcons name={icon} size={20} color={color ?? '#FFFFFF'} />
+      </View>
+      <Text weight="semibold" size="sm" style={color ? { color } : sheetStyles.menuLabel}>
         {label}
       </Text>
     </TouchableOpacity>
@@ -326,7 +356,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Spacing.sm,       // was Spacing.sm + 2 (arbitrary offset — now on-scale)
+    paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.base,
     gap: Spacing.sm,
     backgroundColor: Colors.bgBase,
@@ -334,8 +364,8 @@ const styles = StyleSheet.create({
   rowActive: {
     backgroundColor: 'rgba(198,241,53,0.06)',
   },
-  info: { flex: 1, minWidth: 0, gap: Spacing.xs },  // gap replaces hardcoded marginTop on channel
-  channel: {},                                        // marginTop removed — handled by info gap
+  info: { flex: 1, minWidth: 0, gap: Spacing.xs },
+  channel: {},
   actionBtn: { padding: 4 },
   playIconBtn: {
     width: 32,
@@ -345,7 +375,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Swipe actions
   swipeLeft: {
     backgroundColor: Colors.accent,
     justifyContent: 'center',
@@ -363,47 +392,74 @@ const styles = StyleSheet.create({
 })
 
 const sheetStyles = StyleSheet.create({
-  modalWrapper: {
+  centeredWrapper: {
     flex: 1,
-    justifyContent: 'flex-end',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.lg,
   },
-  overlay: {
+  overlayDim: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: Colors.bgOverlay,
+    backgroundColor: 'rgba(0,0,0,0.65)',
   },
-  sheet: {
-    backgroundColor: Colors.bgSheet,
-    borderTopLeftRadius: Radii.sheet,
-    borderTopRightRadius: Radii.sheet,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    paddingTop: Spacing.sm,
-    maxHeight: '75%',
+  centeredCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#12121A',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    padding: Spacing.base,
     ...Shadows.float,
+    zIndex: 10,
   },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.20)',
-    alignSelf: 'center',
-    marginBottom: Spacing.base,
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
-  sheetTitle: {
-    letterSpacing: 0.8,
-    paddingHorizontal: Spacing.base,
-    paddingBottom: Spacing.sm,
+  cardTitle: {
+    fontSize: 15,
+    color: '#FFFFFF',
+    flex: 1,
+  },
+  songHeaderPreview: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    padding: 10,
+    borderRadius: 12,
+    marginBottom: Spacing.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.base,
+    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+  },
+  iconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuLabel: {
+    color: '#FFFFFF',
+    fontSize: 14,
   },
   emptyMsg: {
     padding: Spacing.base,
+    textAlign: 'center',
+    color: 'rgba(255,255,255,0.5)',
   },
 })

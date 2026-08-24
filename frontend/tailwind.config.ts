@@ -7,6 +7,8 @@ export default {
       fontFamily: {
         sans: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
         display: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+        player: ['"Montserrat"', '"Plus Jakarta Sans"', '"Circular"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        lyrics: ['"Plus Jakarta Sans"', '"Montserrat"', '"Circular"', '-apple-system', 'sans-serif'],
       },
       colors: {
         'nb-black': '#111111',

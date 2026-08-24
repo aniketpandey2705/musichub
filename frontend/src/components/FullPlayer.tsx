@@ -54,7 +54,7 @@ export function FullPlayer() {
       animate={{ y: 0 }}
       exit={{ y: '100%' }}
       transition={{ type: 'spring', damping: 28, stiffness: 260, mass: 0.9 }}
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-nb-bg"
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-nb-bg font-player"
       role="dialog"
       aria-modal="true"
       aria-label="Now playing"

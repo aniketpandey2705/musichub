@@ -35,6 +35,8 @@ import { usePlayerStore } from '../stores/playerStore'
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 
+import { TopNotchFade } from '../components/TopNotchFade'
+
 type Props = NativeStackScreenProps<any, 'Home'>
 
 export function HomeScreen({ navigation }: Props) {
@@ -134,8 +136,10 @@ export function HomeScreen({ navigation }: Props) {
   const isEmpty = !playsLoading && !favsLoading && !hasRecentPlays && !hasFavorites
 
   return (
-    <ScrollView
-      style={styles.root}
+    <View style={{ flex: 1, backgroundColor: Colors.bgBase }}>
+      <TopNotchFade />
+      <ScrollView
+        style={styles.root}
       contentContainerStyle={[
         styles.content,
         { paddingTop: insets.top + Spacing.sm, paddingBottom: bottomPad },
@@ -337,6 +341,7 @@ export function HomeScreen({ navigation }: Props) {
         />
       )}
     </ScrollView>
+    </View>
   )
 }
 

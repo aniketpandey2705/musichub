@@ -21,8 +21,8 @@ interface Props {
 }
 
 /**
- * Modern Glassmorphic Floating MiniPlayer.
- * Features track artwork color tinting, clean controls, and a subtle glowing progress line.
+ * Pixel-Perfect Floating Island MiniPlayer.
+ * Precision aligned with 12px horizontal padding, balanced controls, and a glowing progress indicator.
  */
 export function MiniPlayer({ onPress }: Props) {
   const insets = useSafeAreaInsets()
@@ -75,9 +75,6 @@ export function MiniPlayer({ onPress }: Props) {
     outputRange: [0, 1],
   })
 
-  // Subtle color tint from track palette if available
-  const tintColor = track.palette?.primary || Colors.accent
-
   return (
     <Animated.View
       style={[
@@ -95,40 +92,42 @@ export function MiniPlayer({ onPress }: Props) {
         style={StyleSheet.absoluteFill}
       />
 
-      {/* Elevated Dark Glass Surface Background */}
+      {/* Elevated Dark Surface Background */}
       <View
         style={[
           StyleSheet.absoluteFill,
           {
-            backgroundColor: 'rgba(22, 22, 32, 0.97)',
+            backgroundColor: 'rgba(18, 18, 26, 0.95)',
           },
         ]}
       />
 
-
-
       <Pressable style={styles.container} onPress={onPress}>
+        {/* Track Thumbnail */}
         <View style={styles.thumbWrap}>
-          <Thumbnail uri={track.thumbnail_url} size={42} radius={Radii.md} />
+          <Thumbnail uri={track.thumbnail_url} size={44} radius={10} />
         </View>
 
+        {/* Track Title & Artist */}
         <View style={styles.info}>
-          <Text size="sm" weight="semibold" numberOfLines={1} style={styles.title}>
+          <Text weight="bold" numberOfLines={1} style={styles.titleText}>
             {track.title}
           </Text>
-          <Text variant="secondary" size="xs" numberOfLines={1}>
+          <Text weight="medium" numberOfLines={1} style={styles.artistText}>
             {track.channel}
           </Text>
         </View>
 
+        {/* Control Buttons */}
         <View style={styles.controls}>
+          {/* Play/Pause Button */}
           <Pressable
             onPress={(e) => {
               e.stopPropagation()
               togglePlayPause()
             }}
             style={styles.playBtn}
-            hitSlop={8}
+            hitSlop={6}
           >
             <Animated.View style={{ opacity: iconOpacity }}>
               <MaterialIcons
@@ -138,20 +137,22 @@ export function MiniPlayer({ onPress }: Props) {
               />
             </Animated.View>
           </Pressable>
+
+          {/* Next Button */}
           <Pressable
             onPress={(e) => {
               e.stopPropagation()
               playNext()
             }}
             style={styles.nextBtn}
-            hitSlop={8}
+            hitSlop={6}
           >
-            <MaterialIcons name="skip-next" size={24} color={Colors.textPrimary} />
+            <MaterialIcons name="skip-next" size={22} color="#FFFFFF" />
           </Pressable>
         </View>
       </Pressable>
 
-      {/* Glowing progress line at the bottom edge */}
+      {/* Bottom Glowing Progress Line */}
       <View style={styles.progressTrack}>
         <View
           style={[
@@ -172,42 +173,53 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: Spacing.sm,
     right: Spacing.sm,
-    height: MINI_PLAYER_HEIGHT,
-    borderRadius: 12,
+    height: 60,
+    borderRadius: 14,
     overflow: 'hidden',
-
     borderWidth: 1,
-    backgroundColor: '#161622',
-    borderColor: 'rgba(255, 255, 255, 0.18)',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.70,
-    shadowRadius: 16,
-    elevation: 14,
-
+    shadowOpacity: 0.60,
+    shadowRadius: 12,
+    elevation: 12,
+    zIndex: 100,
   },
   container: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.sm,
-    gap: Spacing.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   thumbWrap: {
+    borderRadius: 10,
+    overflow: 'hidden',
+    marginRight: 12,
     ...Shadows.subtle,
   },
   info: {
     flex: 1,
     minWidth: 0,
     justifyContent: 'center',
+    marginRight: 8,
   },
-  title: {
+  titleText: {
+    fontSize: 14,
+    lineHeight: 18,
+    color: '#FFFFFF',
     letterSpacing: -0.2,
+  },
+  artistText: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: 'rgba(255, 255, 255, 0.60)',
+    marginTop: 2,
   },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 8,
   },
   playBtn: {
     width: 36,
@@ -225,16 +237,18 @@ const styles = StyleSheet.create({
   nextBtn: {
     width: 36,
     height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   progressTrack: {
-    height: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    height: 2.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     width: '100%',
   },
   progressFill: {
-    height: 2,
+    height: 2.5,
     shadowColor: Colors.accent,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.8,

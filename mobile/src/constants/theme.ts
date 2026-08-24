@@ -12,8 +12,8 @@ export const Colors = {
   bgBase: '#000000',
   bgSurface: 'rgba(255,255,255,0.04)',     // glass card / list surface
   bgElevated: 'rgba(255,255,255,0.08)',    // elevated glass (modals, inputs)
-  bgSheet: '#050508',                      // bottom sheets — near-opaque dark
-  bgOverlay: 'rgba(0,0,0,0.75)',           // dimmer behind sheets/modals
+  bgSheet: '#12121A',                      // bottom sheets — sleek dark glass
+  bgOverlay: 'rgba(0,0,0,0.70)',           // dimmer behind sheets/modals
   bgTabBar: '#000000',                     // jet black bottom bar
 
 
@@ -117,10 +117,48 @@ export const Spacing = {
   '3xl': 64,
 } as const
 
-// ─── Typography ───────────────────────────────────────────────────────────────
+import { Platform } from 'react-native'
+
+// ─── Typography & Fonts ───────────────────────────────────────────────────────
+
+export const Fonts = {
+  default: Platform.select({
+    ios: 'System',
+    android: 'sans-serif',
+    default: 'sans-serif',
+  }),
+
+  // Spotify-style Full Player Primary Font (Geometric Sans-Serif Bold)
+  fullPlayer: Platform.select({
+    ios: 'AvenirNext-Bold',
+    android: 'sans-serif-heavy',
+    default: 'sans-serif',
+  }),
+
+  // Spotify-style Full Player Track Title Font (Ultra-Bold / Black Weight)
+  fullPlayerTitle: Platform.select({
+    ios: 'AvenirNext-Heavy',
+    android: 'sans-serif-black',
+    default: 'sans-serif',
+  }),
+
+  // Heavy Bold Lyrics Font (Spotify / Apple Music Style)
+  lyrics: Platform.select({
+    ios: 'AvenirNext-Heavy',
+    android: 'sans-serif-black',
+    default: 'sans-serif',
+  }),
+
+  // Subtle / Unfocused Lyrics Font
+  lyricsSubtle: Platform.select({
+    ios: 'AvenirNext-DemiBold',
+    android: 'sans-serif-medium',
+    default: 'sans-serif',
+  }),
+} as const
 
 export const Typography = {
-  fontFamily: 'System',
+  fontFamily: Fonts.default,
   weights: {
     regular: '400' as const,
     medium: '500' as const,
@@ -155,8 +193,6 @@ export const FontWeights = {
 export const TAB_BAR_HEIGHT = 56      // sleek edge-to-edge tab bar height
 export const MINI_PLAYER_HEIGHT = 60  // mini player height
 export const MINI_PLAYER_MARGIN = 8   // gap above tab bar
-
-import { Platform } from 'react-native'
 
 /**
  * For an edge-to-edge tab bar, the bottom offset is 0.

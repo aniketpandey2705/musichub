@@ -25,18 +25,59 @@ export function useFavorites(
       favoritesApi.add({
         video_id,
         ...song!,
-        duration: Math.round(song!.duration),
+        duration: Math.round(song?.duration || 0),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['favorites'] }),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['favorites'] })
+      const previousFavorites = queryClient.getQueryData(['favorites']) || []
+      const newFav = {
+        id: `temp-${Date.now()}`,
+        video_id,
+        title: song?.title || '',
+        channel: song?.channel || '',
+        thumbnail_url: song?.thumbnail_url || '',
+        duration: song?.duration || 0,
+      }
+      queryClient.setQueryData(['favorites'], (old: any[] = []) => [newFav, ...old])
+      return { previousFavorites }
+    },
+    onError: (_err, _variables, context) => {
+      if (context?.previousFavorites) {
+        queryClient.setQueryData(['favorites'], context.previousFavorites)
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['favorites'] })
+    },
   })
 
   const removeMutation = useMutation({
     mutationFn: () => favoritesApi.remove(video_id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['favorites'] }),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['favorites'] })
+      const previousFavorites = queryClient.getQueryData(['favorites']) || []
+      queryClient.setQueryData(['favorites'], (old: any[] = []) =>
+        old.filter((f) => f.video_id !== video_id)
+      )
+      return { previousFavorites }
+    },
+    onError: (_err, _variables, context) => {
+      if (context?.previousFavorites) {
+        queryClient.setQueryData(['favorites'], context.previousFavorites)
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['favorites'] })
+    },
   })
 
-  const toggleFavorite = () =>
-    isFavorited ? removeMutation.mutateAsync() : addMutation.mutateAsync()
+  const toggleFavorite = () => {
+    if (isFavorited) {
+      removeMutation.mutate()
+    } else {
+      addMutation.mutate()
+    }
+  }
 
   return { isFavorited, toggleFavorite }
 }

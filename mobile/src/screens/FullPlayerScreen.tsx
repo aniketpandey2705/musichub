@@ -8,12 +8,15 @@ import {
   Dimensions,
   BackHandler,
   FlatList,
+  Modal,
+  Platform,
 } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { PanGestureHandler, State, ScrollView } from 'react-native-gesture-handler'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
+import { BlurView } from 'expo-blur'
 import { MaterialIcons } from '@expo/vector-icons'
 
 import Slider from '@react-native-community/slider'
@@ -24,15 +27,18 @@ import {
   FontSizes,
   FontWeights,
   Shadows,
+  Fonts,
 } from '../constants/theme'
 import { usePlayerStore } from '../stores/playerStore'
 import { Text } from '../components/Text'
 import { SongRow } from '../components/SongRow'
 import { formatDuration } from '../utils/format'
 import { useFavorites } from '../hooks/useFavorites'
+import { usePlaylists } from '../hooks/usePlaylists'
 import { useToastStore } from '../stores/toastStore'
 import { useDownloadStore } from '../stores/downloadStore'
 import { playerApi } from '../api/player'
+import { TopNotchFade } from '../components/TopNotchFade'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 
 
@@ -72,6 +78,26 @@ export function FullPlayerScreen({ navigation }: Props) {
   const track = currentIndex >= 0 ? queue[currentIndex] : null
   const pushToast = useToastStore((s) => s.pushToast)
   const startDownload = useDownloadStore((s) => s.startDownload)
+  const { playlists, addSong } = usePlaylists()
+  const [showPlaylistModal, setShowPlaylistModal] = useState(false)
+
+  const handleAddToPlaylist = async (playlistId: string, playlistTitle: string) => {
+    if (!track) return
+    try {
+      await addSong(playlistId, {
+        video_id: track.video_id ?? (track as any).id,
+        title: track.title,
+        channel: track.channel,
+        thumbnail_url: track.thumbnail_url,
+        duration: track.duration,
+      })
+      pushToast('success', `Added to ${playlistTitle}`)
+      setShowPlaylistModal(false)
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Failed to add song'
+      pushToast('error', msg)
+    }
+  }
 
   const handleDownloadTrack = async () => {
     if (!track) return
@@ -490,14 +516,9 @@ export function FullPlayerScreen({ navigation }: Props) {
             </Text>
           </View>
 
-          <TouchableOpacity
-            onPress={isQueueVisible ? () => navigation.goBack() : handleFavorite}
-            style={styles.headerGlassCircleBtn}
-            hitSlop={10}
-          >
-            {isQueueVisible ? (
-              <MaterialIcons name="keyboard-arrow-down" size={26} color="#FFFFFF" />
-            ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {/* Heart / Favorite */}
+            <TouchableOpacity onPress={handleFavorite} style={styles.headerGlassCircleBtn} hitSlop={10}>
               <Animated.View style={{ transform: [{ scale: heartScale }] }}>
                 <MaterialIcons
                   name={isFavorited ? 'favorite' : 'favorite-border'}
@@ -505,8 +526,13 @@ export function FullPlayerScreen({ navigation }: Props) {
                   color={isFavorited ? Colors.danger : '#FFFFFF'}
                 />
               </Animated.View>
-            )}
-          </TouchableOpacity>
+            </TouchableOpacity>
+
+            {/* Add to Playlist */}
+            <TouchableOpacity onPress={() => setShowPlaylistModal(true)} style={styles.headerGlassCircleBtn} hitSlop={10}>
+              <MaterialIcons name="playlist-add" size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Main Content Layout */}
@@ -534,7 +560,7 @@ export function FullPlayerScreen({ navigation }: Props) {
               </Text>
             </View>
 
-            {/* 3. Inline Apple Music Style Lyrics Preview Stanzas (Animated Fade Up) */}
+            {/* 3. Inline Apple Music Style Lyrics Preview Stanzas */}
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={handleToggleLyrics}
@@ -560,8 +586,6 @@ export function FullPlayerScreen({ navigation }: Props) {
               </Animated.View>
             </TouchableOpacity>
 
-
-
             {/* 4. Seek Slider Bar */}
             <View style={styles.seekContainer}>
               <Animated.View style={{ opacity: isBuffering ? pulseAnim : 1, width: '100%' }}>
@@ -586,57 +610,17 @@ export function FullPlayerScreen({ navigation }: Props) {
               </View>
             </View>
 
-            {/* 5. Secondary Action Row (Shuffle, Lyrics, Queue, Download, Repeat) */}
-            <View style={styles.actionRow}>
+            {/* 5. Primary Transport Control Bar (Shuffle, Prev, Play/Pause, Next, Repeat) */}
+            <View style={styles.transportRow}>
               {/* Shuffle */}
-              <TouchableOpacity onPress={handleToggleShuffle} hitSlop={10}>
+              <TouchableOpacity onPress={handleToggleShuffle} hitSlop={10} style={styles.smallControlBtn}>
                 <MaterialIcons
                   name="shuffle"
                   size={22}
-                  color={shuffle ? Colors.accent : 'rgba(255,255,255,0.65)'}
+                  color={shuffle ? Colors.accent : 'rgba(255,255,255,0.55)'}
                 />
               </TouchableOpacity>
 
-              {/* Lyrics */}
-              <TouchableOpacity onPress={handleToggleLyrics} hitSlop={10}>
-                <MaterialIcons
-                  name="subtitles"
-                  size={22}
-                  color={showLyrics ? Colors.accent : 'rgba(255,255,255,0.65)'}
-                />
-              </TouchableOpacity>
-
-              {/* Queue */}
-              <TouchableOpacity onPress={toggleQueueVisible} hitSlop={10}>
-                <MaterialIcons
-                  name="queue-music"
-                  size={22}
-                  color={isQueueVisible ? Colors.accent : 'rgba(255,255,255,0.65)'}
-                />
-              </TouchableOpacity>
-
-              {/* Download */}
-              <TouchableOpacity onPress={handleDownloadTrack} hitSlop={10}>
-                <MaterialIcons
-                  name="file-download"
-                  size={22}
-                  color="rgba(255,255,255,0.65)"
-                />
-              </TouchableOpacity>
-
-              {/* Repeat */}
-              <TouchableOpacity onPress={handleCycleRepeat} hitSlop={10}>
-                <MaterialIcons
-                  name={repeat === 'none' ? 'repeat' : repeat === 'all' ? 'repeat' : 'repeat-one'}
-                  size={22}
-                  color={repeat !== 'none' ? Colors.accent : 'rgba(255,255,255,0.65)'}
-                />
-              </TouchableOpacity>
-            </View>
-
-
-            {/* 6. Primary Transport Row */}
-            <View style={styles.transportRow}>
               {/* Skip Previous */}
               <TouchableOpacity onPress={playPrev} hitSlop={10} style={styles.controlDarkBtn}>
                 <MaterialIcons name="skip-previous" size={28} color="#FFFFFF" />
@@ -656,6 +640,33 @@ export function FullPlayerScreen({ navigation }: Props) {
               {/* Skip Next */}
               <TouchableOpacity onPress={playNext} hitSlop={10} style={styles.controlDarkBtn}>
                 <MaterialIcons name="skip-next" size={28} color="#FFFFFF" />
+              </TouchableOpacity>
+
+              {/* Repeat */}
+              <TouchableOpacity onPress={handleCycleRepeat} hitSlop={10} style={styles.smallControlBtn}>
+                <MaterialIcons
+                  name={repeat === 'none' ? 'repeat' : repeat === 'all' ? 'repeat' : 'repeat-one'}
+                  size={22}
+                  color={repeat !== 'none' ? Colors.accent : 'rgba(255,255,255,0.55)'}
+                />
+              </TouchableOpacity>
+            </View>
+
+            {/* 6. Utility Action Pills Bar (Lyrics, Download, Queue) */}
+            <View style={styles.utilityPillsRow}>
+              <TouchableOpacity onPress={handleToggleLyrics} style={styles.utilityPillBtn}>
+                <MaterialIcons name="subtitles" size={16} color={showLyrics ? Colors.accent : 'rgba(255,255,255,0.85)'} />
+                <Text style={[styles.utilityPillText, showLyrics && { color: Colors.accent }]}>Lyrics</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity onPress={handleDownloadTrack} style={styles.utilityPillBtn}>
+                <MaterialIcons name="file-download" size={16} color="rgba(255,255,255,0.85)" />
+                <Text style={styles.utilityPillText}>Download</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity onPress={toggleQueueVisible} style={styles.utilityPillBtn}>
+                <MaterialIcons name="queue-music" size={16} color={isQueueVisible ? Colors.accent : 'rgba(255,255,255,0.85)'} />
+                <Text style={[styles.utilityPillText, isQueueVisible && { color: Colors.accent }]}>Queue</Text>
               </TouchableOpacity>
             </View>
 
@@ -680,6 +691,7 @@ export function FullPlayerScreen({ navigation }: Props) {
                 },
               ]}
             >
+              <TopNotchFade height={insets.top + 28} />
               <ScrollView
                 ref={scrollRef}
                 simultaneousHandlers={queuePanRef}
@@ -715,6 +727,65 @@ export function FullPlayerScreen({ navigation }: Props) {
           </PanGestureHandler>
         </View>
 
+        {/* Add to Playlist Centered Blur Modal */}
+        <Modal
+          visible={showPlaylistModal}
+          animationType="fade"
+          transparent
+          onRequestClose={() => setShowPlaylistModal(false)}
+        >
+          <View style={styles.modalCenteredWrapper}>
+            <TouchableOpacity
+              style={StyleSheet.absoluteFillObject}
+              activeOpacity={1}
+              onPress={() => setShowPlaylistModal(false)}
+            >
+              <BlurView
+                intensity={75}
+                tint="dark"
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.65)' }} />
+            </TouchableOpacity>
+
+            <View style={styles.modalCard}>
+              <View style={styles.modalHeader}>
+                <Text weight="bold" style={{ color: '#FFFFFF', fontSize: 16 }}>Add to Playlist</Text>
+                <TouchableOpacity onPress={() => setShowPlaylistModal(false)} hitSlop={10}>
+                  <MaterialIcons name="close" size={22} color="rgba(255,255,255,0.6)" />
+                </TouchableOpacity>
+              </View>
+
+              {playlists.length === 0 ? (
+                <View style={{ paddingVertical: 28, alignItems: 'center' }}>
+                  <MaterialIcons name="playlist-add" size={36} color="rgba(255,255,255,0.3)" />
+                  <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13, marginTop: 8 }}>
+                    No playlists created yet.
+                  </Text>
+                </View>
+              ) : (
+                <ScrollView style={{ maxHeight: 280 }} showsVerticalScrollIndicator={false}>
+                  {playlists.map((pl) => (
+                    <TouchableOpacity
+                      key={pl.id}
+                      style={styles.playlistSelectItem}
+                      onPress={() => handleAddToPlaylist(pl.id, pl.title)}
+                    >
+                      <View style={styles.playlistItemIcon}>
+                        <MaterialIcons name="playlist-play" size={22} color={Colors.accent} />
+                      </View>
+                      <Text weight="semibold" style={styles.playlistSelectTitle}>
+                        {pl.title}
+                      </Text>
+                      <MaterialIcons name="add" size={20} color="rgba(255,255,255,0.4)" />
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          </View>
+        </Modal>
+
         {/* Full-Page Apple Music Time-Synced Lyrics Mode */}
         {showLyrics && (
           <View
@@ -723,6 +794,7 @@ export function FullPlayerScreen({ navigation }: Props) {
               { position: 'absolute', top: -insets.top, left: 0, right: 0, bottom: 0, zIndex: 1000 },
             ]}
           >
+            <TopNotchFade height={insets.top + 34} />
             {/* Ambient Background */}
             <View style={StyleSheet.absoluteFill}>
               <Image
@@ -748,7 +820,7 @@ export function FullPlayerScreen({ navigation }: Props) {
             </View>
 
             {/* Full Lyrics Top Header with Prominent Back Button */}
-            <View style={[styles.fullLyricsHeader, { paddingTop: Math.max(insets.top, 36) + Spacing.base }]}>
+            <View style={[styles.fullLyricsHeader, { paddingTop: insets.top + Spacing.xl + Spacing.sm }]}>
               <TouchableOpacity
                 onPress={() => setShowLyrics(false)}
                 style={styles.headerGlassCircleBtn}
@@ -792,7 +864,7 @@ export function FullPlayerScreen({ navigation }: Props) {
                 keyExtractor={(item) => `lyric-${item.id}`}
                 style={{ flex: 1, paddingHorizontal: Spacing.xl }}
                 contentContainerStyle={{
-                  paddingTop: SCREEN_HEIGHT * 0.22,
+                  paddingTop: SCREEN_HEIGHT * 0.28,
                   paddingBottom: SCREEN_HEIGHT * 0.35,
                 }}
                 showsVerticalScrollIndicator={false}
@@ -919,18 +991,26 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
     zIndex: 2,
+    position: 'relative',
   },
   headerTitleWrap: {
-    flex: 1,
+    position: 'absolute',
+    left: 0,
+    right: 0,
     alignItems: 'center',
+    justifyContent: 'center',
+    pointerEvents: 'none',
   },
   headerTitleText: {
+    fontFamily: Fonts.fullPlayer,
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#FFFFFF',
+    letterSpacing: 0.2,
   },
   headerGlassCircleBtn: {
     width: 44,
@@ -978,13 +1058,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   titleText: {
+    fontFamily: Fonts.fullPlayerTitle,
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: '900',
     color: '#FFFFFF',
     textAlign: 'center',
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
   },
   artistText: {
+    fontFamily: Fonts.fullPlayer,
     fontSize: 15,
     fontWeight: '700',
     color: 'rgba(255,255,255,0.70)',
@@ -1001,16 +1083,18 @@ const styles = StyleSheet.create({
     marginVertical: Spacing.xs,
   },
   lyricSubtleText: {
-    fontSize: 16,
+    fontFamily: Fonts.lyricsSubtle,
+    fontSize: 15,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.30)',
-    opacity: 0.35,
+    color: 'rgba(255,255,255,0.35)',
+    opacity: 0.4,
     textAlign: 'center',
   },
 
   lyricActiveText: {
+    fontFamily: Fonts.lyrics,
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '900',
     color: '#FFFFFF',
     textAlign: 'center',
     marginVertical: 4,
@@ -1031,6 +1115,7 @@ const styles = StyleSheet.create({
     marginTop: -4,
   },
   timeText: {
+    fontFamily: Fonts.fullPlayer,
     fontSize: 12,
     fontWeight: '700',
     color: 'rgba(255,255,255,0.65)',
@@ -1101,16 +1186,18 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   fullLyricsSongTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontFamily: Fonts.fullPlayerTitle,
+    fontSize: 15,
+    fontWeight: '700',
     color: '#FFFFFF',
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
   fullLyricsArtist: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: 'rgba(255,255,255,0.70)',
-    marginTop: 2,
+    fontFamily: Fonts.fullPlayer,
+    fontSize: 12,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.60)',
+    marginTop: 1,
   },
   lyricsLoadingCenter: {
     flex: 1,
@@ -1122,9 +1209,10 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   appleFullLyricText: {
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
   },
   appleFullLyricFocused: {
+    fontFamily: Fonts.lyrics,
     fontSize: 32,
     fontWeight: '900',
     lineHeight: 46,
@@ -1132,6 +1220,7 @@ const styles = StyleSheet.create({
     opacity: 1,
   },
   appleFullLyricSubtle: {
+    fontFamily: Fonts.lyricsSubtle,
     fontSize: 26,
     fontWeight: '800',
     lineHeight: 40,
@@ -1150,5 +1239,108 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.xl,
     marginTop: Spacing.xs,
+  },
+
+  // Redesigned Action Layout Styles
+  infoAndActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    paddingHorizontal: Spacing.xs,
+    marginTop: Spacing.xs,
+  },
+  quickActionsGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  quickActionIconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  smallControlBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  utilityPillsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    marginTop: 14,
+  },
+  utilityPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  utilityPillText: {
+    fontFamily: Fonts.fullPlayer,
+    fontSize: 12,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.85)',
+  },
+
+  // Add to Playlist Centered Blur Modal
+  modalCenteredWrapper: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.lg,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#12121A',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    padding: Spacing.base,
+    ...Shadows.float,
+    zIndex: 10,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  playlistSelectItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+  },
+  playlistItemIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  playlistSelectTitle: {
+    flex: 1,
+    fontSize: 14,
+    color: '#FFFFFF',
   },
 })

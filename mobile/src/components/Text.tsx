@@ -5,7 +5,7 @@ import {
   type TextProps,
   type TextStyle,
 } from 'react-native'
-import { Colors, FontSizes, FontWeights } from '../constants/theme'
+import { Colors, Fonts, FontSizes, FontWeights } from '../constants/theme'
 
 type SizeKey = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl'
 type WeightKey = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold' | 'black'
@@ -17,6 +17,7 @@ interface Props extends TextProps {
   weight?: WeightKey
   variant?: Variant
   tabular?: boolean
+  fontFamily?: string
 }
 
 export function Text({
@@ -24,6 +25,7 @@ export function Text({
   weight = 'regular',
   variant = 'primary',
   tabular = false,
+  fontFamily,
   style,
   children,
   ...rest
@@ -32,6 +34,7 @@ export function Text({
     <RNText
       style={[
         styles.base,
+        fontFamily ? { fontFamily } : null,
         { fontSize: FontSizes[size] },
         { fontWeight: FontWeights[weight] },
         variantColors[variant],
@@ -57,7 +60,7 @@ const variantColors: Record<Variant, TextStyle> = {
 const styles = StyleSheet.create({
   base: {
     color: Colors.textPrimary,
-    fontFamily: 'System',
+    fontFamily: Fonts.default,
   },
   tabular: {
     fontVariant: ['tabular-nums'],
