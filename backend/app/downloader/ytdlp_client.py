@@ -14,12 +14,27 @@ from app.redis_client import get_cache, set_cache, acquire_semaphore, release_se
 from app.http_client import get_http_client
 
 
-cookies_file = settings.ytdlp_cookies_file
-if not cookies_file or not Path(cookies_file).exists():
-    logger.warning(f"YTDLP_COOKIES_FILE is not set or file does not exist at {cookies_file}. Local development may work, but production will likely hit bot detection without valid cookies.")
+cookies_file_setting = settings.ytdlp_cookies_file
+cookies_file: Optional[str] = None
+
+if cookies_file_setting:
+    p = Path(cookies_file_setting).expanduser().resolve()
+    if p.exists():
+        cookies_file = str(p)
+        logger.info(f"Loaded yt-dlp cookies file from: {cookies_file}")
+    else:
+        logger.warning(f"YTDLP_COOKIES_FILE path '{cookies_file_setting}' does not exist (resolved to '{p}')! Cookies will not be passed.")
+else:
+    logger.info("YTDLP_COOKIES_FILE is not set.")
 
 
 def _add_cookies(opts: dict) -> dict:
+    # Use android/ios/mweb player clients to bypass YouTube bot detection on cloud/datacenter IPs
+    opts["extractor_args"] = {
+        "youtube": {
+            "player_client": ["android", "ios", "mweb"]
+        }
+    }
     if cookies_file and Path(cookies_file).exists():
         opts["cookiefile"] = cookies_file
     return opts

@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_DAYS: int = 30
     YOUTUBE_API_KEY: str | None = None
-    ytdlp_cookies_file: str = Field(..., description="Path to the cookies file for ytdlp")
+    ytdlp_cookies_file: str | None = Field(default=None, description="Path to the cookies file for ytdlp")
     SUPABASE_URL: str | None = None
     SUPABASE_SERVICE_ROLE_KEY: str | None = None
     SUPABASE_ANON_KEY: str | None = None
