@@ -170,7 +170,7 @@ async def download_audio(
     output_dir: Optional[Path] = None,
     cancel_checker: Optional[Callable[[], bool]] = None,
 ) -> Path:
-    """Download audio from YouTube."""
+    """Download audio from YouTube with automatic stream URL fallback."""
     out_dir = output_dir or DOWNLOADS_PATH
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -178,14 +178,22 @@ async def download_audio(
     url = f"https://www.youtube.com/watch?v={video_id}"
     opts = _build_download_opts(download_id, fmt, progress_callback, out_dir, cancel_checker)
 
-    def _download() -> None:
+    def _download(target_url: str) -> None:
         if cancel_checker and cancel_checker():
             raise yt_dlp.utils.DownloadError("Download cancelled by user")
         with yt_dlp.YoutubeDL(opts) as ydl:
-            ydl.download([url])
+            ydl.download([target_url])
 
     loop = asyncio.get_event_loop()
-    await loop.run_in_executor(None, _download)
+    try:
+        await loop.run_in_executor(None, _download, url)
+    except Exception as exc:
+        logger.warning(f"Direct yt-dlp download failed for {video_id} ({exc}). Trying stream URL fallback...")
+        stream_url = await get_stream_url(video_id)
+        if stream_url:
+            await loop.run_in_executor(None, _download, stream_url)
+        else:
+            raise exc
 
     # Locate the output file — extension depends on format + availability
     candidates = ["mp3", "m4a", "opus", "webm", "ogg"]
@@ -233,8 +241,37 @@ async def _resolve_ytdlp(video_id: str) -> Optional[str]:
     finally:
         await release_semaphore("ytdlp_concurrent_limit")
 
+PIPED_INSTANCES = [
+    "https://pipedapi.kavin.rocks",
+    "https://api.piped.video",
+    "https://pipedapi.garudalinux.org",
+    "https://pipedapi.tokhmi.xyz",
+    "https://pipedapi.simplelogin.fr",
+]
+
+
+async def _resolve_piped(video_id: str) -> Optional[str]:
+    client = get_http_client()
+    for instance in PIPED_INSTANCES:
+        try:
+            res = await client.get(f"{instance}/streams/{video_id}", timeout=5.0)
+            if res.status_code == 200:
+                data = res.json()
+                audio_streams = data.get("audioStreams", [])
+                if audio_streams:
+                    best_audio = max(audio_streams, key=lambda x: x.get("bitrate", 0))
+                    url = best_audio.get("url")
+                    if url:
+                        logger.info(f"Successfully resolved audio stream for {video_id} via Piped instance ({instance})")
+                        return url
+        except Exception as e:
+            logger.debug(f"Piped instance {instance} failed for {video_id}: {e}")
+            continue
+    return None
+
+
 async def get_stream_url(video_id: str) -> Optional[str]:
-    """Resolve the direct audio stream URL without downloading using yt-dlp."""
+    """Resolve the direct audio stream URL using yt-dlp with automatic Piped API fallback."""
     cache_key = f"stream_url:{video_id}"
     cached = await get_cache(cache_key)
     if cached:
@@ -243,11 +280,17 @@ async def get_stream_url(video_id: str) -> Optional[str]:
 
     start_time = time.perf_counter()
     
+    # 1. Primary resolution via yt-dlp
     url = await _resolve_ytdlp(video_id)
     
+    # 2. Secondary fallback via Piped API if YouTube blocked Render's IP
+    if not url:
+        logger.info(f"yt-dlp resolution failed for {video_id}. Attempting Piped API fallback...")
+        url = await _resolve_piped(video_id)
+
     elapsed = time.perf_counter() - start_time
     if url:
-        logger.info(f"Stream resolved for {video_id} by ytdlp in {elapsed:.3f}s")
+        logger.info(f"Stream resolved for {video_id} in {elapsed:.3f}s")
         # Cache for 2 hours
         await set_cache(cache_key, url, 7200)
         return url
