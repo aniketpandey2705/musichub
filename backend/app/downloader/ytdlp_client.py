@@ -132,17 +132,15 @@ async def search_youtube(query: str, limit: int = 20) -> list[dict]:
     search_query = f"ytsearch{limit}:{query}"
     opts = _build_search_opts()
 
-    def _search(target_query: str = search_query) -> list[dict]:
+    def _search() -> list[dict]:
         with yt_dlp.YoutubeDL(opts) as ydl:
             try:
-                info = ydl.extract_info(target_query, download=False)
+                info = ydl.extract_info(search_query, download=False)
                 if not info or "entries" not in info:
                     return []
                 return [e for e in info["entries"] if e is not None]
             except Exception as e:
-                if "Sign in to confirm you're not a bot" in str(e) and not target_query.startswith("ivsearch:"):
-                    logger.warning(f"Bot detection triggered for search. Falling back to Invidious search.")
-                    return _search(f"ivsearch:{query}")
+                logger.error(f"Search error: {e}")
                 raise e
 
     loop = asyncio.get_event_loop()
@@ -161,39 +159,19 @@ async def download_audio(
     output_dir: Optional[Path] = None,
     cancel_checker: Optional[Callable[[], bool]] = None,
 ) -> Path:
-    """Download audio from YouTube.
-
-    Args:
-        video_id: YouTube video ID.
-        download_id: Unique job ID used as the output filename stem during download.
-            The caller is responsible for renaming the file to a human-readable name.
-        fmt: Output format — 'mp3', 'm4a', or 'webm'.
-        progress_callback: yt-dlp progress hook.
-        output_dir: Directory for the file. Defaults to DOWNLOADS_PATH.
-
-    Returns:
-        Path to the downloaded file.
-    """
+    """Download audio from YouTube."""
     out_dir = output_dir or DOWNLOADS_PATH
     out_dir.mkdir(parents=True, exist_ok=True)
 
-
-    logger.info(f"Using yt-dlp fallback for {video_id} (format {fmt})")
+    logger.info(f"Using yt-dlp for {video_id} (format {fmt})")
     url = f"https://www.youtube.com/watch?v={video_id}"
     opts = _build_download_opts(download_id, fmt, progress_callback, out_dir, cancel_checker)
 
-    def _download(target_url: str = url) -> None:
+    def _download() -> None:
         if cancel_checker and cancel_checker():
             raise yt_dlp.utils.DownloadError("Download cancelled by user")
         with yt_dlp.YoutubeDL(opts) as ydl:
-            try:
-                ydl.download([target_url])
-            except Exception as e:
-                if "Sign in to confirm you're not a bot" in str(e) and not target_url.startswith("iv:"):
-                    logger.warning(f"Bot detection triggered for download {video_id}. Falling back to Invidious.")
-                    _download(f"iv:{video_id}")
-                else:
-                    raise e
+            ydl.download([url])
 
     loop = asyncio.get_event_loop()
     await loop.run_in_executor(None, _download)
@@ -231,23 +209,15 @@ async def _resolve_ytdlp(video_id: str) -> Optional[str]:
             "noplaylist": True,
         })
 
-        def _extract(target_url: str = url) -> Optional[str]:
+        def _extract() -> Optional[str]:
             with yt_dlp.YoutubeDL(opts) as ydl:
-                try:
-                    info = ydl.extract_info(target_url, download=False)
-                    return info.get("url") if info else None
-                except Exception as e:
-                    if "Sign in to confirm you're not a bot" in str(e) and not target_url.startswith("iv:"):
-                        logger.warning(f"Bot detection triggered for stream extraction {video_id}. Falling back to Invidious.")
-                        return _extract(f"iv:{video_id}")
-                    logger.error(f"yt-dlp extract_info error: {e}")
-                    raise e
+                info = ydl.extract_info(url, download=False)
+                return info.get("url") if info else None
 
         loop = asyncio.get_event_loop()
         return await loop.run_in_executor(None, _extract)
     except Exception as e:
-        if "Sign in to confirm you're not a bot" in str(e):
-             await set_circuit_breaker("ytdlp_bot_detection", True, 3600)
+        logger.error(f"yt-dlp extract_info error for {video_id}: {e}")
         return None
     finally:
         await release_semaphore("ytdlp_concurrent_limit")

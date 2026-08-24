@@ -72,6 +72,6 @@ app.add_middleware(
 app.include_router(api_router)
 
 
-@app.get("/health", tags=["health"])
+@app.api_route("/health", methods=["GET", "HEAD", "POST"], tags=["health"])
 async def health() -> dict:
     return {"status": "ok", "service": "musichub-api", "version": "1.0.0"}
