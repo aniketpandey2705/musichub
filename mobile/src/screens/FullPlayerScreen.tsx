@@ -173,54 +173,83 @@ export function FullPlayerScreen({ navigation }: Props) {
   const durationSec = track?.duration || 0
 
   useEffect(() => {
+    let isCancelled = false
     setRawLyricsText(null)
     setShowLyrics(false)
     if (currentVideoId && track) {
       playerApi.getLyrics(currentVideoId, track.title, track.channel).then((data) => {
-        if (data?.lyrics) {
-          setRawLyricsText(data.lyrics)
+        if (!isCancelled) {
+          if (data?.lyrics) {
+            setRawLyricsText(data.lyrics)
+          } else {
+            setRawLyricsText(null)
+          }
         }
-      }).catch(() => {})
+      }).catch(() => {
+        if (!isCancelled) setRawLyricsText(null)
+      })
+    }
+    return () => {
+      isCancelled = true
     }
   }, [currentVideoId, track?.title, track?.channel])
 
 
-  // Parse raw lyrics into timestamped LyricItems
+  // Parse raw lyrics into timestamped LyricItems with offset and multi-tag support
   const parsedLyrics = useMemo<LyricItem[]>(() => {
     if (!rawLyricsText) return []
-    const lines = rawLyricsText
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0)
 
-    if (lines.length === 0) return []
-
-    // Check if LRC format timestamps exist e.g. [00:12.34]
-    const lrcRegex = /^\[(\d{2}):(\d{2})(?:\.(\d{2,3}))?\](.*)/
-    const hasLrc = lines.some((l) => lrcRegex.test(l))
-
-    if (hasLrc) {
-      const items: LyricItem[] = []
-      lines.forEach((line, idx) => {
-        const match = lrcRegex.exec(line)
-        if (match) {
-          const min = parseInt(match[1], 10)
-          const sec = parseInt(match[2], 10)
-          const ms = match[3] ? parseInt(match[3], 10) / (match[3].length === 2 ? 100 : 1000) : 0
-          const time = min * 60 + sec + ms
-          const text = match[4].trim()
-          if (text) {
-            items.push({ id: idx, text, timestampSec: time })
-          }
-        }
-      })
-      if (items.length > 0) return items
+    // Parse [offset: +/-ms] if present in header
+    let offsetSec = 0
+    const offsetMatch = /\[offset\s*:\s*([+-]?\d+)\]/i.exec(rawLyricsText)
+    if (offsetMatch) {
+      offsetSec = parseInt(offsetMatch[1], 10) / 1000
     }
 
-    // Proportional timestamp fallback for time-synced auto scrolling
-    const total = lines.length
+    const lines = rawLyricsText.split('\n')
+    const items: LyricItem[] = []
+    const timeTagRegex = /\[(\d{1,2}):(\d{2})(?:[\.:](\d{1,3}))?\]/g
+    let idCounter = 0
+
+    for (const line of lines) {
+      const trimmed = line.trim()
+      if (!trimmed) continue
+
+      const matches: RegExpExecArray[] = []
+      let m: RegExpExecArray | null
+      timeTagRegex.lastIndex = 0
+      while ((m = timeTagRegex.exec(trimmed)) !== null) {
+        matches.push(m)
+      }
+
+      if (matches.length > 0) {
+        const text = trimmed.replace(timeTagRegex, '').trim()
+        if (text) {
+          for (const match of matches) {
+            const min = parseInt(match[1], 10)
+            const sec = parseInt(match[2], 10)
+            const ms = match[3] ? parseFloat(`0.${match[3]}`) : 0
+            const time = Math.max(0, min * 60 + sec + ms + offsetSec)
+            items.push({ id: idCounter++, text, timestampSec: time })
+          }
+        }
+      }
+    }
+
+    if (items.length > 0) {
+      return items.sort((a, b) => a.timestampSec - b.timestampSec)
+    }
+
+    // Proportional timestamp fallback for plain text lyrics
+    const plainLines = lines
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0 && !l.startsWith('[ar:') && !l.startsWith('[ti:') && !l.startsWith('[al:') && !l.startsWith('[by:'))
+
+    if (plainLines.length === 0) return []
+
+    const total = plainLines.length
     const duration = durationSec > 0 ? durationSec : 180
-    return lines.map((text, idx) => ({
+    return plainLines.map((text, idx) => ({
       id: idx,
       text,
       timestampSec: (idx / total) * duration,
@@ -285,18 +314,26 @@ export function FullPlayerScreen({ navigation }: Props) {
       return
     }
     setShowLyrics(true)
-    if (!rawLyricsText && currentVideoId) {
+    const targetVideoId = currentVideoId
+    if (!rawLyricsText && targetVideoId) {
       setLoadingLyrics(true)
       try {
-        const data = await playerApi.getLyrics(currentVideoId, track?.title, track?.channel)
-        if (data?.lyrics) {
-
-          setRawLyricsText(data.lyrics)
-        } else {
-          setRawLyricsText('No lyrics found for this track.')
+        const data = await playerApi.getLyrics(targetVideoId, track?.title, track?.channel)
+        const activeTrack = usePlayerStore.getState().queue[usePlayerStore.getState().currentIndex]
+        const activeVideoId = activeTrack?.video_id ?? (activeTrack as any)?.id ?? ''
+        if (activeVideoId === targetVideoId) {
+          if (data?.lyrics) {
+            setRawLyricsText(data.lyrics)
+          } else {
+            setRawLyricsText('No lyrics found for this track.')
+          }
         }
       } catch (err) {
-        setRawLyricsText('Could not load lyrics. Please try again.')
+        const activeTrack = usePlayerStore.getState().queue[usePlayerStore.getState().currentIndex]
+        const activeVideoId = activeTrack?.video_id ?? (activeTrack as any)?.id ?? ''
+        if (activeVideoId === targetVideoId) {
+          setRawLyricsText('Could not load lyrics. Please try again.')
+        }
       } finally {
         setLoadingLyrics(false)
       }
@@ -447,9 +484,9 @@ export function FullPlayerScreen({ navigation }: Props) {
   }
 
   // Derive preview verses for main player view
-  const prevVerse = parsedLyrics[activeLineIndex - 1]?.text ?? 'Whispers in the midnight breeze,'
-  const activeVerse = parsedLyrics[activeLineIndex]?.text ?? 'Carrying dreams across the seas,'
-  const nextVerse = parsedLyrics[activeLineIndex + 1]?.text ?? 'I close my eyes, let go, and drift away.'
+  const prevVerse = parsedLyrics.length > 0 ? (parsedLyrics[activeLineIndex - 1]?.text ?? '') : 'Whispers in the midnight breeze,'
+  const activeVerse = parsedLyrics.length > 0 ? (parsedLyrics[activeLineIndex]?.text ?? '') : 'Carrying dreams across the seas,'
+  const nextVerse = parsedLyrics.length > 0 ? (parsedLyrics[activeLineIndex + 1]?.text ?? '') : 'I close my eyes, let go, and drift away.'
 
   return (
     <PanGestureHandler
@@ -868,7 +905,14 @@ export function FullPlayerScreen({ navigation }: Props) {
                   paddingBottom: SCREEN_HEIGHT * 0.35,
                 }}
                 showsVerticalScrollIndicator={false}
-                onScrollToIndexFailed={() => {}}
+                onScrollToIndexFailed={(info) => {
+                  try {
+                    flatListRef.current?.scrollToOffset({
+                      offset: info.averageItemLength * info.index,
+                      animated: true,
+                    })
+                  } catch {}
+                }}
                 renderItem={({ item, index }) => {
                   const dist = Math.abs(index - activeLineIndex)
                   const isFocused = dist === 0

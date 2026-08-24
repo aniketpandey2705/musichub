@@ -1,9 +1,10 @@
 import { NavLink } from 'react-router-dom'
-import { Disc3, Download, Heart, History, ListMusic, Search, Settings } from 'lucide-react'
+import { Disc3, Download, Heart, History, ListMusic, LogOut, Search, Settings } from 'lucide-react'
 import { DownloadQueue } from './DownloadQueue'
 import { DownloadModal } from './DownloadModal'
 import { Player } from './Player'
 import { Toasts } from './Toasts'
+import { ServiceStatusBanner } from './ServiceStatusBanner'
 import { useDownloadStore } from '@/stores/downloadStore'
 import { useAuthStore } from '@/stores/authStore'
 
@@ -25,19 +26,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuthStore()
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-nb-white text-nb-black md:flex-row">
+    <div className="flex h-screen flex-col overflow-hidden bg-bg-base text-text-primary md:flex-row">
       {/* ── Sidebar ──────────────────────────────────────────────────────── */}
-      <aside className="flex flex-none border-b-4 border-nb-black bg-nb-white md:w-56 md:flex-col md:border-b-0 md:border-r-4">
+      <aside className="flex flex-none border-b border-glass-border bg-black/90 backdrop-blur-xl md:w-60 md:flex-col md:border-b-0 md:border-r border-glass-border">
         {/* Branding */}
-        <div className="flex flex-none items-center gap-3 px-4 py-5 md:border-b-4 md:border-nb-black">
-          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-nb border-3 border-nb-black bg-accent text-nb-white shadow-nb">
-            <Disc3 className="h-5 w-5" aria-hidden="true" />
+        <div className="flex flex-none items-center gap-3 px-5 py-5 border-b border-glass-border">
+          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-accent text-accent-ink shadow-accent-glow">
+            <Disc3 className="h-6 w-6 animate-spin-slow" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <span className="block text-base font-extrabold tracking-tight text-nb-black">
+            <span className="block text-base font-extrabold tracking-tight text-text-primary">
               MusicHub
             </span>
-            <span className="hidden text-xs font-bold text-nb-black md:block">
+            <span className="hidden text-xs font-medium text-text-tertiary md:block">
               YouTube music player
             </span>
           </div>
@@ -45,7 +46,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         {/* Navigation */}
         <nav
-          className="flex flex-1 items-center gap-1 px-2 py-2 md:flex-col md:items-stretch md:gap-1 md:px-3 md:py-4"
+          className="flex flex-1 items-center gap-1.5 px-3 py-3 md:flex-col md:items-stretch md:gap-1.5 md:px-3 md:py-4"
           aria-label="Main navigation"
         >
           {navItems.map((item) => (
@@ -54,24 +55,27 @@ export function Layout({ children }: { children: React.ReactNode }) {
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `group relative flex items-center gap-2.5 rounded-nb px-3 py-2.5 text-sm font-bold transition-all duration-150 btn-press ${
+                `group relative flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition-all duration-200 btn-press ${
                   isActive
-                    ? 'border-3 border-nb-black bg-accent text-nb-white shadow-nb'
-                    : 'border-3 border-transparent text-nb-black hover:border-nb-black hover:bg-nb-white hover:shadow-nb'
+                    ? 'bg-accent/15 text-accent border border-accent/30 shadow-accent-glow'
+                    : 'text-text-secondary hover:bg-white/[0.06] hover:text-text-primary'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
                   <item.icon
-                    className={`h-5 w-5 flex-shrink-0 ${
-                      isActive ? 'text-nb-white' : 'text-nb-black'
+                    className={`h-5 w-5 flex-shrink-0 transition-colors ${
+                      isActive ? 'text-accent' : 'text-text-tertiary group-hover:text-text-primary'
                     }`}
                     aria-hidden="true"
                   />
                   <span className="flex-1">{item.label}</span>
+                  {isActive && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-accent shadow-accent-glow" />
+                  )}
                   {item.to === '/downloads' && activeCount > 0 && (
-                    <span className="flex h-6 min-w-6 items-center justify-center rounded-nb border-3 border-nb-black bg-nb-black px-1 text-xs font-bold tabular-nums text-nb-white">
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-accent-ink">
                       {activeCount}
                     </span>
                   )}
@@ -82,28 +86,28 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </nav>
 
         {/* User footer */}
-        <div className="hidden border-t-4 border-nb-black p-3 md:flex md:flex-col md:gap-2">
+        <div className="hidden border-t border-glass-border p-3.5 md:flex md:flex-col md:gap-2">
           {user && (
-            <div className="flex items-center justify-between rounded-nb border-3 border-nb-black bg-nb-white px-3 py-2 shadow-nb">
-              <span className="truncate text-xs font-bold text-nb-black" title={user.email}>
+            <div className="flex items-center justify-between rounded-xl bg-white/[0.04] border border-glass-border px-3 py-2.5">
+              <span className="truncate text-xs font-medium text-text-secondary" title={user.email}>
                 {user.email}
               </span>
               <button
                 onClick={() => logout()}
-                className="ml-2 flex-shrink-0 rounded-nb border-3 border-nb-black p-1 text-nb-black hover:bg-nb-black hover:text-nb-white btn-press"
+                className="ml-2 flex-shrink-0 rounded-lg p-1.5 text-text-tertiary hover:bg-white/[0.1] hover:text-text-primary transition-colors btn-press"
                 title="Log out"
               >
-                <span className="sr-only">Log out</span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                <LogOut className="h-4 w-4" />
               </button>
             </div>
           )}
-          <p className="text-xs font-bold text-nb-black px-1 mt-2">Space = play/pause</p>
+          <p className="text-[11px] font-medium text-text-tertiary px-1 mt-1 text-center">Press Space to play/pause</p>
         </div>
       </aside>
 
       {/* ── Main content ─────────────────────────────────────────────────── */}
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-nb-white">
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg-base">
+        <ServiceStatusBanner />
         <div className="flex-1 overflow-y-auto pb-[140px] md:pb-[96px]">
           {children}
         </div>
@@ -116,3 +120,4 @@ export function Layout({ children }: { children: React.ReactNode }) {
     </div>
   )
 }
+

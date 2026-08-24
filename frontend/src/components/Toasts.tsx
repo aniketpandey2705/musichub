@@ -9,16 +9,16 @@ const iconMap = {
 }
 
 const kindStyles = {
-  success: 'border-l-8 border-l-nb-black',
-  error:   'border-l-8 border-l-nb-black',
-  info:    'border-l-8 border-l-accent',
+  success: 'text-success border-success/30 bg-success/10',
+  error:   'text-danger border-danger/30 bg-danger/10',
+  info:    'text-accent border-accent/30 bg-accent/10',
 }
 
 export function Toasts() {
   const { toasts, dismissToast } = useToastStore()
 
   return (
-    <div className="fixed right-3 top-3 z-[80] w-[calc(100vw-24px)] max-w-sm space-y-2">
+    <div className="fixed right-4 top-4 z-[120] w-[calc(100vw-32px)] max-w-sm space-y-2.5">
       <AnimatePresence>
         {toasts.map((toast) => {
           const Icon = iconMap[toast.kind]
@@ -29,16 +29,16 @@ export function Toasts() {
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, x: 24, scale: 0.96 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
-              className={`flex items-start gap-3 rounded-nb border-4 border-nb-black bg-nb-white p-3 shadow-nb ${kindStyles[toast.kind]}`}
+              className={`flex items-center gap-3 rounded-2xl border bg-black/85 backdrop-blur-2xl p-3.5 shadow-float ${kindStyles[toast.kind]}`}
             >
-              <Icon className={`mt-0.5 h-5 w-5 flex-shrink-0 text-nb-black`} />
-              <p className="min-w-0 flex-1 text-sm font-bold text-nb-black">{toast.message}</p>
+              <Icon className="h-5 w-5 flex-shrink-0" />
+              <p className="min-w-0 flex-1 text-xs font-semibold text-text-primary leading-tight">{toast.message}</p>
               <button
                 onClick={() => dismissToast(toast.id)}
-                className="flex-shrink-0 rounded-nb border-3 border-nb-black p-0.5 text-nb-black transition-all hover:bg-nb-black hover:text-nb-white btn-press"
+                className="flex-shrink-0 rounded-full p-1 text-text-tertiary hover:bg-white/10 hover:text-text-primary transition-colors"
                 aria-label="Dismiss notification"
               >
-                <X className="h-4 w-4" />
+                <X className="h-3.5 w-3.5" />
               </button>
             </motion.div>
           )
@@ -47,3 +47,4 @@ export function Toasts() {
     </div>
   )
 }
+

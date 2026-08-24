@@ -40,12 +40,12 @@ export function SearchBar({ onSearch, isLoading = false, filters, onFiltersChang
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 max-w-4xl mx-auto">
       {/* Search input */}
       <div className="relative w-full">
-        <div className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-nb-black">
+        <div className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-text-tertiary">
           {isLoading ? (
-            <Loader2 className="h-5 w-5 animate-spin" />
+            <Loader2 className="h-5 w-5 animate-spin text-accent" />
           ) : (
             <Search className="h-5 w-5" />
           )}
@@ -68,18 +68,18 @@ export function SearchBar({ onSearch, isLoading = false, filters, onFiltersChang
           autoComplete="off"
           spellCheck={false}
           className="
-            h-12 w-full rounded-nb border-3 border-nb-black bg-nb-white pl-10 pr-10
-            text-sm font-bold text-nb-black shadow-nb
-            placeholder:font-bold placeholder:text-nb-black/60
-            transition-all duration-150
-            focus:border-nb-black focus:shadow-nb-lg focus:outline-none
+            h-12 w-full rounded-2xl border border-glass-border bg-white/[0.06] pl-11 pr-11
+            text-sm font-semibold text-text-primary shadow-float backdrop-blur-xl
+            placeholder:text-text-tertiary
+            transition-all duration-200
+            focus:border-accent focus:bg-white/[0.09] focus:outline-none focus:ring-1 focus:ring-accent
           "
         />
         {localValue && (
           <button
             type="button"
             onClick={handleClear}
-            className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-nb border-3 border-nb-black bg-nb-white text-nb-black transition-all btn-press hover:bg-nb-black hover:text-nb-white focus:outline-none"
+            className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-text-secondary transition-all hover:bg-white/20 hover:text-text-primary focus:outline-none"
             aria-label="Clear search"
           >
             <X className="h-4 w-4" />
@@ -88,7 +88,7 @@ export function SearchBar({ onSearch, isLoading = false, filters, onFiltersChang
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <FilterSelect
           label="Duration"
           value={filters.duration ?? ''}
@@ -148,25 +148,26 @@ function FilterSelect({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className={`
-          h-9 w-full appearance-none rounded-nb border-3 bg-nb-white pl-3 pr-7 text-xs font-bold
-          outline-none transition-all duration-150
+          h-9 w-full appearance-none rounded-xl border bg-black/60 pl-3 pr-7 text-xs font-semibold
+          outline-none transition-all duration-200 cursor-pointer
           ${isFiltered
-            ? 'border-nb-black bg-nb-black text-nb-white shadow-nb'
-            : 'border-nb-black text-nb-black shadow-nb hover:bg-nb-white'
+            ? 'border-accent text-accent bg-accent/15'
+            : 'border-glass-border text-text-secondary hover:border-glass-border-strong hover:text-text-primary'
           }
-          focus:border-nb-black focus:shadow-nb-lg
+          focus:border-accent
         `}
       >
         {options.map(([optVal, optLabel]) => (
-          <option key={optVal} value={optVal}>
+          <option key={optVal} value={optVal} className="bg-bg-sheet text-text-primary">
             {optLabel}
           </option>
         ))}
       </select>
       <ChevronDown
-        className={`pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 ${isFiltered ? 'text-nb-white' : 'text-nb-black'}`}
+        className={`pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 ${isFiltered ? 'text-accent' : 'text-text-tertiary'}`}
         aria-hidden="true"
       />
     </div>
   )
 }
+

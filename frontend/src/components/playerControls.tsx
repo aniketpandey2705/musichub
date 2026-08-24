@@ -48,14 +48,13 @@ export function IconButton({
         {...props}
         aria-label={label}
         className={`
-          inline-flex min-h-9 min-w-9 items-center justify-center rounded-nb
-          border-3 border-transparent
-          transition-all duration-150 btn-press
-          hover:border-nb-black hover:shadow-nb
-          active:translate-x-[2px] active:translate-y-[2px] active:shadow-nb-pressed
-          focus:outline-none focus-visible:ring-2 focus-visible:ring-accent
-          disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-transparent disabled:hover:shadow-none disabled:active:translate-x-0 disabled:active:translate-y-0
-          [&_svg]:h-[20px] [&_svg]:w-[20px]
+          inline-flex h-9 w-9 items-center justify-center rounded-full
+          border border-transparent
+          transition-all duration-200 btn-press
+          hover:bg-white/[0.08] hover:border-glass-border
+          focus:outline-none
+          disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:border-transparent
+          [&_svg]:h-4 [&_svg]:w-4
           ${className}
         `}
       >
@@ -83,20 +82,31 @@ export function RangeSlider({
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0
 
   return (
-    <input
-      aria-label={label}
-      type="range"
-      min={0}
-      max={max}
-      step={max > 2 ? 1 : 0.01}
-      value={value}
-      disabled={disabled}
-      onChange={(e) => onChange(Number(e.target.value))}
-      className={`${className} h-5 cursor-pointer appearance-none rounded-nb disabled:cursor-not-allowed disabled:opacity-50`}
-      style={{
-        background: `linear-gradient(to right, var(--accent-primary, #111111) ${pct}%, #FAFAFA ${pct}%)`,
-        accentColor: 'var(--accent-primary, #111111)',
-      }}
-    />
+    <div className={`relative flex items-center ${className}`}>
+      <input
+        aria-label={label}
+        type="range"
+        min={0}
+        max={max}
+        step={max > 2 ? 1 : 0.01}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full h-4 cursor-pointer appearance-none bg-transparent focus:outline-none disabled:cursor-not-allowed disabled:opacity-40 peer"
+      />
+      {/* Background track & active glowing fill */}
+      <div className="pointer-events-none absolute inset-x-0 h-1.5 rounded-full bg-white/[0.12] overflow-hidden">
+        <div
+          className="h-full bg-accent shadow-accent-glow transition-all duration-75"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      {/* Dynamic knob handle */}
+      <div
+        className="pointer-events-none absolute h-3 w-3 rounded-full bg-accent shadow-accent-glow -translate-x-1/2 transition-transform peer-hover:scale-125"
+        style={{ left: `${pct}%` }}
+      />
+    </div>
   )
 }
+

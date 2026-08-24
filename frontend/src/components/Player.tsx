@@ -96,8 +96,8 @@ export function Player() {
       <AnimatePresence>{isQueueOpen && <PlayerQueue />}</AnimatePresence>
       <AnimatePresence>{isFullPlayerOpen && <FullPlayer />}</AnimatePresence>
 
-      {/* Player bar — thick top border, white background, hard shadow */}
-      <div className="fixed bottom-0 left-0 right-0 z-20 border-t-4 border-nb-black bg-nb-white px-3 py-3 sm:px-4">
+      {/* Dark Glass Player bar */}
+      <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-glass-border bg-black/90 backdrop-blur-2xl px-4 py-2.5 sm:px-6">
         <div className="grid min-h-[72px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[minmax(200px,280px)_minmax(280px,1fr)_minmax(150px,240px)] md:gap-4">
 
           {/* Track info */}
@@ -106,12 +106,12 @@ export function Player() {
               type="button"
               disabled={!currentTrack}
               onClick={() => currentTrack && openFullPlayer()}
-              className="group flex min-w-0 flex-1 items-center gap-3 rounded-nb text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default"
+              className="group flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 text-left focus:outline-none disabled:cursor-default"
               aria-label={currentTrack ? 'Open full player' : 'No track selected'}
             >
               {currentTrack ? (
                 <>
-                  <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-nb border-3 border-nb-black shadow-nb">
+                  <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl border border-glass-border bg-white/[0.04] shadow-subtle">
                     <img
                       src={currentTrack.thumbnail_url}
                       alt=""
@@ -120,33 +120,31 @@ export function Player() {
                       onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}
                     />
                     {isLoading && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-nb-white/60">
-                        <Spinner className="h-4 w-4 text-nb-black" />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-xs">
+                        <Spinner className="h-4 w-4 text-accent" />
                       </div>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <p className="truncate text-sm font-extrabold leading-tight text-nb-black">
+                      <p className="truncate text-sm font-bold text-text-primary group-hover:text-accent transition-colors">
                         {currentTrack.title}
                       </p>
-                      <span className="hidden text-nb-black transition-colors group-hover:text-nb-black sm:inline-flex">
-                        <ChevronUpIcon className="h-4 w-4 stroke-[3]" />
-                      </span>
+                      <ChevronUpIcon className="h-4 w-4 text-text-tertiary transition-transform group-hover:-translate-y-0.5 group-hover:text-accent" />
                     </div>
-                    <p className="mt-0.5 truncate text-xs font-bold text-nb-black">
+                    <p className="mt-0.5 truncate text-xs font-medium text-text-secondary">
                       {isLoading
-                        ? <span className="animate-pulse text-nb-black">Preparing track…</span>
+                        ? <span className="animate-pulse text-accent">Preparing stream…</span>
                         : isError
-                          ? <span className="text-nb-black font-extrabold">Load failed</span>
+                          ? <span className="text-danger font-semibold">Load failed</span>
                           : currentTrack.channel}
                     </p>
                   </div>
                 </>
               ) : (
                 <div className="min-w-0">
-                  <p className="text-sm font-extrabold text-nb-black">No track selected</p>
-                  <p className="hidden text-xs font-bold text-nb-black sm:block">Play a song to start listening.</p>
+                  <p className="text-sm font-bold text-text-primary">No track selected</p>
+                  <p className="hidden text-xs font-medium text-text-tertiary sm:block">Select a track to start playing</p>
                 </div>
               )}
             </button>
@@ -157,21 +155,21 @@ export function Player() {
                   showPlay={false}
                   showQueue={false}
                   iconOnly={true}
-                  className="!gap-2"
-                  buttonClassName="h-10 w-10"
+                  className="!gap-1.5"
+                  buttonClassName="h-9 w-9 bg-white/[0.06] border border-glass-border text-text-primary hover:bg-accent hover:text-accent-ink"
                 />
               </div>
             )}
           </div>
 
           {/* Controls + scrubber */}
-          <div className="col-span-2 flex min-w-0 flex-col items-center justify-center gap-2 md:col-span-1">
-            <div className="flex items-center gap-2 sm:gap-3">
+          <div className="col-span-2 flex min-w-0 flex-col items-center justify-center gap-1.5 md:col-span-1">
+            <div className="flex items-center gap-3">
               <IconButton
                 label={shuffle ? 'Turn shuffle off' : 'Turn shuffle on'}
                 onClick={toggleShuffle}
                 disabled={!hasQueue}
-                className={shuffle ? 'bg-accent text-nb-white border-nb-black shadow-nb' : 'text-nb-black'}
+                className={shuffle ? 'text-accent bg-accent/15 border border-accent/30 shadow-accent-glow' : 'text-text-tertiary hover:text-text-primary'}
               >
                 <ShuffleIcon active={shuffle} />
               </IconButton>
@@ -179,32 +177,33 @@ export function Player() {
                 label="Previous track"
                 onClick={playPrev}
                 disabled={!hasQueue}
-                className="text-nb-black"
+                className="text-text-secondary hover:text-text-primary"
               >
                 <PrevIcon />
               </IconButton>
-              {/* Play/Pause — largest, most prominent */}
+              
+              {/* Play/Pause — Electric Lime Accent */}
               <button
                 type="button"
                 aria-label={isPlaying ? 'Pause' : 'Play'}
                 onClick={togglePlayPause}
                 disabled={!canPlay}
                 className={`
-                  flex h-12 w-12 items-center justify-center rounded-nb border-4 border-nb-black btn-press
-                  transition-all duration-150
+                  flex h-11 w-11 items-center justify-center rounded-full btn-press transition-all duration-200
                   ${canPlay
-                    ? 'bg-accent text-nb-white shadow-nb hover:shadow-nb-lg cursor-pointer'
-                    : 'bg-nb-white text-nb-black cursor-not-allowed opacity-50'
+                    ? 'bg-accent text-accent-ink shadow-accent-glow hover:scale-105 cursor-pointer'
+                    : 'bg-white/10 text-text-tertiary cursor-not-allowed opacity-40'
                   }
                 `}
               >
-                {isLoading ? <Spinner className="h-5 w-5" /> : isPlaying ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
+                {isLoading ? <Spinner className="h-5 w-5" /> : isPlaying ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5 ml-0.5" />}
               </button>
+
               <IconButton
                 label="Next track"
                 onClick={playNext}
                 disabled={!hasQueue}
-                className="text-nb-black"
+                className="text-text-secondary hover:text-text-primary"
               >
                 <NextIcon />
               </IconButton>
@@ -212,15 +211,15 @@ export function Player() {
                 label={`Repeat mode: ${repeat}`}
                 onClick={cycleRepeat}
                 disabled={!hasQueue}
-                className={`relative ${repeat !== 'none' ? 'bg-accent text-nb-white border-nb-black shadow-nb' : 'text-nb-black'}`}
+                className={`relative ${repeat !== 'none' ? 'text-accent bg-accent/15 border border-accent/30 shadow-accent-glow' : 'text-text-tertiary hover:text-text-primary'}`}
               >
                 <RepeatIcon />
-                {repeat === 'one' && <span className="absolute right-0.5 top-0 text-[10px] font-extrabold leading-none text-nb-white">1</span>}
+                {repeat === 'one' && <span className="absolute right-0.5 top-0 text-[9px] font-black text-accent">1</span>}
               </IconButton>
             </div>
 
-            <div className="flex w-full max-w-[540px] items-center gap-2">
-              <span className="w-10 flex-shrink-0 text-right text-xs font-bold tabular-nums text-nb-black">
+            <div className="flex w-full max-w-[540px] items-center gap-2.5">
+              <span className="w-10 flex-shrink-0 text-right text-xs font-medium tabular-nums text-text-tertiary">
                 {formatDuration(Math.floor(currentTime))}
               </span>
               <WaveformScrubber
@@ -229,7 +228,7 @@ export function Player() {
                 onChange={seek}
                 disabled={!canPlay}
               />
-              <span className="w-10 flex-shrink-0 text-xs font-bold tabular-nums text-nb-black">
+              <span className="w-10 flex-shrink-0 text-xs font-medium tabular-nums text-text-tertiary">
                 {formatDuration(currentTrack?.duration ?? 0)}
               </span>
             </div>
@@ -240,15 +239,15 @@ export function Player() {
             <IconButton
               label={isQueueOpen ? 'Close queue' : 'Open queue'}
               onClick={toggleQueue}
-              className={isQueueOpen ? 'bg-accent text-nb-white border-nb-black shadow-nb' : 'text-nb-black'}
+              className={isQueueOpen ? 'text-accent bg-accent/15 border border-accent/30 shadow-accent-glow' : 'text-text-tertiary hover:text-text-primary'}
             >
               <QueueIcon />
             </IconButton>
-            <div className="hidden items-center gap-1.5 md:flex">
+            <div className="hidden items-center gap-2 md:flex">
               <IconButton
                 label={isMuted ? 'Unmute' : 'Mute'}
                 onClick={toggleMute}
-                className="text-nb-black"
+                className="text-text-tertiary hover:text-text-primary"
               >
                 {isMuted || volume === 0 ? <MuteIcon /> : volume < 0.5 ? <VolumeLowIcon /> : <VolumeHighIcon />}
               </IconButton>
@@ -270,3 +269,4 @@ export function Player() {
 function Spinner({ className }: { className?: string }) {
   return <Loader2 className={`animate-spin ${className ?? ''}`} aria-hidden="true" />
 }
+

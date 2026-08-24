@@ -45,7 +45,7 @@ export function DownloadModal() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
             onClick={closeModal}
-            className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 z-[90] bg-black/80 backdrop-blur-md"
           />
 
           <motion.div
@@ -54,44 +54,41 @@ export function DownloadModal() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 4 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="fixed left-1/2 top-1/2 z-[100] w-[calc(100vw-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-nb-xl border-4 border-nb-black bg-nb-white shadow-nb-xl"
+            className="fixed left-1/2 top-1/2 z-[100] w-[calc(100vw-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-3xl border border-glass-border bg-bg-sheet/95 backdrop-blur-2xl shadow-float"
             role="dialog"
             aria-modal="true"
             aria-label="Download song"
           >
-            <div className="flex items-start gap-3 border-b-4 border-nb-black p-4">
+            <div className="flex items-start gap-3.5 border-b border-glass-border p-5">
               <img
                 src={selectedSong.thumbnail_url}
                 alt=""
-                className="h-16 w-16 flex-shrink-0 rounded-nb border-3 border-nb-black shadow-nb bg-nb-white object-cover"
+                className="h-14 w-14 flex-shrink-0 rounded-xl border border-glass-border bg-black/40 object-cover"
                 onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}
               />
               <div className="min-w-0 flex-1 pt-0.5">
-                <p className="line-clamp-2 text-sm font-extrabold leading-snug text-nb-black">
+                <p className="line-clamp-2 text-sm font-bold text-text-primary leading-snug">
                   {selectedSong.title}
                 </p>
-                <p className="mt-1 truncate text-xs font-bold text-nb-black">
-                  {selectedSong.channel}
-                </p>
-                <p className="mt-0.5 text-xs font-bold text-nb-black">
-                  {formatDuration(selectedSong.duration)}
+                <p className="mt-1 truncate text-xs text-text-tertiary">
+                  {selectedSong.channel} &middot; {formatDuration(selectedSong.duration)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={closeModal}
                 aria-label="Close download dialog"
-                className="rounded-nb p-1.5 border-3 border-transparent text-nb-black transition-colors hover:border-nb-black hover:bg-nb-black hover:text-nb-white focus:outline-none"
+                className="rounded-full p-1.5 text-text-tertiary hover:bg-white/10 hover:text-text-primary transition-colors focus:outline-none"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="p-4">
-              <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-nb-black">
-                Format
+            <div className="p-5">
+              <p className="mb-3 text-xs font-extrabold uppercase tracking-wider text-text-tertiary">
+                Audio Format
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 {(['mp3', 'm4a'] as DownloadFormat[]).map((f) => (
                   <button
                     key={f}
@@ -102,30 +99,30 @@ export function DownloadModal() {
                       setDefaultFormat(f)
                     }}
                     aria-pressed={format === f}
-                    className={`flex flex-col items-start rounded-nb border-3 px-3 py-2.5 text-left transition-all btn-press focus:outline-none ${
+                    className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition-all btn-press focus:outline-none ${
                       format === f
-                        ? 'border-nb-black bg-nb-black text-nb-white shadow-nb'
-                        : 'border-nb-black bg-nb-white text-nb-black shadow-nb hover:bg-nb-white hover:shadow-nb-lg'
+                        ? 'border-accent/40 bg-accent/15 text-text-primary shadow-accent-glow'
+                        : 'border-glass-border bg-white/[0.04] text-text-secondary hover:bg-white/[0.08]'
                     }`}
                   >
-                    <span className={`text-sm font-extrabold uppercase ${format === f ? 'text-nb-white' : 'text-nb-black'}`}>
+                    <span className={`text-sm font-extrabold uppercase ${format === f ? 'text-accent' : 'text-text-primary'}`}>
                       {f}
                     </span>
-                    <span className={`mt-0.5 text-xs font-bold ${format === f ? 'text-nb-white' : 'text-nb-black'}`}>
-                      {f === 'mp3' ? '320 kbps - Universal' : 'Best quality - Apple'}
+                    <span className="mt-1 text-xs text-text-tertiary">
+                      {f === 'mp3' ? '320 kbps High Quality' : 'AAC Original Stream'}
                     </span>
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="px-4 pb-4">
+            <div className="px-5 pb-5">
               <button
                 id="start-download-btn"
                 type="button"
                 onClick={handleDownload}
                 disabled={isStarting}
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-nb border-3 border-nb-black bg-nb-black text-nb-white text-sm font-extrabold transition-all btn-press hover:shadow-nb-lg focus:outline-none disabled:opacity-60 shadow-nb"
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-accent text-accent-ink text-sm font-extrabold shadow-accent-glow transition-all btn-press hover:scale-[1.02] focus:outline-none disabled:opacity-60"
               >
                 {isStarting ? (
                   <>
@@ -146,3 +143,4 @@ export function DownloadModal() {
     </AnimatePresence>
   )
 }
+

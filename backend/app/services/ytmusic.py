@@ -185,6 +185,23 @@ def search_ytmusic_songs(query: str, limit: int = 20) -> list[dict]:
     return results
 
 
+def _clean_track_title(title: str) -> str:
+    """Clean track title by stripping YouTube metadata junk."""
+    if not title:
+        return ""
+    cleaned = re.sub(r'[\(\[\{](?:official|lyric|lyrics|video|audio|hd|4k|remastered|explicit|live|visualizer|mv|music video).*?[\)\]\}]', '', title, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\b(?:ft|feat)\.?:?.*$', '', cleaned, flags=re.IGNORECASE)
+    return cleaned.strip(' -_|[]()')
+
+
+def _clean_artist_name(artist: str) -> str:
+    """Clean artist name by removing channel suffixes."""
+    if not artist:
+        return ""
+    cleaned = re.sub(r'\b(?:vevo|- topic|official|music)\b', '', artist, flags=re.IGNORECASE)
+    return cleaned.strip(' -_|[]()')
+
+
 def get_track_lyrics(video_id: str, title: str = "", artist: str = "") -> dict:
     """Fetch track lyrics with LRCLIB synced lyrics support and YTMusic fallback."""
     search_title = title
@@ -200,11 +217,15 @@ def get_track_lyrics(video_id: str, title: str = "", artist: str = "") -> dict:
                 search_title = tracks[0].get("title", "")
                 search_artist = tracks[0].get("byline", "")
 
-        if search_title:
+        clean_title = _clean_track_title(search_title)
+        clean_artist = _clean_artist_name(search_artist)
+
+        if clean_title:
             import httpx
+            # A. Try exact match on LRCLIB
             resp = httpx.get(
                 "https://lrclib.net/api/get",
-                params={"track_name": search_title, "artist_name": search_artist},
+                params={"track_name": clean_title, "artist_name": clean_artist},
                 timeout=4.0
             )
             if resp.status_code == 200:
@@ -215,6 +236,24 @@ def get_track_lyrics(video_id: str, title: str = "", artist: str = "") -> dict:
                 plain = data.get("plainLyrics")
                 if plain:
                     return {"lyrics": plain, "source": "lrclib", "synced": False}
+
+            # B. Fallback to LRCLIB search query endpoint if exact match 404s
+            search_query = f"{clean_title} {clean_artist}".strip()
+            resp_search = httpx.get(
+                "https://lrclib.net/api/search",
+                params={"q": search_query},
+                timeout=4.0
+            )
+            if resp_search.status_code == 200:
+                items = resp_search.json()
+                if isinstance(items, list) and len(items) > 0:
+                    top_match = items[0]
+                    synced = top_match.get("syncedLyrics")
+                    if synced:
+                        return {"lyrics": synced, "source": "lrclib", "synced": True}
+                    plain = top_match.get("plainLyrics")
+                    if plain:
+                        return {"lyrics": plain, "source": "lrclib", "synced": False}
     except Exception as lrc_err:
         logger.debug(f"LRCLIB synced lyrics lookup skipped/failed for {video_id}: {lrc_err}")
 
@@ -248,5 +287,6 @@ def get_track_lyrics(video_id: str, title: str = "", artist: str = "") -> dict:
         except Exception as fallback_exc:
             logger.warning(f"Failed to fetch lyrics for {video_id}: {fallback_exc}")
             return {"lyrics": None, "source": None, "synced": False}
+
 
 

@@ -17,7 +17,7 @@ import { setPlayerRef, usePlayerStore } from '../stores/playerStore'
 
 export function AudioPlayerBridge() {
   const player = useAudioPlayer()
-  const status = useAudioPlayerStatus(player)
+  const status = useAudioPlayerStatus(player, 100)
   const setCurrentTime = usePlayerStore((s) => s._setCurrentTime)
   const setIsPlaying = usePlayerStore((s) => s._setIsPlaying)
   const onTrackEnded = usePlayerStore((s) => s._onTrackEnded)

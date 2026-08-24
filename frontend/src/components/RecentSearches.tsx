@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getSearchHistory, clearSearchHistory } from '@/api/history'
 import { useSearchStore } from '@/stores/searchStore'
-import { X } from 'lucide-react'
+import { Clock, X } from 'lucide-react'
 
 interface RecentSearchesProps {
   onSelect: (query: string) => void
@@ -26,13 +26,13 @@ export function RecentSearches({ onSelect }: RecentSearchesProps) {
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <p className="text-xs font-extrabold uppercase tracking-wider text-nb-black">
+        <p className="text-xs font-extrabold uppercase tracking-wider text-text-tertiary">
           Recent searches
         </p>
         <button
           type="button"
           onClick={() => clearMutation.mutate()}
-          className="flex items-center gap-1 rounded-nb border-3 border-nb-black px-2 py-1 text-xs font-bold text-nb-black transition-all btn-press hover:bg-nb-black hover:text-nb-white focus:outline-none"
+          className="flex items-center gap-1.5 rounded-full border border-glass-border px-3 py-1 text-xs font-semibold text-text-tertiary transition-all hover:bg-white/10 hover:text-text-primary focus:outline-none"
         >
           <X className="h-3 w-3" />
           Clear
@@ -48,13 +48,13 @@ export function RecentSearches({ onSelect }: RecentSearchesProps) {
               onSelect(q)
             }}
             className="
-              rounded-nb border-3 border-nb-black bg-nb-white px-3 py-1.5 text-xs font-bold
-              text-nb-black shadow-nb btn-press
-              transition-all duration-150
-              hover:shadow-nb hover:bg-nb-white hover:text-nb-black
-              focus:outline-none focus-visible:ring-2 focus-visible:ring-accent
+              flex items-center gap-1.5 rounded-full bg-white/[0.04] border border-glass-border px-3.5 py-1.5 text-xs font-semibold
+              text-text-secondary transition-all duration-200 shadow-subtle btn-press
+              hover:bg-accent hover:text-accent-ink hover:border-accent
+              focus:outline-none
             "
           >
+            <Clock className="h-3 w-3 text-text-tertiary" />
             {q}
           </button>
         ))}
@@ -62,3 +62,4 @@ export function RecentSearches({ onSelect }: RecentSearchesProps) {
     </div>
   )
 }
+

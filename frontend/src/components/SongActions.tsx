@@ -19,6 +19,7 @@ interface SongActionsProps {
   isCurrent?: boolean
   iconOnly?: boolean
   className?: string
+  buttonClassName?: string
 }
 
 export function SongActions({
@@ -33,6 +34,7 @@ export function SongActions({
   className = "",
   buttonClassName = "",
 }: SongActionsProps) {
+
   const { openModal }       = useDownloadStore()
   const playTrack           = usePlayerStore(s => s.playTrack)
   const addToQueue          = usePlayerStore(s => s.addToQueue)
@@ -123,22 +125,23 @@ export function SongActions({
 
   const stopPropagation = (e: React.MouseEvent) => e.stopPropagation()
 
-  // Base neo-brutalist button styles
-  const btnBase = "flex items-center justify-center rounded-nb border-3 border-nb-black transition-all duration-150 btn-press focus:outline-none focus-visible:ring-2 focus-visible:ring-nb-black shadow-nb"
+  // Base modern glass button styles
+  const btnBase = "flex items-center justify-center rounded-full border border-glass-border transition-all duration-200 btn-press focus:outline-none focus:border-accent"
   
   // Consistent size classes
   const sizeClass = iconOnly 
     ? (buttonClassName || "h-9 w-9") 
-    : (buttonClassName || "min-h-9 px-3 gap-1.5 text-xs font-bold")
+    : (buttonClassName || "h-9 px-3.5 gap-1.5 text-xs font-semibold")
 
   // State base classes
-  const activeBase = "text-nb-white"
-  const inactiveBase = "bg-nb-white text-nb-black hover:shadow-nb-lg hover:text-nb-white"
+  const activeBase = "bg-accent text-accent-ink border-accent shadow-accent-glow"
+  const inactiveBase = "bg-white/[0.04] text-text-secondary hover:bg-white/[0.1] hover:text-text-primary"
 
   // Scale icons based on button size
   const svgClass = iconOnly && buttonClassName.includes('11') 
     ? "h-5 w-5" 
     : (iconOnly ? "h-4 w-4" : "h-3.5 w-3.5")
+
 
   return (
     <div className={`flex flex-shrink-0 items-center gap-2 ${className}`} onClick={stopPropagation}>
@@ -207,13 +210,13 @@ export function SongActions({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -6, scale: 0.96 }}
                 transition={{ duration: 0.15 }}
-                className="absolute right-0 bottom-full mb-2 z-[100] w-52 overflow-hidden rounded-nb border-3 border-nb-black bg-nb-white shadow-nb-lg origin-bottom-right"
+                className="absolute right-0 bottom-full mb-2 z-[100] w-56 overflow-hidden rounded-2xl border border-glass-border bg-bg-sheet/95 backdrop-blur-2xl shadow-float origin-bottom-right"
                 role="listbox"
                 aria-label="Select playlist"
               >
-                <div className="max-h-48 overflow-y-auto bg-nb-white">
+                <div className="max-h-48 overflow-y-auto">
                   {playlists.length === 0 && (
-                    <p className="px-3 py-3 text-xs font-bold text-nb-black italic">No playlists yet</p>
+                    <p className="px-4 py-3 text-xs text-text-tertiary italic">No playlists created</p>
                   )}
                   {playlists.map((playlist) => {
                     const isInPlaylist = playlist.songs.some(s => s.video_id === track.video_id)
@@ -224,9 +227,9 @@ export function SongActions({
                         role="option"
                         aria-selected={isInPlaylist}
                         onClick={() => handlePlaylistClick(playlist.id)}
-                        className="flex w-full items-center gap-2 border-b-3 border-nb-black px-3 py-2.5 text-left text-xs font-bold text-nb-black transition-colors hover:bg-nb-black hover:text-nb-white focus:outline-none last:border-b-0"
+                        className="flex w-full items-center gap-2.5 border-b border-glass-border px-3.5 py-2.5 text-left text-xs font-semibold text-text-primary transition-colors hover:bg-white/10 last:border-b-0"
                       >
-                        <div className="w-4 h-4 flex items-center justify-center flex-shrink-0">
+                        <div className="w-4 h-4 flex items-center justify-center flex-shrink-0 text-accent">
                           {isInPlaylist && <Check className="w-4 h-4" />}
                         </div>
                         <span className="truncate flex-1">{playlist.title}</span>
@@ -234,23 +237,24 @@ export function SongActions({
                     )
                   })}
                 </div>
-                <div className="border-t-3 border-nb-black p-2 bg-nb-white">
+                <div className="border-t border-glass-border p-2.5 bg-black/40">
                   <form onSubmit={handleCreateSubmit} className="flex items-center gap-1.5">
                     <input
                       value={newPlaylistName}
                       onChange={e => setNewPlaylistName(e.target.value)}
                       placeholder="New playlist..."
-                      className="flex-1 rounded-nb border-3 border-nb-black bg-nb-white px-2 py-1.5 text-xs font-bold text-nb-black outline-none shadow-nb min-w-0 placeholder:text-nb-black/60 focus:shadow-nb-lg focus-visible:ring-2 focus-visible:ring-accent"
+                      className="flex-1 rounded-xl border border-glass-border bg-white/[0.06] px-3 py-1.5 text-xs text-text-primary outline-none min-w-0 placeholder:text-text-tertiary focus:border-accent"
                     />
                     <button
                       disabled={createMut.isPending || !newPlaylistName.trim()}
-                      className="flex h-8 w-8 items-center justify-center rounded-nb border-3 border-nb-black bg-nb-black text-nb-white shadow-nb transition-all btn-press hover:shadow-nb-lg disabled:opacity-50 flex-shrink-0"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-accent-ink shadow-accent-glow transition-all btn-press disabled:opacity-50 flex-shrink-0"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
                   </form>
                 </div>
               </motion.div>
+
             )}
           </AnimatePresence>
         </div>

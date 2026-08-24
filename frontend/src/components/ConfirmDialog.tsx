@@ -34,14 +34,14 @@ export function ConfirmDialog({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
             onClick={isLoading ? undefined : onCancel}
-            className="fixed inset-0 z-[100] bg-nb-black/50"
+            className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md"
           />
           <motion.div
             initial={{ opacity: 0, scale: 0.94, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: 12 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="fixed left-1/2 top-1/2 z-[110] w-[calc(100vw-32px)] max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-nb-xl border-4 border-nb-black bg-nb-white shadow-nb-xl"
+            className="fixed left-1/2 top-1/2 z-[110] w-[calc(100vw-32px)] max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-3xl border border-glass-border bg-bg-sheet/95 backdrop-blur-2xl shadow-float"
             role="dialog"
             aria-modal="true"
             aria-labelledby="dialog-title"
@@ -49,25 +49,25 @@ export function ConfirmDialog({
           >
             <div className="p-6">
               <div className="flex items-start gap-4">
-                <div className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-nb border-3 border-nb-black shadow-nb bg-nb-black text-nb-white`}>
-                  <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+                <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl border border-danger/30 bg-danger/15 text-danger shadow-subtle">
+                  <AlertTriangle className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <div className="mt-0.5 min-w-0 flex-1">
-                  <h3 id="dialog-title" className="text-lg font-extrabold leading-tight text-nb-black">
+                  <h3 id="dialog-title" className="text-base font-extrabold leading-tight text-text-primary">
                     {title}
                   </h3>
-                  <p id="dialog-description" className="mt-2 text-sm font-bold text-nb-black leading-snug">
+                  <p id="dialog-description" className="mt-1.5 text-xs font-medium text-text-tertiary leading-relaxed">
                     {description}
                   </p>
                 </div>
               </div>
             </div>
-            <div className="flex items-center justify-end gap-3 border-t-4 border-nb-black bg-nb-white px-6 py-4">
+            <div className="flex items-center justify-end gap-3 border-t border-glass-border bg-black/40 px-6 py-4">
               <button
                 type="button"
                 onClick={onCancel}
                 disabled={isLoading}
-                className="rounded-nb border-3 border-nb-black bg-nb-white px-4 py-2.5 text-sm font-bold text-nb-black shadow-nb transition-all hover:shadow-nb-lg btn-press focus:outline-none disabled:opacity-60"
+                className="rounded-full border border-glass-border bg-white/[0.04] px-4 py-2 text-xs font-semibold text-text-secondary transition-all hover:bg-white/10 hover:text-text-primary focus:outline-none disabled:opacity-60"
               >
                 {cancelText}
               </button>
@@ -75,14 +75,9 @@ export function ConfirmDialog({
                 type="button"
                 onClick={onConfirm}
                 disabled={isLoading}
-                className={`
-                  flex items-center gap-2 rounded-nb border-3 border-nb-black px-4 py-2.5 text-sm font-extrabold
-                  shadow-nb transition-all btn-press
-                  hover:shadow-nb-lg focus:outline-none disabled:opacity-60
-                  bg-nb-black text-nb-white
-                `}
+                className="flex items-center gap-2 rounded-full bg-danger px-4 py-2 text-xs font-extrabold text-white shadow-subtle hover:scale-105 transition-all btn-press disabled:opacity-60"
               >
-                {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+                {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {confirmText}
               </button>
             </div>
@@ -92,3 +87,4 @@ export function ConfirmDialog({
     </AnimatePresence>
   )
 }
+

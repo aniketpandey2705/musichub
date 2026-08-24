@@ -23,3 +23,8 @@ export async function searchYouTube(
   })
   return data
 }
+
+export async function getFeaturedMix(): Promise<{ title: string; subtitle: string; tracks: any[] }> {
+  const { data } = await apiClient.get<{ title: string; subtitle: string; tracks: any[] }>('/search/featured-mix')
+  return data
+}

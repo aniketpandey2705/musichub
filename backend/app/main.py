@@ -30,11 +30,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             await conn.execute(text("SELECT 1"))
         logger.info("Database connection established successfully.")
     except Exception as e:
-        logger.error(f"Failed to connect to the database: {e}")
-        raise e
+        logger.warning(f"Database connection unavailable at startup (will reconnect on request): {e}")
 
     # Perform YTMusic client startup check
-    await asyncio.to_thread(verify_ytmusic_startup)
+    try:
+        await asyncio.to_thread(verify_ytmusic_startup)
+    except Exception as e:
+        logger.warning(f"YTMusic startup check skipped due to network: {e}")
+
 
 
     await reconcile_stale_downloads()

@@ -30,3 +30,11 @@ export async function startPlay(request: PlayRequest): Promise<PlayStatusRespons
 export function getProxyStreamUrl(videoId: string): string {
   return `/api/v1/player/stream/${videoId}`
 }
+
+export async function getLyrics(videoId: string, title: string = '', artist: string = ''): Promise<{ lyrics: string | null; synced: any[] | null }> {
+  const { data } = await apiClient.get<{ lyrics: string | null; synced: any[] | null }>(`/player/lyrics/${videoId}`, {
+    params: { title, artist }
+  })
+  return data
+}
+

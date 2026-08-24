@@ -41,18 +41,16 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
         }
       }}
       className={`
-        group flex items-center gap-3 px-4 py-3
-        transition-all duration-150 cursor-pointer
-        hover:bg-nb-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent
-        ${isCurrent ? 'bg-accent text-nb-white border-l-8 border-nb-black' : 'border-l-8 text-nb-black'}
+        group flex items-center gap-3.5 px-4 py-3 rounded-2xl border
+        transition-all duration-200 cursor-pointer
+        ${isCurrent
+          ? 'bg-accent/15 border-accent/40 text-text-primary shadow-accent-glow'
+          : 'bg-white/[0.03] border-glass-border text-text-primary hover:bg-white/[0.07] hover:border-glass-border-strong'
+        }
       `}
-      style={{
-        backgroundColor: !isCurrent && result.palette ? `${result.palette.primary}1A` : undefined,
-        borderLeftColor: !isCurrent && result.palette ? result.palette.primary : 'transparent',
-      } as React.CSSProperties}
     >
       {/* Thumbnail */}
-      <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-nb border-3 border-nb-black shadow-nb">
+      <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl border border-glass-border bg-black/40 shadow-subtle">
         <img
           src={result.thumbnail_url}
           alt=""
@@ -62,13 +60,13 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
         />
         {/* Playing indicator */}
         {isCurrent && isPlaying && (
-          <div className="absolute inset-0 flex items-center justify-center bg-nb-black/60">
+          <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-xs">
             <div className="flex items-end gap-0.5">
               {[0, 1, 2].map((i) => (
                 <motion.div
                   key={i}
-                  className="w-0.5 rounded-full bg-nb-white"
-                  animate={{ height: ['4px', '10px', '4px'] }}
+                  className="w-0.5 rounded-full bg-accent"
+                  animate={{ height: ['4px', '12px', '4px'] }}
                   transition={{ duration: 0.7, repeat: Infinity, delay: i * 0.15 }}
                 />
               ))}
@@ -79,21 +77,21 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
 
       {/* Info */}
       <div className="min-w-0 flex-1">
-        <p className={`truncate text-sm font-bold leading-tight ${isCurrent ? 'text-nb-white' : 'text-nb-black'}`}>
+        <p className={`truncate text-sm font-bold leading-tight ${isCurrent ? 'text-accent' : 'text-text-primary group-hover:text-accent'} transition-colors`}>
           {result.title}
         </p>
-        <p className={`mt-0.5 truncate text-xs font-bold ${isCurrent ? 'text-nb-white' : 'text-nb-black'}`}>{result.channel}</p>
-        <div className="mt-0.5 flex min-w-0 items-center gap-2">
+        <p className="mt-1 truncate text-xs font-medium text-text-secondary">{result.channel}</p>
+        <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-text-tertiary">
           {result.view_count !== undefined && result.view_count !== null && (
-            <span className={`text-xs font-bold ${isCurrent ? 'text-nb-white' : 'text-nb-black'}`}>{formatViews(result.view_count)} views</span>
+            <span>{formatViews(result.view_count)} views</span>
           )}
           {result.published_date && (
-            <span className={`truncate text-xs font-bold ${isCurrent ? 'text-nb-white' : 'text-nb-black'}`}>&middot; {formatPublishedDate(result.published_date)}</span>
+            <span className="truncate">&middot; {formatPublishedDate(result.published_date)}</span>
           )}
         </div>
       </div>
 
-      <span className={`hidden flex-shrink-0 text-sm font-bold tabular-nums sm:inline ${isCurrent ? 'text-nb-white' : 'text-nb-black'}`}>
+      <span className="hidden flex-shrink-0 text-xs font-semibold tabular-nums text-text-tertiary sm:inline">
         {formatDuration(result.duration)}
       </span>
 
@@ -107,3 +105,4 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
     </motion.div>
   )
 })
+

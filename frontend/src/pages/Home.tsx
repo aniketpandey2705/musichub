@@ -1,15 +1,14 @@
 import { useState, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Disc3, Download, Heart, Music2 } from 'lucide-react'
+import { Disc3, Download, Heart, Music2, Play, Sparkles } from 'lucide-react'
 import type { SearchFilters } from '@/api/search'
-import { searchYouTube } from '@/api/search'
+import { searchYouTube, getFeaturedMix } from '@/api/search'
 import { SearchBar } from '@/components/SearchBar'
 import { SearchResults } from '@/components/SearchResults'
 import { RecentSearches } from '@/components/RecentSearches'
 import { useLibraryStore } from '@/stores/libraryStore'
 import { usePlayerStore } from '@/stores/playerStore'
 import { formatDuration } from '@/utils/format'
-import { useDownloadStore } from '@/stores/downloadStore'
 import { getPlayHistory } from '@/api/history'
 
 export function Home() {
@@ -32,9 +31,9 @@ export function Home() {
   const showResults = activeQuery.trim().length >= 2
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col bg-bg-base">
       {/* Search bar */}
-      <div className="flex-none border-b-4 border-nb-black px-5 py-4">
+      <div className="flex-none border-b border-glass-border bg-black/40 backdrop-blur-md px-6 py-4">
         <SearchBar
           onSearch={handleSearch}
           isLoading={isLoading && showResults}
@@ -60,7 +59,7 @@ export function Home() {
   )
 }
 
-/** Resting state — shown when the search bar is empty. Never a black void. */
+/** Resting state — shown when the search bar is empty. */
 function HomeResting({ onSearch }: { onSearch: (q: string) => void }) {
   const favorites = useLibraryStore((s) => s.favorites)
   const { playTrack } = usePlayerStore()
@@ -68,6 +67,12 @@ function HomeResting({ onSearch }: { onSearch: (q: string) => void }) {
   const { data: recentPlays = [] } = useQuery({
     queryKey: ['recentPlays'],
     queryFn: () => getPlayHistory(6),
+  })
+
+  const { data: featuredMix } = useQuery({
+    queryKey: ['featuredMix'],
+    queryFn: getFeaturedMix,
+    staleTime: 1000 * 60 * 30,
   })
 
   const quickSearches = [
@@ -80,13 +85,60 @@ function HomeResting({ onSearch }: { onSearch: (q: string) => void }) {
   ]
 
   return (
-    <div className="space-y-6 px-5 py-5">
+    <div className="space-y-8 px-6 py-6 max-w-7xl mx-auto">
+      {/* Featured Mix Section */}
+      {featuredMix && featuredMix.tracks && featuredMix.tracks.length > 0 && (
+        <section>
+          <div className="flex items-center gap-2 mb-3">
+            <Sparkles className="h-4 w-4 text-accent animate-pulse" />
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-text-primary">
+              {featuredMix.title}
+            </h2>
+          </div>
+          <p className="text-xs text-text-tertiary mb-4">{featuredMix.subtitle}</p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {featuredMix.tracks.slice(0, 4).map((track: any) => (
+              <button
+                key={track.video_id || track.id}
+                type="button"
+                onClick={() =>
+                  playTrack({
+                    video_id: track.video_id || track.id,
+                    title: track.title,
+                    channel: track.channel || track.artist,
+                    thumbnail_url: track.thumbnail_url || track.thumbnail,
+                    duration: track.duration || 180,
+                  })
+                }
+                className="group flex items-center gap-3 rounded-2xl bg-white/[0.04] border border-glass-border p-3 text-left transition-all hover:bg-white/[0.08] hover:border-glass-border-strong btn-press"
+              >
+                <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl bg-black/40">
+                  <img
+                    src={track.thumbnail_url || track.thumbnail}
+                    alt=""
+                    className="h-full w-full object-cover"
+                    loading="lazy"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+                    <Play className="h-5 w-5 fill-current text-accent" />
+                  </div>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-text-primary group-hover:text-accent transition-colors">{track.title}</p>
+                  <p className="truncate text-xs text-text-tertiary">{track.channel || track.artist}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Recent searches */}
       <RecentSearches onSelect={onSearch} />
 
-      {/* Quick searches — only shown when there's no recent history to avoid duplication */}
+      {/* Quick search pills */}
       <section>
-        <h2 className="mb-2.5 text-xs font-extrabold uppercase tracking-wider text-nb-black">
+        <h2 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-text-tertiary">
           Quick search
         </h2>
         <div className="flex flex-wrap gap-2">
@@ -95,20 +147,20 @@ function HomeResting({ onSearch }: { onSearch: (q: string) => void }) {
               key={q}
               type="button"
               onClick={() => onSearch(q)}
-              className="flex items-center gap-1.5 rounded-nb border-3 border-nb-black bg-nb-white px-3 py-1.5 text-xs font-bold text-nb-black transition-all btn-press hover:bg-nb-black hover:text-nb-white shadow-nb hover:shadow-nb-lg focus:outline-none"
+              className="flex items-center gap-2 rounded-full bg-white/[0.06] border border-glass-border px-4 py-2 text-xs font-semibold text-text-secondary transition-all hover:bg-accent hover:text-accent-ink hover:border-accent shadow-subtle focus:outline-none btn-press"
             >
-              <Music2 className="h-3 w-3" aria-hidden="true" />
+              <Music2 className="h-3.5 w-3.5" aria-hidden="true" />
               {q}
             </button>
           ))}
         </div>
       </section>
 
-      {/* Favorites quick-play — only shown if the user has favorited songs */}
+      {/* Favorites quick-play */}
       {favorites.length > 0 && (
         <section>
-          <h2 className="mb-2.5 text-xs font-extrabold uppercase tracking-wider text-nb-black">
-            Favorites
+          <h2 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-text-tertiary">
+            Liked Songs
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {favorites.slice(0, 6).map((track) => (
@@ -124,43 +176,34 @@ function HomeResting({ onSearch }: { onSearch: (q: string) => void }) {
                     duration: track.duration,
                   })
                 }
-                className="group flex items-center gap-3 rounded-nb border-3 border-nb-black bg-nb-white px-3 py-2.5 text-left transition-all btn-press shadow-nb hover:shadow-nb-lg focus:outline-none"
+                className="group flex items-center gap-3 rounded-2xl bg-white/[0.04] border border-glass-border p-3 text-left transition-all hover:bg-white/[0.08] hover:border-glass-border-strong btn-press"
               >
-                <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-nb border-2 border-nb-black bg-nb-white shadow-nb">
+                <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl bg-black/40">
                   <img
                     src={track.thumbnail_url}
                     alt=""
                     className="h-full w-full object-cover"
                     loading="lazy"
-                    onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')}
                   />
-                  <div className="absolute inset-0 flex items-center justify-center bg-nb-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-                    <Disc3 className="h-5 w-5 text-nb-white" aria-hidden="true" />
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+                    <Disc3 className="h-5 w-5 text-accent animate-spin-slow" />
                   </div>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-nb-black">{track.title}</p>
-                  <p className="truncate text-xs font-bold text-nb-black">{formatDuration(track.duration)}</p>
+                  <p className="truncate text-sm font-bold text-text-primary group-hover:text-accent transition-colors">{track.title}</p>
+                  <p className="truncate text-xs text-text-tertiary">{formatDuration(track.duration)}</p>
                 </div>
-                <Heart className="h-4 w-4 flex-shrink-0 fill-current text-accent opacity-100" aria-hidden="true" />
+                <Heart className="h-4 w-4 flex-shrink-0 fill-current text-accent" />
               </button>
             ))}
           </div>
-          {favorites.length > 6 && (
-            <p className="mt-3 text-xs font-bold text-nb-black">
-              +{favorites.length - 6} more in{' '}
-              <a href="/favorites" className="text-nb-black underline decoration-2 underline-offset-2 hover:bg-nb-black hover:text-nb-white">
-                Favorites
-              </a>
-            </p>
-          )}
         </section>
       )}
 
       {/* Recently Played */}
       {recentPlays.length > 0 && (
         <section>
-          <h2 className="mb-2.5 text-xs font-extrabold uppercase tracking-wider text-nb-black">
+          <h2 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-text-tertiary">
             Recently Played
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -177,23 +220,22 @@ function HomeResting({ onSearch }: { onSearch: (q: string) => void }) {
                     duration: track.duration,
                   })
                 }
-                className="group flex items-center gap-3 rounded-nb border-3 border-nb-black bg-nb-white px-3 py-2.5 text-left transition-all btn-press shadow-nb hover:shadow-nb-lg focus:outline-none"
+                className="group flex items-center gap-3 rounded-2xl bg-white/[0.04] border border-glass-border p-3 text-left transition-all hover:bg-white/[0.08] hover:border-glass-border-strong btn-press"
               >
-                <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-nb border-2 border-nb-black bg-nb-white shadow-nb">
+                <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl bg-black/40">
                   <img
                     src={track.thumbnail_url}
                     alt=""
                     className="h-full w-full object-cover"
                     loading="lazy"
-                    onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')}
                   />
-                  <div className="absolute inset-0 flex items-center justify-center bg-nb-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-                    <Disc3 className="h-5 w-5 text-nb-white" aria-hidden="true" />
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+                    <Play className="h-5 w-5 fill-current text-accent" />
                   </div>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-nb-black">{track.title}</p>
-                  <p className="truncate text-xs font-bold text-nb-black">{formatDuration(track.duration)}</p>
+                  <p className="truncate text-sm font-bold text-text-primary group-hover:text-accent transition-colors">{track.title}</p>
+                  <p className="truncate text-xs text-text-tertiary">{formatDuration(track.duration)}</p>
                 </div>
               </button>
             ))}
@@ -201,24 +243,22 @@ function HomeResting({ onSearch }: { onSearch: (q: string) => void }) {
         </section>
       )}
 
-      {/* Getting started hint — shown until first search */}
+      {/* Welcome Card */}
       {favorites.length === 0 && recentPlays.length === 0 && (
-        <section className="rounded-nb-xl border-4 border-nb-black bg-nb-white p-5 shadow-nb-lg">
+        <section className="rounded-3xl border border-glass-border bg-white/[0.04] p-6 backdrop-blur-xl shadow-float">
           <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-nb border-3 border-nb-black bg-nb-black text-nb-white shadow-nb">
-              <Disc3 className="h-6 w-6" aria-hidden="true" />
+            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-ink shadow-accent-glow">
+              <Disc3 className="h-6 w-6 animate-spin-slow" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-lg font-extrabold text-nb-black">Welcome to MusicHub</h3>
-              <p className="mt-1 text-sm font-bold text-nb-black leading-relaxed">
-                Search any song, album, or artist above to start listening. Use the{' '}
-                <span className="text-nb-black font-extrabold underline decoration-2 underline-offset-2">Play</span> button to stream instantly, or{' '}
-                <span className="text-nb-black font-extrabold underline decoration-2 underline-offset-2">Save</span> to download for offline use.
+              <h3 className="text-lg font-bold text-text-primary">Welcome to MusicHub</h3>
+              <p className="mt-1 text-sm text-text-secondary leading-relaxed">
+                Search any song, album, or artist above to start listening. Stream instantly, save for offline listening, and organize playlists.
               </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Tip icon={<Disc3 className="h-4 w-4" />} text="Play streams instantly" />
-                <Tip icon={<Download className="h-4 w-4" />} text="Save as MP3 or M4A" />
-                <Tip icon={<Heart className="h-4 w-4" />} text="Like tracks to find them later" />
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Tip icon={<Disc3 className="h-3.5 w-3.5 text-accent" />} text="Stream High-Quality Audio" />
+                <Tip icon={<Download className="h-3.5 w-3.5 text-accent" />} text="Download as MP3 / M4A / FLAC" />
+                <Tip icon={<Heart className="h-3.5 w-3.5 text-accent" />} text="Save Favorites & Playlists" />
               </div>
             </div>
           </div>
@@ -230,9 +270,10 @@ function HomeResting({ onSearch }: { onSearch: (q: string) => void }) {
 
 function Tip({ icon, text }: { icon: React.ReactNode; text: string }) {
   return (
-    <span className="flex items-center gap-1.5 rounded-nb border-3 border-nb-black bg-nb-white px-2.5 py-1 text-xs font-bold text-nb-black shadow-nb">
-      <span className="text-nb-black">{icon}</span>
+    <span className="flex items-center gap-2 rounded-full bg-white/[0.06] border border-glass-border px-3.5 py-1.5 text-xs font-semibold text-text-secondary">
+      {icon}
       {text}
     </span>
   )
 }
+
