@@ -1,5 +1,7 @@
 import asyncio
 import os
+import shutil
+import tempfile
 import functools
 import time
 from pathlib import Path
@@ -15,17 +17,25 @@ from app.http_client import get_http_client
 
 
 cookies_file_setting = settings.ytdlp_cookies_file
-cookies_file: Optional[str] = None
 
-if cookies_file_setting:
+
+def _get_writable_cookies_file() -> Optional[str]:
+    if not cookies_file_setting:
+        return None
     p = Path(cookies_file_setting).expanduser().resolve()
-    if p.exists():
-        cookies_file = str(p)
-        logger.info(f"Loaded yt-dlp cookies file from: {cookies_file}")
-    else:
-        logger.warning(f"YTDLP_COOKIES_FILE path '{cookies_file_setting}' does not exist (resolved to '{p}')! Cookies will not be passed.")
-else:
-    logger.info("YTDLP_COOKIES_FILE is not set.")
+    if not p.exists():
+        logger.warning(f"YTDLP_COOKIES_FILE path '{cookies_file_setting}' does not exist (resolved to '{p}')!")
+        return None
+
+    try:
+        writable_path = Path(tempfile.gettempdir()) / "ytdlp_cookies.txt"
+        if not writable_path.exists() or p.stat().st_mtime > writable_path.stat().st_mtime:
+            shutil.copyfile(p, writable_path)
+            logger.info(f"Copied cookies file to writable path: {writable_path}")
+        return str(writable_path)
+    except Exception as e:
+        logger.warning(f"Could not copy cookies file to temp path: {e}")
+        return str(p)
 
 
 def _add_cookies(opts: dict) -> dict:
@@ -35,8 +45,9 @@ def _add_cookies(opts: dict) -> dict:
             "player_client": ["android", "ios", "mweb"]
         }
     }
-    if cookies_file and Path(cookies_file).exists():
-        opts["cookiefile"] = cookies_file
+    c_file = _get_writable_cookies_file()
+    if c_file and Path(c_file).exists():
+        opts["cookiefile"] = c_file
     return opts
 
 
