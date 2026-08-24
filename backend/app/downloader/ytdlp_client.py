@@ -12,11 +12,12 @@ import httpx
 
 from app.config import DOWNLOADS_PATH, settings
 from app.utils.logger import logger
-from app.redis_client import get_cache, set_cache, acquire_semaphore, release_semaphore, set_circuit_breaker, is_circuit_breaker_active
+from app.redis_client import get_cache, set_cache, delete_cache, acquire_semaphore, release_semaphore, set_circuit_breaker, is_circuit_breaker_active
 from app.http_client import get_http_client
 
 
 cookies_file_setting = settings.ytdlp_cookies_file
+oauth_file_setting = settings.YTDLP_OAUTH_FILE
 
 
 def _get_writable_cookies_file() -> Optional[str]:
@@ -38,23 +39,35 @@ def _get_writable_cookies_file() -> Optional[str]:
         return str(p)
 
 
+def _get_writable_oauth_file() -> Optional[str]:
+    if not oauth_file_setting:
+        return None
+    p = Path(oauth_file_setting).expanduser().resolve()
+    if not p.exists():
+        logger.warning(f"YTDLP_OAUTH_FILE path '{oauth_file_setting}' does not exist (resolved to '{p}')!")
+        return None
+
+    try:
+        writable_path = Path(tempfile.gettempdir()) / "youtube-oauth2.json"
+        if not writable_path.exists() or p.stat().st_mtime > writable_path.stat().st_mtime:
+            shutil.copyfile(p, writable_path)
+            logger.info(f"Copied OAuth file to writable path: {writable_path}")
+        return str(writable_path)
+    except Exception as e:
+        logger.warning(f"Could not copy OAuth file to temp path: {e}")
+        return str(p)
+
+
 def _add_cookies(opts: dict) -> dict:
     c_file = _get_writable_cookies_file()
     if c_file and Path(c_file).exists():
         opts["cookiefile"] = c_file
-        # When using cookies exported from browser, web/mweb player client matches browser cookie structure
-        opts["extractor_args"] = {
-            "youtube": {
-                "player_client": ["web", "mweb"]
-            }
+
+    opts["extractor_args"] = {
+        "youtube": {
+            "player_client": ["web", "mweb", "android", "ios", "tv"]
         }
-    else:
-        # When no cookies are provided, use android/ios player client
-        opts["extractor_args"] = {
-            "youtube": {
-                "player_client": ["android", "ios", "tv"]
-            }
-        }
+    }
     return opts
 
 
@@ -216,11 +229,6 @@ async def download_audio(
 
 
 async def _resolve_ytdlp(video_id: str) -> Optional[str]:
-    # Check circuit breaker
-    if await is_circuit_breaker_active("ytdlp_bot_detection"):
-        logger.warning(f"yt-dlp circuit breaker active, skipping yt-dlp for {video_id}")
-        return None
-
     # Acquire semaphore (max 5 concurrent)
     if not await acquire_semaphore("ytdlp_concurrent_limit", 5, 30):
         logger.warning(f"yt-dlp concurrency limit reached, skipping yt-dlp for {video_id}")
@@ -294,13 +302,16 @@ async def _resolve_external_api(video_id: str) -> Optional[str]:
     return None
 
 
-async def get_stream_url(video_id: str) -> Optional[str]:
+async def get_stream_url(video_id: str, force_refresh: bool = False) -> Optional[str]:
     """Resolve the direct audio stream URL using yt-dlp with automatic Piped/Invidious API fallback."""
     cache_key = f"stream_url:{video_id}"
-    cached = await get_cache(cache_key)
-    if cached:
-        logger.info(f"Stream URL cache hit for {video_id}")
-        return cached
+    if not force_refresh:
+        cached = await get_cache(cache_key)
+        if cached:
+            logger.info(f"Stream URL cache hit for {video_id}")
+            return cached
+    else:
+        await delete_cache(cache_key)
 
     start_time = time.perf_counter()
     

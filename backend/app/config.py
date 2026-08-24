@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_DAYS: int = 30
     YOUTUBE_API_KEY: str | None = None
     ytdlp_cookies_file: str | None = Field(default=None, description="Path to the cookies file for ytdlp")
+    YTDLP_OAUTH_FILE: str | None = Field(default=None, description="Path to youtube-oauth2.json file for yt-dlp")
     SUPABASE_URL: str | None = None
     SUPABASE_SERVICE_ROLE_KEY: str | None = None
     SUPABASE_ANON_KEY: str | None = None

@@ -8,10 +8,9 @@ export interface PlayRequest {
   duration: number
 }
 
-const BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8000'
-
 export function getProxyStreamUrl(video_id: string): string {
-  return `${BASE}/api/v1/player/stream/${video_id}`
+  const base = (apiClient.defaults.baseURL || '').replace(/\/+$/, '')
+  return `${base}/player/stream/${video_id}`
 }
 
 export const playerApi = {

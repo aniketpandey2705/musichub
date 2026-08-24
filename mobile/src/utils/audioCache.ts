@@ -14,9 +14,11 @@ export async function getCachedAudioUri(videoId: string): Promise<string | null>
   const fileUri = CACHE_DIR + videoId + '.mp3'
   const info = await FileSystem.getInfoAsync(fileUri)
   if (info.exists) {
-    // update access time by touching it if we had a db, but file system doesn't have an easy way.
-    // just return the uri
-    return info.uri
+    if (info.size && info.size > 1024) {
+      return info.uri
+    }
+    // Delete corrupt or 0-byte cached files (<1KB)
+    await FileSystem.deleteAsync(fileUri, { idempotent: true })
   }
   return null
 }
@@ -25,14 +27,16 @@ export async function cacheAudioFile(videoId: string, streamUrl: string): Promis
   await initCache()
   const fileUri = CACHE_DIR + videoId + '.mp3'
   const info = await FileSystem.getInfoAsync(fileUri)
-  if (!info.exists) {
+  if (!info.exists || (info.size && info.size <= 1024)) {
     try {
-      // Download the stream to file
-      await FileSystem.downloadAsync(streamUrl, fileUri)
+      const res = await FileSystem.downloadAsync(streamUrl, fileUri)
+      if (res.status !== 200) {
+        await FileSystem.deleteAsync(fileUri, { idempotent: true })
+        return
+      }
       await enforceCacheLimits()
     } catch (e) {
       console.warn('Failed to cache audio:', e)
-      // Cleanup partial file if failed
       await FileSystem.deleteAsync(fileUri, { idempotent: true })
     }
   }

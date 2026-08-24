@@ -27,6 +27,9 @@ async def get_cache(key: str) -> Optional[Any]:
 async def set_cache(key: str, value: Any, ttl_seconds: int = 3600):
     _cache[key] = (value, time.time() + ttl_seconds)
 
+async def delete_cache(key: str):
+    _cache.pop(key, None)
+
 async def acquire_semaphore(semaphore_key: str, max_concurrent: int, timeout_seconds: int = 60) -> bool:
     now = time.time()
     if semaphore_key in _semaphores:

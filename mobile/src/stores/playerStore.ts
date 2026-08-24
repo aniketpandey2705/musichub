@@ -132,9 +132,15 @@ export const usePlayerStore = create<PlayerState>()(
 
 
       playTrack: async (song) => {
+        const freshAudioUrl = getProxyStreamUrl(song.video_id)
         const existing = get().queue.findIndex((t) => t.video_id === song.video_id)
         if (existing >= 0) {
-          await get().jumpToIndex(existing)
+          set((s) => {
+            const newQueue = [...s.queue]
+            newQueue[existing] = { ...newQueue[existing], audioUrl: freshAudioUrl }
+            return { queue: newQueue }
+          })
+          await get().jumpToIndex(existing, true)
           return
         }
         const track = makeTrack(song)
@@ -204,18 +210,19 @@ export const usePlayerStore = create<PlayerState>()(
         }
       },
 
-      jumpToIndex: async (i) => {
+      jumpToIndex: async (i, forceReload = false) => {
         const { queue, currentIndex } = get()
         const track = queue[i]
         if (!track) return
-        if (i === currentIndex) {
+        if (i === currentIndex && !forceReload) {
           if (_playerRef?.playing === false) _playerRef.play()
           return
         }
+        const freshAudioUrl = getProxyStreamUrl(track.video_id)
         const cachedUri = await getCachedAudioUri(track.video_id)
         set({ currentIndex: i, currentTime: 0, isPlaying: true })
         if (_playerRef) {
-          _playerRef.replace({ uri: cachedUri || track.audioUrl })
+          _playerRef.replace({ uri: cachedUri || freshAudioUrl || track.audioUrl })
           _playerRef.play()
         }
       },

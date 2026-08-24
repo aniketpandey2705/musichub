@@ -14,6 +14,7 @@
 import { useEffect } from 'react'
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio'
 import { setPlayerRef, usePlayerStore } from '../stores/playerStore'
+import { getProxyStreamUrl } from '../api/player'
 
 export function AudioPlayerBridge() {
   const player = useAudioPlayer()
@@ -37,7 +38,9 @@ export function AudioPlayerBridge() {
     // Only set initial state on mount, do not auto-play
     const { queue, currentIndex, currentTime } = usePlayerStore.getState()
     if (currentIndex >= 0 && queue[currentIndex]) {
-      player.replace({ uri: queue[currentIndex].audioUrl })
+      const track = queue[currentIndex]
+      const freshUri = getProxyStreamUrl(track.video_id)
+      player.replace({ uri: freshUri })
       if (currentTime > 0) {
         player.seekTo(currentTime)
       }

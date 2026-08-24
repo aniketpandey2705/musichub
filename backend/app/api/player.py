@@ -50,7 +50,11 @@ async def stream_audio(
     if not stream_url:
         raise HTTPException(status_code=404, detail="Could not resolve audio stream")
 
-    headers = {}
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "*/*",
+        "Accept-Encoding": "identity",
+    }
     range_header = request.headers.get("Range")
     if range_header:
         headers["Range"] = range_header
@@ -58,9 +62,17 @@ async def stream_audio(
     client = get_http_client()
     
     start_time = time.perf_counter()
-    # We use build_request and send with stream=True
     req = client.build_request("GET", stream_url, headers=headers)
     resp = await client.send(req, stream=True)
+
+    # If stream URL expired or returned 403/404, retry once with a freshly resolved stream URL
+    if resp.status_code not in (200, 206):
+        await resp.aclose()
+        logger.warning(f"Stream proxy returned HTTP {resp.status_code} for {video_id}. Retrying with fresh stream URL...")
+        fresh_stream_url = await get_stream_url(video_id, force_refresh=True)
+        if fresh_stream_url:
+            req = client.build_request("GET", fresh_stream_url, headers=headers)
+            resp = await client.send(req, stream=True)
 
     ttfb = time.perf_counter() - start_time
     logger.info(f"Stream proxy TTFB for {video_id}: {ttfb:.3f}s")
