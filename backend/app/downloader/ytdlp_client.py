@@ -65,7 +65,7 @@ def _add_cookies(opts: dict) -> dict:
 
     opts["extractor_args"] = {
         "youtube": {
-            "player_client": ["web", "mweb", "android", "ios", "tv"]
+            "player_client": ["ios", "mweb", "android"]
         }
     }
     return opts
@@ -256,54 +256,9 @@ async def _resolve_ytdlp(video_id: str) -> Optional[str]:
     finally:
         await release_semaphore("ytdlp_concurrent_limit")
 
-API_INSTANCES = [
-    ("piped", "https://pipedapi.kavin.rocks"),
-    ("piped", "https://pipedapi.adminforge.de"),
-    ("piped", "https://pipedapi.in.projectsegfau.lt"),
-    ("piped", "https://piped-api.drgns.space"),
-    ("piped", "https://pipedapi.palvelut.me"),
-    ("piped", "https://pipedapi.lunar.icu"),
-    ("invidious", "https://inv.tux.pizza"),
-    ("invidious", "https://invidious.nerdvpn.de"),
-    ("invidious", "https://invidious.drgns.space"),
-]
-
-
-async def _resolve_external_api(video_id: str) -> Optional[str]:
-    client = get_http_client()
-    for kind, base_url in API_INSTANCES:
-        try:
-            if kind == "piped":
-                res = await client.get(f"{base_url}/streams/{video_id}", timeout=4.0)
-                if res.status_code == 200:
-                    data = res.json()
-                    audio_streams = data.get("audioStreams", [])
-                    if audio_streams:
-                        best_audio = max(audio_streams, key=lambda x: x.get("bitrate", 0))
-                        url = best_audio.get("url")
-                        if url:
-                            logger.info(f"Successfully resolved stream for {video_id} via Piped ({base_url})")
-                            return url
-            elif kind == "invidious":
-                res = await client.get(f"{base_url}/api/v1/videos/{video_id}", timeout=4.0)
-                if res.status_code == 200:
-                    data = res.json()
-                    adaptive_formats = data.get("adaptiveFormats", [])
-                    audio_formats = [f for f in adaptive_formats if f.get("type", "").startswith("audio/")]
-                    if audio_formats:
-                        best_audio = max(audio_formats, key=lambda x: int(x.get("bitrate", 0) or 0))
-                        url = best_audio.get("url")
-                        if url:
-                            logger.info(f"Successfully resolved stream for {video_id} via Invidious ({base_url})")
-                            return url
-        except Exception as e:
-            logger.debug(f"External API instance {base_url} failed for {video_id}: {e}")
-            continue
-    return None
-
 
 async def get_stream_url(video_id: str, force_refresh: bool = False) -> Optional[str]:
-    """Resolve the direct audio stream URL using yt-dlp with automatic Piped/Invidious API fallback."""
+    """Resolve the direct audio stream URL using pure yt-dlp."""
     cache_key = f"stream_url:{video_id}"
     if not force_refresh:
         cached = await get_cache(cache_key)
@@ -314,21 +269,15 @@ async def get_stream_url(video_id: str, force_refresh: bool = False) -> Optional
         await delete_cache(cache_key)
 
     start_time = time.perf_counter()
-    
-    # 1. Primary resolution via yt-dlp
     url = await _resolve_ytdlp(video_id)
-    
-    # 2. Secondary fallback via active Piped/Invidious APIs if YouTube blocked Render's IP
-    if not url:
-        logger.info(f"yt-dlp resolution failed for {video_id}. Attempting external API fallback...")
-        url = await _resolve_external_api(video_id)
-
     elapsed = time.perf_counter() - start_time
+
     if url:
-        logger.info(f"Stream resolved for {video_id} in {elapsed:.3f}s")
+        logger.info(f"Stream resolved for {video_id} via yt-dlp in {elapsed:.3f}s")
         # Cache for 2 hours
         await set_cache(cache_key, url, 7200)
         return url
-    
-    logger.error(f"Failed to resolve stream for {video_id} (took {elapsed:.3f}s)")
+
+    logger.error(f"Failed to resolve stream for {video_id} via yt-dlp (took {elapsed:.3f}s)")
     return None
+
