@@ -110,3 +110,7 @@ To run on a physical phone via **Expo Go**:
 - `GET /api/v1/download/{id}/stream` - Live SSE progress updates
 - `GET /api/v1/download/{id}/file` - Download/stream audio file
 - `GET /api/v1/playlists` & `/favorites` - User library management
+
+
+
+Developed by Aniket Pandey
