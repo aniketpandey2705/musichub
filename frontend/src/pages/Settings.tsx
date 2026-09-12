@@ -21,7 +21,7 @@ import { getQuotaStatus, checkYtdlpHealth } from '@/api/system'
 const APP_VERSION = '0.1.0'
 
 const ACCENT_OPTIONS = [
-  { name: 'Electric Lime', value: '#C6F135' },
+  { name: 'Apple Red', value: '#FA243C' },
   { name: 'Neon Cyan',     value: '#00E5FF' },
   { name: 'Magenta',       value: '#FF2E93' },
   { name: 'Violet',        value: '#A855F7' },
@@ -33,7 +33,7 @@ export function Settings() {
   const qc = useQueryClient()
   const { defaultFormat, density, setDefaultFormat, setDensity } = useLibraryStore()
   const pushToast = useToastStore((s) => s.pushToast)
-  const [activeAccent, setActiveAccent] = useState('#C6F135')
+  const [activeAccent, setActiveAccent] = useState('#FA243C')
 
   const clearMutation = useMutation({
     mutationFn: clearDownloadHistory,
@@ -89,11 +89,14 @@ export function Settings() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-8">
-      <div className="mb-8">
-        <h2 className="text-xl font-extrabold text-text-primary">Settings</h2>
-        <p className="mt-1 text-xs font-medium text-text-tertiary">Playback, customization, and backend system health</p>
+    <div className="h-full overflow-y-auto bg-bg-base">
+      {/* Mobile-style header */}
+      <div className="flex items-center justify-center px-4 pt-5 pb-4">
+        <h1 className="text-xl font-bold text-text-primary">Settings</h1>
       </div>
+
+      <div className="mx-auto max-w-3xl px-4 pb-8">
+      
 
       <div className="space-y-6">
         {/* ── Theme & Accent Color ────────────────────────────────────────── */}
@@ -291,6 +294,7 @@ export function Settings() {
             </div>
           </SettingRow>
         </Section>
+      </div>
       </div>
     </div>
   )

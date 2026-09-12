@@ -177,53 +177,53 @@ export function FullPlayer() {
       aria-modal="true"
       aria-label="Now playing full player"
     >
-      {/* Blurred Artwork Background on Right */}
+      {/* Blurred Artwork Background on Left */}
       <div
-        className="absolute inset-0 opacity-40 pointer-events-none transition-all duration-1000 scale-105"
+        className="absolute inset-0 opacity-70 pointer-events-none transition-all duration-1000 scale-110"
         style={{
           backgroundImage: `url(${track.thumbnail_url})`,
           backgroundSize: 'cover',
-          backgroundPosition: 'center right',
-          filter: 'blur(80px) saturate(2)',
+          backgroundPosition: 'center left',
+          filter: 'blur(120px) saturate(2)',
         }}
       />
 
-      {/* Black Gradient Overlay from Left to Right */}
+      {/* Black Gradient Overlay from Right to Left */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
-          background: 'linear-gradient(to right, #000000 0%, #000000 35%, rgba(0,0,0,0.85) 65%, rgba(0,0,0,0.4) 100%)',
+          background: 'linear-gradient(to left, #000000 0%, #000000 35%, rgba(0,0,0,0.7) 65%, transparent 100%)',
         }}
       />
 
-      {/* Header */}
-      <div className="relative flex flex-none items-center justify-between border-b border-glass-border/40 bg-black/40 backdrop-blur-md px-6 py-4 z-10">
+      {/* Seamless Top Controls */}
+      <div className="relative flex w-full items-center justify-between px-8 pt-8 pb-2 z-20">
         <button
           type="button"
           onClick={closeFullPlayer}
-          className="flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-glass-border px-3.5 py-1.5 text-xs font-bold text-text-secondary hover:text-text-primary hover:bg-white/10 transition-all btn-press"
+          className="flex items-center gap-1.5 rounded-full bg-black/20 border border-white/10 px-4 py-2 text-xs font-bold text-white/70 hover:text-white hover:bg-white/10 transition-all btn-press shadow-subtle backdrop-blur-md"
           aria-label="Collapse player"
         >
-          <ChevronDown className="h-4 w-4" />
+          <ChevronDown className="h-5 w-5" />
           <span className="hidden sm:inline">Minimize</span>
         </button>
-        <div className="flex items-center gap-2">
+        
+        <div className="flex items-center gap-2 opacity-50 select-none">
           <Disc3 className="h-4 w-4 text-accent animate-spin-slow" />
-          <p className="text-xs font-extrabold uppercase tracking-widest text-text-primary">Now Playing</p>
+          <p className="text-xs font-extrabold uppercase tracking-widest text-white">Now Playing</p>
         </div>
-        <div className="flex items-center gap-2">
-          <IconButton
-            label={isQueueOpen ? 'Close queue' : 'Open queue'}
-            onClick={toggleQueue}
-            className={isQueueOpen ? 'text-accent bg-accent/15 border border-accent/30 shadow-accent-glow' : 'text-text-secondary'}
-          >
-            <QueueIcon />
-          </IconButton>
-        </div>
+
+        <button
+          onClick={toggleQueue}
+          className={`flex items-center justify-center h-10 w-10 rounded-full bg-black/20 border transition-all btn-press shadow-subtle backdrop-blur-md ${isQueueOpen ? 'text-accent border-accent/40 shadow-accent-glow bg-accent/10' : 'border-white/10 text-white/70 hover:text-white hover:bg-white/10'}`}
+          aria-label={isQueueOpen ? 'Close queue' : 'Open queue'}
+        >
+          <QueueIcon />
+        </button>
       </div>
 
       {/* Main Content Body */}
-      <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12 overflow-hidden px-8 py-6 max-w-7xl mx-auto w-full z-10">
+      <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row items-center justify-center gap-8 lg:gap-24 overflow-hidden px-8 py-4 max-w-7xl mx-auto w-full z-10">
         
         {/* Left Side: Open Time-Synced Lyrics (No Box, Bold Font, Smooth Scroll) */}
         <div className="flex flex-col flex-1 min-w-0 h-full justify-center py-4">
@@ -235,7 +235,8 @@ export function FullPlayer() {
           ) : syncedLines.length > 0 ? (
             <div
               ref={lyricsContainerRef}
-              className="flex-1 overflow-y-auto space-y-4 py-16 pr-4 max-h-[520px] scroll-smooth no-scrollbar"
+              className="flex-1 overflow-y-auto space-y-6 py-16 pr-4 max-h-[60vh] lg:max-h-[600px] scroll-smooth no-scrollbar mask-image-vertical-fade"
+              style={{ WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 10%, black 90%, transparent)' }}
             >
               {syncedLines.map((line, index) => {
                 const isActive = index === activeLineIndex
@@ -243,10 +244,10 @@ export function FullPlayer() {
                   <p
                     key={index}
                     onClick={() => seek(line.time)}
-                    className={`cursor-pointer transition-all duration-300 ${
+                    className={`cursor-pointer transition-all duration-500 transform-gpu ${
                       isActive
-                        ? 'font-extrabold text-2xl sm:text-3xl text-accent shadow-accent-glow scale-[1.02] origin-left'
-                        : 'font-bold text-base sm:text-lg text-text-secondary opacity-50 hover:opacity-90'
+                        ? 'font-extrabold text-2xl sm:text-[32px] sm:leading-[1.4] text-white translate-x-2'
+                        : 'font-bold text-base sm:text-[20px] text-white/30 hover:text-white/60'
                     }`}
                   >
                     {line.text}
@@ -255,7 +256,7 @@ export function FullPlayer() {
               })}
             </div>
           ) : lyricsData?.lyrics ? (
-            <div className="flex-1 overflow-y-auto py-8 pr-4 max-h-[520px]">
+            <div className="flex-1 overflow-y-auto py-8 pr-4 max-h-[60vh] lg:max-h-[520px]">
               <pre className="whitespace-pre-wrap font-bold text-base leading-relaxed text-text-primary opacity-90">
                 {lyricsData.lyrics}
               </pre>
@@ -270,10 +271,13 @@ export function FullPlayer() {
         </div>
 
         {/* Right Side: Album Artwork & Transport Controls */}
-        <div className="flex flex-col items-center w-full max-w-[420px] gap-6 flex-shrink-0">
+        <div className="flex flex-col items-center w-full max-w-[400px] gap-4 xl:gap-6 flex-shrink-0 justify-center">
           
           {/* Album Artwork */}
-          <div className="relative w-full aspect-square rounded-3xl overflow-hidden border border-glass-border bg-black/40 shadow-float">
+          <div 
+            className="relative w-full aspect-square rounded-3xl overflow-hidden border border-glass-border bg-black/40 shadow-float flex-shrink-0 mx-auto" 
+            style={{ maxWidth: 'min(42vh, 400px)' }}
+          >
             <img
               src={track.thumbnail_url}
               alt={track.title}
@@ -288,49 +292,46 @@ export function FullPlayer() {
           </div>
 
           {/* Track Details */}
-          <div className="w-full text-center">
-            <h1 className="line-clamp-2 text-xl sm:text-2xl font-extrabold leading-tight text-text-primary">
+          <div className="w-full text-center mt-2">
+            <h1 className="line-clamp-2 text-2xl font-extrabold leading-tight text-white tracking-tight">
               {track.title}
             </h1>
-            <p className="mt-1.5 truncate text-xs font-semibold text-text-secondary">
+            <p className="mt-1.5 truncate text-sm font-semibold text-white/60">
               {track.channel}
             </p>
-            <div className="mt-3 flex justify-center">
+            <div className="mt-4 flex justify-center">
               <SongActions
                 track={track}
                 showPlay={false}
                 showQueue={false}
                 iconOnly={true}
-                className="!gap-2.5"
-                buttonClassName="h-9 w-9 bg-white/[0.06] border border-glass-border text-text-primary hover:bg-accent hover:text-accent-ink"
+                className="!gap-1"
+                buttonClassName="h-10 w-10 text-white/50 hover:text-white hover:bg-white/10 rounded-full"
               />
             </div>
           </div>
 
           {/* Progress Scrubber */}
-          <div className="w-full space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-bold tabular-nums">
-              <span className="text-accent">{formatDuration(Math.floor(currentTime))}</span>
-              <span className="rounded-full bg-accent/15 border border-accent/30 px-2.5 py-0.5 text-[11px] font-extrabold text-accent">
-                {progressPct}%
-              </span>
-              <span className="text-text-tertiary">{formatDuration(track.duration)}</span>
-            </div>
+          <div className="w-full space-y-2 mt-2">
             <WaveformScrubber
               value={currentTime}
               max={track.duration || 100}
               onChange={seek}
               disabled={!canPlay}
             />
+            <div className="flex items-center justify-between text-[11px] font-bold tabular-nums text-white/50 px-1">
+              <span>{formatDuration(Math.floor(currentTime))}</span>
+              <span>{formatDuration(track.duration)}</span>
+            </div>
           </div>
 
           {/* Transport Controls */}
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-6 mt-1">
             <IconButton
               label={shuffle ? 'Turn shuffle off' : 'Turn shuffle on'}
               onClick={toggleShuffle}
               disabled={!hasQueue}
-              className={shuffle ? 'text-accent bg-accent/15 border border-accent/30 shadow-accent-glow' : 'text-text-tertiary hover:text-text-primary'}
+              className={shuffle ? 'text-accent' : 'text-white/40 hover:text-white'}
             >
               <ShuffleIcon active={shuffle} />
             </IconButton>
@@ -338,33 +339,33 @@ export function FullPlayer() {
               label="Previous track"
               onClick={playPrev}
               disabled={!hasQueue}
-              className="text-text-secondary hover:text-text-primary [&_svg]:h-5 [&_svg]:w-5"
+              className="text-white/70 hover:text-white [&_svg]:h-7 [&_svg]:w-7"
             >
               <PrevIcon />
             </IconButton>
 
-            {/* Glowing Lime Play/Pause Button */}
+            {/* Premium White Play/Pause Button */}
             <button
               type="button"
               aria-label={isPlaying ? 'Pause' : 'Play'}
               onClick={togglePlayPause}
               disabled={!canPlay}
               className={`
-                flex h-14 w-14 items-center justify-center rounded-full btn-press transition-all duration-200
+                flex h-16 w-16 items-center justify-center rounded-full btn-press transition-all duration-200 shadow-float
                 ${canPlay
-                  ? 'bg-accent text-accent-ink shadow-accent-glow hover:scale-105 cursor-pointer'
-                  : 'bg-white/10 text-text-tertiary cursor-not-allowed opacity-40'
+                  ? 'bg-white text-black hover:scale-105 cursor-pointer'
+                  : 'bg-white/10 text-white/40 cursor-not-allowed'
                 }
               `}
             >
-              {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : isPlaying ? <PauseIcon className="h-6 w-6" /> : <PlayIcon className="h-6 w-6 ml-0.5" />}
+              {isLoading ? <Loader2 className="h-7 w-7 animate-spin" /> : isPlaying ? <PauseIcon className="h-7 w-7" /> : <PlayIcon className="h-7 w-7 ml-1" />}
             </button>
 
             <IconButton
               label="Next track"
               onClick={playNext}
               disabled={!hasQueue}
-              className="text-text-secondary hover:text-text-primary [&_svg]:h-5 [&_svg]:w-5"
+              className="text-white/70 hover:text-white [&_svg]:h-7 [&_svg]:w-7"
             >
               <NextIcon />
             </IconButton>
@@ -372,22 +373,19 @@ export function FullPlayer() {
               label={`Repeat mode: ${repeat}`}
               onClick={cycleRepeat}
               disabled={!hasQueue}
-              className={`relative ${repeat !== 'none' ? 'text-accent bg-accent/15 border border-accent/30 shadow-accent-glow' : 'text-text-tertiary hover:text-text-primary'}`}
+              className={`relative ${repeat !== 'none' ? 'text-accent' : 'text-white/40 hover:text-white'}`}
             >
               <RepeatIcon />
-              {repeat === 'one' && <span className="absolute right-0.5 top-0 text-[9px] font-black text-accent">1</span>}
+              {repeat === 'one' && <span className="absolute right-0.5 top-0 text-[10px] font-black text-accent">1</span>}
             </IconButton>
           </div>
 
           {/* Volume Control */}
-          <div className="flex w-full max-w-[320px] items-center gap-3 bg-white/[0.04] border border-glass-border rounded-full px-4 py-1.5">
-            <IconButton label={isMuted ? 'Unmute' : 'Mute'} onClick={toggleMute} className="text-text-tertiary hover:text-text-primary h-7 w-7">
+          <div className="flex w-full max-w-[280px] items-center gap-3 px-2 mt-4">
+            <IconButton label={isMuted ? 'Unmute' : 'Mute'} onClick={toggleMute} className="text-white/40 hover:text-white h-8 w-8">
               {isMuted || volume === 0 ? <MuteIcon /> : volume < 0.5 ? <VolumeLowIcon /> : <VolumeHighIcon />}
             </IconButton>
             <RangeSlider label="Volume" value={isMuted ? 0 : volume} max={1} onChange={setVolume} className="flex-1" />
-            <span className="text-[11px] font-bold text-text-tertiary w-8 text-right tabular-nums">
-              {isMuted ? '0%' : `${Math.round(volume * 100)}%`}
-            </span>
           </div>
         </div>
       </div>

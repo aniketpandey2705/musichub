@@ -1,7 +1,7 @@
 import React from 'react'
 import { motion } from 'framer-motion'
 import type { SearchResult } from '@/types'
-import { formatDuration, formatPublishedDate, formatViews } from '@/utils/format'
+import { formatDuration, formatViews, formatPublishedDate } from '@/utils/format'
 import { usePlayerStore } from '@/stores/playerStore'
 import { SongActions } from './SongActions'
 
@@ -11,10 +11,18 @@ interface SongCardProps {
   variant?: 'default' | 'row'
 }
 
+/**
+ * Matches mobile SongRow exactly:
+ * - 48×48 thumbnail, borderRadius 10, shadow-subtle
+ * - Title + channel in flex-1
+ * - Duration right-aligned
+ * - Equalizer bars overlay when currently playing
+ * - Lime accent tint for active track
+ */
 export const SongCard = React.memo(function SongCard({ result, index, variant = 'default' }: SongCardProps) {
-  const isCurrent    = usePlayerStore(s => s.currentIndex >= 0 && s.queue[s.currentIndex]?.video_id === result.video_id)
-  const isPlaying    = usePlayerStore(s => s.isPlaying)
-  const playTrack    = usePlayerStore(s => s.playTrack)
+  const isCurrent      = usePlayerStore(s => s.currentIndex >= 0 && s.queue[s.currentIndex]?.video_id === result.video_id)
+  const isPlaying      = usePlayerStore(s => s.isPlaying)
+  const playTrack      = usePlayerStore(s => s.playTrack)
   const togglePlayPause = usePlayerStore(s => s.togglePlayPause)
 
   const songMeta = {
@@ -28,9 +36,9 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6 }}
+      initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.18, delay: Math.min(index, 8) * 0.025, ease: 'easeOut' }}
+      transition={{ duration: 0.16, delay: Math.min(index, 8) * 0.02, ease: 'easeOut' }}
       role="button"
       tabIndex={0}
       onClick={() => isCurrent ? togglePlayPause() : playTrack(songMeta)}
@@ -40,17 +48,21 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
           isCurrent ? togglePlayPause() : playTrack(songMeta)
         }
       }}
-      className={`
-        group flex items-center gap-3.5 px-4 py-3 rounded-2xl border
-        transition-all duration-200 cursor-pointer
-        ${isCurrent
-          ? 'bg-accent/15 border-accent/40 text-text-primary shadow-accent-glow'
-          : 'bg-white/[0.03] border-glass-border text-text-primary hover:bg-white/[0.07] hover:border-glass-border-strong'
-        }
+      className={`group relative flex items-center gap-3 px-4 py-3 cursor-pointer transition-all duration-150 btn-press song-row
+        ${isCurrent ? 'song-row-active' : ''}
       `}
     >
-      {/* Thumbnail */}
-      <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl border border-glass-border bg-black/40 shadow-subtle">
+      {/* Thumbnail — 48×48, radius 10, matches mobile exactly */}
+      <div
+        className="relative flex-shrink-0 overflow-hidden"
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: 10,
+          background: 'rgba(255,255,255,0.04)',
+          boxShadow: '0 2px 6px rgba(0,0,0,0.20)',
+        }}
+      >
         <img
           src={result.thumbnail_url}
           alt=""
@@ -58,44 +70,64 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
           loading="lazy"
           onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}
         />
-        {/* Playing indicator */}
+
+        {/* Playing indicator — equalizer bars, matches mobile */}
         {isCurrent && isPlaying && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-xs">
+          <div
+            className="absolute inset-0 flex items-center justify-center"
+            style={{ background: 'rgba(0,0,0,0.55)' }}
+          >
             <div className="flex items-end gap-0.5">
-              {[0, 1, 2].map((i) => (
-                <motion.div
-                  key={i}
-                  className="w-0.5 rounded-full bg-accent"
-                  animate={{ height: ['4px', '12px', '4px'] }}
-                  transition={{ duration: 0.7, repeat: Infinity, delay: i * 0.15 }}
-                />
-              ))}
+              <div className="eq-bar animate-equalizer"   style={{ height: 4  }} />
+              <div className="eq-bar animate-equalizer-2" style={{ height: 10 }} />
+              <div className="eq-bar animate-equalizer-3" style={{ height: 7  }} />
+            </div>
+          </div>
+        )}
+
+        {/* Paused indicator */}
+        {isCurrent && !isPlaying && (
+          <div
+            className="absolute inset-0 flex items-center justify-center"
+            style={{ background: 'rgba(0,0,0,0.45)' }}
+          >
+            <div className="flex items-end gap-0.5">
+              <div className="eq-bar" style={{ height: 6, opacity: 0.6  }} />
+              <div className="eq-bar" style={{ height: 10, opacity: 0.6 }} />
+              <div className="eq-bar" style={{ height: 4, opacity: 0.6  }} />
             </div>
           </div>
         )}
       </div>
 
       {/* Info */}
-      <div className="min-w-0 flex-1">
-        <p className={`truncate text-sm font-bold leading-tight ${isCurrent ? 'text-accent' : 'text-text-primary group-hover:text-accent'} transition-colors`}>
+      <div className="flex-1 min-w-0">
+        <p className={`truncate text-sm font-bold leading-tight transition-colors
+          ${isCurrent ? 'text-accent' : 'text-text-primary group-hover:text-accent'}
+        `}>
           {result.title}
         </p>
-        <p className="mt-1 truncate text-xs font-medium text-text-secondary">{result.channel}</p>
-        <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-text-tertiary">
-          {result.view_count !== undefined && result.view_count !== null && (
-            <span>{formatViews(result.view_count)} views</span>
-          )}
-          {result.published_date && (
-            <span className="truncate">&middot; {formatPublishedDate(result.published_date)}</span>
-          )}
-        </div>
+        <p className="mt-0.5 truncate text-xs font-medium text-text-secondary">{result.channel}</p>
+        {/* Optional view count / date — secondary info */}
+        {(result.view_count !== undefined || result.published_date) && (
+          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-text-tertiary">
+            {result.view_count !== undefined && result.view_count !== null && (
+              <span>{formatViews(result.view_count)} views</span>
+            )}
+            {result.published_date && (
+              <span className="truncate">· {formatPublishedDate(result.published_date)}</span>
+            )}
+          </div>
+        )}
       </div>
 
-      <span className="hidden flex-shrink-0 text-xs font-semibold tabular-nums text-text-tertiary sm:inline">
+      {/* Duration */}
+      <span className="flex-shrink-0 text-xs font-semibold tabular-nums text-text-tertiary">
         {formatDuration(result.duration)}
       </span>
 
-      <div className="flex flex-shrink-0 items-center opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+      {/* Song actions — visible on hover */}
+      <div className="flex flex-shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
         <SongActions
           track={songMeta}
           showPlay={true}
@@ -105,4 +137,3 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
     </motion.div>
   )
 })
-

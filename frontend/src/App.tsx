@@ -1,6 +1,8 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Layout } from '@/components/Layout'
 import { Home } from '@/pages/Home'
+import { Search } from '@/pages/Search'
+import { Library } from '@/pages/Library'
 import { History } from '@/pages/History'
 import { Favorites } from '@/pages/Favorites'
 import { Playlists } from '@/pages/Playlists'
@@ -22,19 +24,23 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/login" element={<Login />} />
+        <Route path="/login"  element={<Login />} />
         <Route path="/signup" element={<Signup />} />
-        
+
         <Route path="/*" element={
           <ProtectedRoute>
             <Layout>
               <Routes>
-                <Route path="/" element={<Home />} />
+                <Route path="/"          element={<Home />} />
+                <Route path="/search"    element={<Search />} />
+                <Route path="/library"   element={<Library />} />
                 <Route path="/favorites" element={<Favorites />} />
                 <Route path="/playlists" element={<Playlists />} />
                 <Route path="/downloads" element={<Downloads />} />
-                <Route path="/history" element={<History />} />
-                <Route path="/settings" element={<Settings />} />
+                <Route path="/history"   element={<History />} />
+                <Route path="/settings"  element={<Settings />} />
+                {/* Legacy redirect — old "/" was search, now "/" is Home */}
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Layout>
           </ProtectedRoute>

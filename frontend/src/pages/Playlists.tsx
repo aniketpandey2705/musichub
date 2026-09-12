@@ -138,7 +138,7 @@ export function Playlists() {
 
   return (
     <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] bg-bg-base">
-      <aside className="border-b border-glass-border md:border-b-0 md:border-r border-glass-border bg-black/40 backdrop-blur-md">
+      <aside className="border-b border-glass-border md:border-b-0 md:border-r border-glass-border bg-black overflow-y-auto">
         <div className="border-b border-glass-border p-4">
           <form className="flex gap-2" onSubmit={handleCreate}>
             <input

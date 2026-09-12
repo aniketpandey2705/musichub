@@ -48,29 +48,17 @@ export function Downloads() {
 
   return (
     <div className="flex h-full flex-col bg-bg-base">
-      {/* Header */}
-      <div className="flex-none border-b border-glass-border bg-black/40 backdrop-blur-md px-8 py-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <Download className="h-5 w-5 text-accent" />
-              <h2 className="text-xl font-extrabold text-text-primary">Downloads</h2>
-            </div>
-            <p className="mt-1 text-xs text-text-tertiary">
-              {done.length} completed &middot; {active.length} in progress
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            disabled={isRefetching || isLoading}
-            aria-label="Refresh downloads"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-glass-border bg-white/[0.04] text-text-secondary hover:text-text-primary transition-all btn-press focus:outline-none disabled:opacity-50"
-          >
-            <RefreshCw className={`h-4 w-4 ${isRefetching ? 'animate-spin' : ''}`} />
-          </button>
+      {/* Mobile-style header */}
+      <div className="flex-none flex items-center gap-3 px-4 pt-5 pb-3">
+        <div className="w-10" />
+        <h1 className="flex-1 text-center text-xl font-bold text-text-primary">Downloads</h1>
+        <div className="w-10 flex justify-end">
         </div>
       </div>
+      <p className="flex-none px-6 pb-3 text-xs font-medium text-text-tertiary text-center">
+        {done.length} completed · {active.length} in progress
+      </p>
+
 
       <div className="flex-1 overflow-y-auto">
         {isLoading && activeDownloads.size === 0 ? (

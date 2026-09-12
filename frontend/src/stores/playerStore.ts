@@ -81,7 +81,7 @@ interface PlayerStore {
   jumpToIndex: (i: number) => void
   playNext: () => void
   playPrev: () => void
-  togglePlayPause: () => void
+  togglePlayPause: () => Promise<void>
   seek: (t: number) => void
   setVolume: (v: number) => void
   toggleMute: () => void
@@ -281,7 +281,7 @@ export const usePlayerStore = create<PlayerStore>()(
         get().jumpToIndex((currentIndex - 1 + queue.length) % queue.length)
       },
 
-      togglePlayPause: () => {
+      togglePlayPause: async () => {
         const { isPlaying, queue, currentIndex } = get()
         const track = queue[currentIndex]
         if (!track || track.status !== 'ready' || !track.audioUrl) return
@@ -289,7 +289,21 @@ export const usePlayerStore = create<PlayerStore>()(
           audio.pause()
           return
         }
-        const srcToPlay = track.blobUrl || track.audioUrl
+        
+        try {
+          if (!track.blobUrl) {
+            const cachedBlob = await getCachedAudio(track.video_id)
+            if (cachedBlob) {
+              const blobUrl = URL.createObjectURL(cachedBlob)
+              set((s) => ({ queue: s.queue.map((t) => t.tempId === track.tempId ? { ...t, blobUrl } : t) }))
+              track.blobUrl = blobUrl
+            }
+          }
+        } catch (e) {
+          console.error("Failed to check cache:", e)
+        }
+
+        const srcToPlay = track.blobUrl || track.audioUrl!
         if (!audio.src || !isSameSrc(audio.src, srcToPlay)) audio.src = srcToPlay
         audio.play().catch(console.error)
       },
@@ -351,7 +365,7 @@ export const usePlayerStore = create<PlayerStore>()(
     {
       name: 'musichub-player',
       partialize: (s) => ({
-        queue: s.queue,
+        queue: s.queue.map(t => ({ ...t, blobUrl: null })),
         currentIndex: s.currentIndex,
         volume: s.volume,
         isMuted: s.isMuted,

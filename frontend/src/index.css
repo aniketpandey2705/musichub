@@ -1,14 +1,27 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --accent-primary: #C6F135;
-  --accent-ink: #0A0A0F;
+  --accent: 250 36 60; /* Premium Red/Pink (Apple Music style) */
+  --accent-ink: 255 255 255; /* White text on accent */
+  --bg-base:    #000000;
+  --bg-surface: rgba(255,255,255,0.04);
+  --bg-elevated:rgba(255,255,255,0.08);
+  --bg-sheet:   #12121A;
+  --text-primary:   #F0F0F5;
+  --text-secondary: rgba(240,240,245,0.65);
+  --text-tertiary:  rgba(240,240,245,0.38);
+  --glass-border:       rgba(255,255,255,0.10);
+  --glass-border-strong:rgba(255,255,255,0.18);
+  --sidebar-width: 220px;
+  --sidebar-width-sm: 64px;
+  --player-height: 84px;
 }
 
+/* ── Reset & Base ───────────────────────────────────────────────────────────── */
 @layer base {
   *, *::before, *::after {
     box-sizing: border-box;
@@ -18,89 +31,200 @@
 
   html, body, #root {
     height: 100%;
-    background-color: #000000;
-    color: #F0F0F5;
-    font-family: 'Plus Jakarta Sans', 'Space Grotesk', system-ui, sans-serif;
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: 'Space Grotesk', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overflow: hidden;
   }
 
-  /* Ultra Sleek Glass Scrollbar */
-  ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
+  /* Glass Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(255,255,255,0.10);
     border-radius: 9999px;
   }
-  ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.25);
-  }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
 
-  /* Ultra Sleek Modern Range Slider */
+  /* Range slider — accent lime */
   input[type='range'] {
     -webkit-appearance: none;
     appearance: none;
     background: transparent;
     cursor: pointer;
   }
-
-  input[type='range']:focus {
-    outline: none;
-  }
-
+  input[type='range']:focus { outline: none; }
   input[type='range']::-webkit-slider-thumb {
     -webkit-appearance: none;
-    height: 12px;
-    width: 12px;
-    border-radius: 9999px;
-    background: var(--accent-primary, #C6F135);
+    height: 13px;
+    width: 13px;
+    border-radius: 50%;
+    background: var(--accent);
     cursor: pointer;
-    box-shadow: 0 0 12px rgba(198, 241, 53, 0.6);
+    box-shadow: 0 0 10px rgba(250,36,60,0.55);
     transition: transform 0.15s ease, box-shadow 0.15s ease;
-    margin-top: -4px;
+    margin-top: -4.5px;
   }
-
   input[type='range']::-webkit-slider-thumb:hover {
-    transform: scale(1.3);
-    box-shadow: 0 0 16px rgba(198, 241, 53, 0.8);
+    transform: scale(1.25);
+    box-shadow: 0 0 16px rgba(250,36,60,0.75);
   }
-
   input[type='range']::-webkit-slider-runnable-track {
     width: 100%;
     height: 4px;
     cursor: pointer;
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(255,255,255,0.12);
     border-radius: 9999px;
   }
+
+  /* Select arrow color fix for dark */
+  select option { background-color: #12121A; }
 }
 
+/* ── Component Utilities ────────────────────────────────────────────────────── */
 @layer utilities {
+  /* Glass surfaces */
   .glass-card {
-    background-color: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: rgba(255,255,255,0.03);
+    border: 1px solid var(--glass-border);
     backdrop-filter: blur(20px);
-    border-radius: 20px;
+    -webkit-backdrop-filter: blur(20px);
   }
   .glass-elevated {
-    background-color: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background-color: rgba(255,255,255,0.06);
+    border: 1px solid var(--glass-border);
     backdrop-filter: blur(24px);
-    border-radius: 20px;
+    -webkit-backdrop-filter: blur(24px);
   }
   .glass-pill {
-    background-color: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.08);
     border-radius: 9999px;
   }
+
+  /* Interactive press */
   .btn-press {
-    transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s ease, background-color 0.15s ease;
+    transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.15s ease,
+                background-color 0.15s ease;
   }
-  .btn-press:active {
-    transform: scale(0.95);
+  .btn-press:active { transform: scale(0.95); }
+
+  /* Circle icon buttons — matches mobile circleBtn */
+  .circle-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.10);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease;
+    flex-shrink: 0;
+  }
+  .circle-btn:hover { background: rgba(255,255,255,0.12); }
+
+  /* Section title — matches mobile */
+  .section-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.3px;
+  }
+
+  /* Category/filter pills — matches mobile exactly */
+  .pill {
+    padding: 8px 16px;
+    border-radius: 9999px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.08);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .pill:hover { background: rgba(255,255,255,0.10); }
+  .pill-active {
+    background: var(--accent) !important;
+    border-color: var(--accent) !important;
+    color: var(--accent-ink) !important;
+  }
+
+  /* Equalizer bars for currently playing indicator */
+  .eq-bar {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    display: inline-block;
+  }
+
+  /* Skeleton loading */
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      rgba(255,255,255,0.04) 25%,
+      rgba(255,255,255,0.10) 50%,
+      rgba(255,255,255,0.04) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.8s linear infinite;
+    border-radius: 8px;
+  }
+
+  /* Song row — matches mobile SongRow exactly */
+  .song-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .song-row:hover { background: rgba(255,255,255,0.05); }
+  .song-row-active { background: rgba(250,36,60,0.08) !important; }
+
+  /* Hero card overlay gradient */
+  .hero-overlay {
+    background: linear-gradient(
+      to top,
+      rgba(10,10,18,0.85) 0%,
+      rgba(10,10,18,0.40) 60%,
+      rgba(10,10,18,0.10) 100%
+    );
+  }
+
+  /* Horizontal scroll container — matches mobile FlatList horizontal */
+  .h-scroll {
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .h-scroll::-webkit-scrollbar { display: none; }
+
+  /* Tab bar active indicator dot — matches mobile activeDot */
+  .nav-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 6px rgba(250,36,60,0.8);
+    margin-top: 3px;
+  }
+
+  /* Accent glow text-shadow for active icons — matches mobile iconActiveGlow */
+  .icon-glow {
+    filter: drop-shadow(0 0 8px rgba(250,36,60,0.8));
   }
 }

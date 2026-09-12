@@ -33,8 +33,8 @@ describe('playerStore playback controls', () => {
     vi.spyOn(audio, 'pause').mockImplementation(() => undefined)
   })
 
-  it('resumes the existing audio element without resetting currentTime', () => {
-    usePlayerStore.getState().togglePlayPause()
+  it('resumes the existing audio element without resetting currentTime', async () => {
+    await usePlayerStore.getState().togglePlayPause()
 
     expect(audio.play).toHaveBeenCalledOnce()
     expect(audio.currentTime).toBe(42)
