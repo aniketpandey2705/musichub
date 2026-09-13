@@ -108,9 +108,13 @@
   .btn-press {
     transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1),
                 opacity 0.15s ease,
-                background-color 0.15s ease;
+                background-color 0.15s ease,
+                filter 0.15s ease;
   }
-  .btn-press:active { transform: scale(0.95); }
+  .btn-press:active { 
+    transform: scale(0.95);
+    filter: blur(2px) brightness(0.8);
+  }
 
   /* Circle icon buttons — matches mobile circleBtn */
   .circle-btn {
