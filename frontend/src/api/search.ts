@@ -7,11 +7,28 @@ export interface SearchFilters {
   sort?: 'relevance' | 'views' | 'date'
 }
 
+const CACHE_PREFIX = 'search_cache_'
+const CACHE_TTL = 1000 * 60 * 60 * 24 * 7 // 7 days
+
 export async function searchYouTube(
   query: string,
   limit = 20,
   filters: SearchFilters = {}
 ): Promise<SearchResponse> {
+  const cacheKey = `${CACHE_PREFIX}${query}_${limit}_${filters.duration || ''}_${filters.uploadDate || ''}_${filters.sort || 'relevance'}`
+  
+  try {
+    const cached = localStorage.getItem(cacheKey)
+    if (cached) {
+      const { data, timestamp } = JSON.parse(cached)
+      if (Date.now() - timestamp < CACHE_TTL) {
+        return data
+      }
+    }
+  } catch (e) {
+    // Ignore parse errors
+  }
+
   const { data } = await apiClient.get<SearchResponse>('/search', {
     params: {
       q: query,
@@ -21,6 +38,13 @@ export async function searchYouTube(
       sort: filters.sort || 'relevance',
     },
   })
+
+  try {
+    localStorage.setItem(cacheKey, JSON.stringify({ data, timestamp: Date.now() }))
+  } catch (e) {
+    // Ignore quota exceeded errors
+  }
+
   return data
 }
 

@@ -19,6 +19,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { SongActions } from '@/components/SongActions'
 import { formatDuration, formatFileSize, formatRelativeTime } from '@/utils/format'
 import type { Download as DownloadType, HistoryItem } from '@/types'
+import { getProxyImageUrl } from '@/utils/image'
 
 function mergeDownloads(
   active: Map<string, DownloadType>,
@@ -211,7 +212,7 @@ function DownloadRow({
       {/* Thumbnail */}
       <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl border border-glass-border bg-black/40">
         <img
-          src={item.thumbnail_url}
+          src={getProxyImageUrl(item.thumbnail_url)}
           alt=""
           className="h-full w-full object-cover"
           loading="lazy"

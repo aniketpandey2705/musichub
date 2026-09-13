@@ -5,6 +5,7 @@ import { useDownloadStore } from '@/stores/downloadStore'
 import { formatFileSize, formatETA } from '@/utils/format'
 import { useToastStore } from '@/stores/toastStore'
 import type { Download } from '@/types'
+import { getProxyImageUrl } from '@/utils/image'
 
 /**
  * Floating download progress toasts — shows only in-progress downloads.
@@ -72,7 +73,7 @@ function DownloadItem({ dl, onCancel }: { dl: Download; onCancel: () => void }) 
     >
       <div className="flex items-start gap-2.5">
         <img
-          src={dl.thumbnail_url}
+          src={getProxyImageUrl(dl.thumbnail_url)}
           alt=""
           className="h-10 w-10 flex-shrink-0 rounded-nb border-2 border-nb-black shadow-nb bg-nb-white object-cover"
           onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}

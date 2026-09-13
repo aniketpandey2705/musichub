@@ -4,6 +4,7 @@ import type { SearchResult } from '@/types'
 import { formatDuration, formatViews, formatPublishedDate } from '@/utils/format'
 import { usePlayerStore } from '@/stores/playerStore'
 import { SongActions } from './SongActions'
+import { getProxyImageUrl } from '@/utils/image'
 
 interface SongCardProps {
   result: SearchResult
@@ -20,7 +21,7 @@ interface SongCardProps {
  * - Lime accent tint for active track
  */
 export const SongCard = React.memo(function SongCard({ result, index, variant = 'default' }: SongCardProps) {
-  const isCurrent      = usePlayerStore(s => s.currentIndex >= 0 && s.queue[s.currentIndex]?.video_id === result.video_id)
+  const isCurrent      = usePlayerStore(s => s.activeTrack?.video_id === result.video_id)
   const isPlaying      = usePlayerStore(s => s.isPlaying)
   const playTrack      = usePlayerStore(s => s.playTrack)
   const togglePlayPause = usePlayerStore(s => s.togglePlayPause)
@@ -64,7 +65,7 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
         }}
       >
         <img
-          src={result.thumbnail_url}
+          src={getProxyImageUrl(result.thumbnail_url)}
           alt=""
           className="h-full w-full object-cover"
           loading="lazy"

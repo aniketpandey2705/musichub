@@ -7,6 +7,7 @@ import { PlayerQueue } from './PlayerQueue'
 import { FullPlayer } from './FullPlayer'
 import { WaveformScrubber } from './WaveformScrubber'
 import { SongActions } from './SongActions'
+import { getProxyImageUrl } from '@/utils/image'
 import {
   IconButton,
   MuteIcon,
@@ -24,14 +25,12 @@ import {
 
 export function Player() {
   const {
-    queue, currentIndex, isPlaying, currentTime, volume, isMuted,
+    activeTrack: currentTrack, context, userQueue, isPlaying, currentTime, volume, isMuted,
     shuffle, repeat, isQueueOpen, isFullPlayerOpen,
     setCurrentTime, setIsPlaying, onTrackEnded,
     togglePlayPause, playNext, playPrev, seek, setVolume,
     toggleMute, toggleShuffle, cycleRepeat, toggleQueue, openFullPlayer,
   } = usePlayerStore()
-
-  const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null
 
   useEffect(() => {
     const onTime  = () => setCurrentTime(audio.currentTime)
@@ -88,7 +87,7 @@ export function Player() {
   const isLoading = currentTrack?.status === 'loading'
   const isError   = currentTrack?.status === 'error'
   const canPlay   = currentTrack?.status === 'ready'
-  const hasQueue  = queue.length > 0
+  const hasQueue  = !!currentTrack || userQueue.length > 0 || context.tracks.length > 0
   const progress  = currentTrack && currentTrack.duration > 0
     ? currentTime / currentTrack.duration
     : 0
@@ -131,7 +130,7 @@ export function Player() {
                   style={{ borderRadius: 10, overflow: 'hidden', width: 44, height: 44 }}
                 >
                   <img
-                    src={currentTrack.thumbnail_url}
+                    src={getProxyImageUrl(currentTrack.thumbnail_url)}
                     alt=""
                     className="w-full h-full object-cover"
                     onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}

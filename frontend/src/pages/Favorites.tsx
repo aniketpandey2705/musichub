@@ -8,11 +8,11 @@ import { useNavigate } from 'react-router-dom'
 export function Favorites() {
   const navigate = useNavigate()
   const favorites = useLibraryStore((s) => s.favorites)
-  const playTrack = usePlayerStore((s) => s.playTrack)
+  const playContext = usePlayerStore((s) => s.playContext)
 
   const handlePlayAll = () => {
     if (favorites.length === 0) return
-    playTrack(favorites[0])
+    playContext('liked', null, favorites)
   }
 
   return (

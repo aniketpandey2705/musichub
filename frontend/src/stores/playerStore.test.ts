@@ -9,21 +9,24 @@ vi.mock('@/api/player', () => ({
 
 describe('playerStore playback controls', () => {
   beforeEach(() => {
+    const track = {
+      tempId: 'track-1',
+      playId: 'play-1',
+      video_id: 'video-1',
+      title: 'Track',
+      channel: 'Artist',
+      thumbnail_url: '',
+      duration: 120,
+      status: 'ready' as const,
+      audioUrl: '/api/v1/player/play-1/file',
+      errorMessage: null,
+      loadProgress: 100,
+    }
     usePlayerStore.setState({
-      queue: [{
-        tempId: 'track-1',
-        playId: 'play-1',
-        video_id: 'video-1',
-        title: 'Track',
-        channel: 'Artist',
-        thumbnail_url: '',
-        duration: 120,
-        status: 'ready',
-        audioUrl: '/api/v1/player/play-1/file',
-        errorMessage: null,
-        loadProgress: 100,
-      }],
-      currentIndex: 0,
+      activeTrack: track,
+      context: { type: 'none', id: null, tracks: [track], index: 0 },
+      userQueue: [],
+      history: [],
       isPlaying: false,
       currentTime: 42,
     })
@@ -41,8 +44,8 @@ describe('playerStore playback controls', () => {
     expect(audio.src).toBe(new URL('/api/v1/player/play-1/file', window.location.href).href)
   })
 
-  it('does not restart when jumping to the current track', () => {
-    usePlayerStore.getState().jumpToIndex(0)
+  it('does not restart when toggling play', async () => {
+    await usePlayerStore.getState().togglePlayPause()
 
     expect(audio.currentTime).toBe(42)
     expect(audio.play).toHaveBeenCalledOnce()

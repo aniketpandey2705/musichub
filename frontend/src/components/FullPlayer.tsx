@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown, Disc3, Loader2, Music2 } from 'lucide-react'
 import { usePlayerStore } from '@/stores/playerStore'
+import { useQuery } from '@tanstack/react-query'
 import { getLyrics } from '@/api/player'
 import { formatDuration } from '@/utils/format'
 import { WaveformScrubber } from './WaveformScrubber'
 import { SongActions } from './SongActions'
+import { getProxyImageUrl } from '@/utils/image'
 import {
   IconButton,
   MuteIcon,
@@ -86,17 +88,21 @@ function parseLrcLyrics(lrcText: string | null, durationSec: number = 180): Sync
 
 export function FullPlayer() {
   const {
-    queue, currentIndex, isPlaying, currentTime, volume, isMuted,
+    activeTrack: track, context, userQueue, isPlaying, currentTime, volume, isMuted,
     shuffle, repeat, isQueueOpen,
     closeFullPlayer, togglePlayPause, playNext, playPrev,
     seek, setVolume, toggleMute, toggleShuffle, cycleRepeat, toggleQueue,
   } = usePlayerStore()
 
-  const [lyricsData, setLyricsData] = useState<{ lyrics: string | null; synced: boolean } | null>(null)
-  const [loadingLyrics, setLoadingLyrics] = useState(false)
   const lyricsContainerRef = useRef<HTMLDivElement>(null)
 
-  const track = currentIndex >= 0 ? queue[currentIndex] : null
+  const { data: lyricsDataRes, isLoading: loadingLyrics } = useQuery({
+    queryKey: ['lyrics', track?.video_id],
+    queryFn: () => track ? getLyrics(track.video_id, track.title, track.channel) : Promise.resolve(null),
+    enabled: !!track?.video_id,
+    staleTime: 1000 * 60 * 60 * 24, // 24 hours
+  })
+  const lyricsData = lyricsDataRes as { lyrics: string | null; synced: boolean } | null | undefined
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -105,30 +111,6 @@ export function FullPlayer() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [closeFullPlayer])
-
-  // Fetch lyrics on mount
-  useEffect(() => {
-    let isCancelled = false
-    setLyricsData(null)
-    if (track) {
-      setLoadingLyrics(true)
-      getLyrics(track.video_id, track.title, track.channel)
-        .then((res) => {
-          if (!isCancelled) setLyricsData(res as any)
-        })
-        .catch(() => {
-          if (!isCancelled) setLyricsData(null)
-        })
-        .finally(() => {
-          if (!isCancelled) setLoadingLyrics(false)
-        })
-    } else {
-      setLoadingLyrics(false)
-    }
-    return () => {
-      isCancelled = true
-    }
-  }, [track?.video_id])
 
   // Parse LRC synced lines
   const syncedLines = useMemo(() => {
@@ -154,7 +136,15 @@ export function FullPlayer() {
     if (activeLineIndex >= 0 && lyricsContainerRef.current) {
       const activeEl = lyricsContainerRef.current.children[activeLineIndex] as HTMLElement | undefined
       if (activeEl) {
-        activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        const container = lyricsContainerRef.current
+        const containerHeight = container.clientHeight
+        const elementOffset = activeEl.offsetTop
+        const elementHeight = activeEl.offsetHeight
+        
+        container.scrollTo({
+          top: elementOffset - containerHeight / 2 + elementHeight / 2,
+          behavior: 'smooth'
+        })
       }
     }
   }, [activeLineIndex])
@@ -163,7 +153,7 @@ export function FullPlayer() {
 
   const isLoading = track.status === 'loading'
   const canPlay   = track.status === 'ready'
-  const hasQueue  = queue.length > 0
+  const hasQueue  = !!track || userQueue.length > 0 || context.tracks.length > 0
   const progressPct = (track.duration && track.duration > 0) ? Math.min(100, Math.round((currentTime / track.duration) * 100)) : 0
 
   return (
@@ -181,7 +171,7 @@ export function FullPlayer() {
       <div
         className="absolute inset-0 opacity-70 pointer-events-none transition-all duration-1000 scale-110"
         style={{
-          backgroundImage: `url(${track.thumbnail_url})`,
+          backgroundImage: `url(${getProxyImageUrl(track.thumbnail_url)})`,
           backgroundSize: 'cover',
           backgroundPosition: 'center left',
           filter: 'blur(120px) saturate(2)',
@@ -279,7 +269,7 @@ export function FullPlayer() {
             style={{ maxWidth: 'min(42vh, 400px)' }}
           >
             <img
-              src={track.thumbnail_url}
+              src={getProxyImageUrl(track.thumbnail_url)}
               alt={track.title}
               className="h-full w-full object-cover"
               onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}

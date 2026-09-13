@@ -64,3 +64,4 @@ async def is_circuit_breaker_active(key: str) -> bool:
         else:
             del _circuit_breakers[key]
     return False
+

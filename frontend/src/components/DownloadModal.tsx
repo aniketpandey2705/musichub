@@ -6,6 +6,7 @@ import { useLibraryStore } from '@/stores/libraryStore'
 import { useToastStore } from '@/stores/toastStore'
 import type { DownloadFormat } from '@/types'
 import { formatDuration } from '@/utils/format'
+import { getProxyImageUrl } from '@/utils/image'
 
 export function DownloadModal() {
   const { isModalOpen, selectedSong, closeModal, startDownload } = useDownloadStore()
@@ -61,7 +62,7 @@ export function DownloadModal() {
           >
             <div className="flex items-start gap-3.5 border-b border-glass-border p-5">
               <img
-                src={selectedSong.thumbnail_url}
+                src={getProxyImageUrl(selectedSong.thumbnail_url)}
                 alt=""
                 className="h-14 w-14 flex-shrink-0 rounded-xl border border-glass-border bg-black/40 object-cover"
                 onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}

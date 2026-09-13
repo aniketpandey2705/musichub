@@ -5,15 +5,37 @@ import { usePlayerStore } from '@/stores/playerStore'
 import { formatDuration } from '@/utils/format'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { Track } from '@/stores/playerStore'
+import { getProxyImageUrl } from '@/utils/image'
 
 export function PlayerQueue() {
-  const { queue, currentIndex, jumpToIndex, removeFromQueue, clearQueue, toggleQueue } =
-    usePlayerStore()
+  const { 
+    context, 
+    userQueue, 
+    activeTrack, 
+    removeUserQueueItem, 
+    removeContextTrack, 
+    clearUserQueue, 
+    clearQueue, 
+    toggleQueue 
+  } = usePlayerStore()
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
+
+  const unplayedContext = context.tracks.slice(context.index + 1)
+  const hasItems = !!activeTrack || userQueue.length > 0 || unplayedContext.length > 0
+
+  const getContextLabel = () => {
+    switch (context.type) {
+      case 'playlist': return 'Playlist'
+      case 'liked': return 'Liked Songs'
+      case 'album': return 'Album'
+      case 'artist': return 'Artist'
+      case 'search': return 'Search'
+      default: return 'Queue'
+    }
+  }
 
   return (
     <>
-      {/* Backdrop for mobile, transparent on desktop */}
       <div 
         className="fixed inset-0 z-[60] bg-black/20 backdrop-blur-sm md:bg-transparent md:backdrop-blur-none" 
         onClick={toggleQueue}
@@ -43,11 +65,11 @@ export function PlayerQueue() {
             <ListMusic className="h-5 w-5 text-text-primary" />
             <p className="text-base font-bold text-text-primary tracking-tight">Next Up</p>
             <span className="ml-1 rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-bold text-text-secondary">
-              {queue.length}
+              {(activeTrack ? 1 : 0) + userQueue.length + unplayedContext.length}
             </span>
           </div>
           <div className="flex items-center gap-2">
-            {queue.length > 0 && (
+            {hasItems && (
               <button
                 onClick={() => setIsConfirmOpen(true)}
                 className="circle-btn !w-8 !h-8 text-text-tertiary hover:text-danger hover:bg-danger/10"
@@ -76,24 +98,69 @@ export function PlayerQueue() {
           onCancel={() => setIsConfirmOpen(false)}
         />
 
-        <div className="overflow-y-auto flex-1 p-2 space-y-1">
-          {queue.length === 0 ? (
+        <div className="overflow-y-auto flex-1 p-2 space-y-4 pb-6">
+          {!hasItems ? (
             <div className="flex flex-col items-center justify-center h-full text-center px-6 opacity-60">
               <ListMusic className="h-12 w-12 text-text-tertiary mb-3" />
               <p className="text-sm font-bold text-text-primary">Your queue is empty</p>
               <p className="text-xs text-text-tertiary mt-1">Add songs to see them here</p>
             </div>
           ) : (
-            queue.map((track, i) => (
-              <QueueItem
-                key={track.tempId}
-                track={track}
-                index={i}
-                isCurrent={i === currentIndex}
-                onPlay={() => jumpToIndex(i)}
-                onRemove={() => removeFromQueue(i)}
-              />
-            ))
+            <>
+              {/* Section 1: Now Playing */}
+              {activeTrack && (
+                <div className="space-y-1">
+                  <h3 className="px-3 py-1 text-xs font-bold text-text-tertiary uppercase tracking-wider">Now Playing</h3>
+                  <QueueItem
+                    track={activeTrack}
+                    index={0}
+                    isCurrent={true}
+                  />
+                </div>
+              )}
+
+              {/* Section 2: Next in Queue (User Queue) */}
+              {userQueue.length > 0 && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between px-3 py-1">
+                    <h3 className="text-xs font-bold text-text-tertiary uppercase tracking-wider">Next in Queue</h3>
+                    <button 
+                      onClick={() => clearUserQueue()}
+                      className="text-[10px] font-bold text-text-tertiary hover:text-text-primary uppercase"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                  {userQueue.map((track, i) => (
+                    <QueueItem
+                      key={track.tempId}
+                      track={track}
+                      index={i}
+                      isCurrent={false}
+                      onRemove={() => removeUserQueueItem(i)}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Section 3: Next from Context */}
+              {context.type !== 'none' && unplayedContext.length > 0 && (
+                <div className="space-y-1">
+                  <h3 className="px-3 py-1 text-xs font-bold text-text-tertiary uppercase tracking-wider">
+                    Next from {getContextLabel()}
+                  </h3>
+                  {unplayedContext.map((track, i) => (
+                    <QueueItem
+                      key={track.tempId}
+                      track={track}
+                      index={i + (userQueue.length)}
+                      isCurrent={false}
+                      onRemove={() => removeContextTrack(track.tempId)}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
       </motion.div>
@@ -101,23 +168,16 @@ export function PlayerQueue() {
   )
 }
 
-function QueueItem({ track, index, isCurrent, onPlay, onRemove }: {
-  track: Track; index: number; isCurrent: boolean; onPlay: () => void; onRemove: () => void;
+function QueueItem({ track, index, isCurrent, onRemove }: {
+  track: Track; index: number; isCurrent: boolean; onRemove?: () => void;
 }) {
   return (
     <div
-      role="button"
-      tabIndex={0}
       className={`
         group flex w-full items-center gap-3 px-3 py-2 text-left rounded-xl
-        transition-all cursor-pointer btn-press
+        transition-all btn-press
         ${isCurrent ? 'bg-white/[0.08] shadow-subtle' : 'hover:bg-white/[0.04]'}
       `}
-      onClick={onPlay}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPlay() }
-      }}
-      aria-label={`Play ${track.title}`}
     >
       {/* Playing indicator or index */}
       <div className="w-5 flex-shrink-0 text-center flex justify-center">
@@ -138,7 +198,7 @@ function QueueItem({ track, index, isCurrent, onPlay, onRemove }: {
       
       {/* Thumbnail */}
       <div className="flex-shrink-0 h-10 w-10 rounded-lg overflow-hidden border border-glass-border bg-black/40 shadow-subtle">
-        <img src={track.thumbnail_url} alt="" className="w-full h-full object-cover"
+        <img src={getProxyImageUrl(track.thumbnail_url)} alt="" className="w-full h-full object-cover"
           onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }} />
       </div>
       
@@ -157,15 +217,18 @@ function QueueItem({ track, index, isCurrent, onPlay, onRemove }: {
         <span className="text-[11px] font-semibold text-text-tertiary tabular-nums sm:group-hover:hidden">
           {formatDuration(track.duration)}
         </span>
-        <div className="hidden sm:flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" onClick={(e) => e.stopPropagation()}>
-          <button
-            onClick={(e) => { e.stopPropagation(); onRemove() }}
-            aria-label={`Remove ${track.title} from queue`}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-black/40 border border-glass-border text-text-secondary hover:bg-danger/20 hover:text-danger hover:border-danger/30 transition-all btn-press"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        {onRemove && (
+          <div className="hidden sm:flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={(e) => { e.stopPropagation(); onRemove() }}
+              aria-label={`Remove ${track.title} from queue`}
+              title="Remove from queue"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-black/40 border border-glass-border text-text-secondary hover:bg-danger/20 hover:text-danger hover:border-danger/30 transition-all btn-press"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

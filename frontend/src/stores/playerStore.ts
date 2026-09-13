@@ -5,11 +5,16 @@ import type { PlayRequest } from '@/api/player'
 import { cacheAudio, getCachedAudio } from '@/utils/audioCache'
 import type { TrackPalette } from '@/types'
 
-export const audio = new Audio()
-audio.preload = 'auto'
+const globalAudio = (window as any).__APP_AUDIO__ || new Audio()
+if (!(window as any).__APP_AUDIO__) {
+  globalAudio.preload = 'auto'
+  ;(window as any).__APP_AUDIO__ = globalAudio
+}
+export const audio = globalAudio
 
 export type TrackStatus = 'loading' | 'ready' | 'error'
 export type RepeatMode = 'none' | 'one' | 'all'
+export type ContextType = 'none' | 'playlist' | 'liked' | 'album' | 'search' | 'artist'
 
 export interface Track {
   tempId: string
@@ -25,6 +30,13 @@ export interface Track {
   errorMessage: string | null
   loadProgress: number
   palette?: TrackPalette | null
+}
+
+export interface PlayContext {
+  type: ContextType
+  id: string | null
+  tracks: Track[]
+  index: number
 }
 
 /** Apply track palette as CSS variables on :root for the accent system. */
@@ -60,8 +72,11 @@ function _darken(hex: string, amount: number): string {
 }
 
 interface PlayerStore {
-  queue: Track[]
-  currentIndex: number
+  context: PlayContext
+  userQueue: Track[]
+  history: Track[]
+  activeTrack: Track | null
+
   isPlaying: boolean
   currentTime: number
   volume: number
@@ -75,10 +90,15 @@ interface PlayerStore {
   setIsPlaying: (v: boolean) => void
   onTrackEnded: () => void
 
+  playContext: (type: ContextType, id: string | null, tracks: PlayRequest[]) => void
   playTrack: (song: PlayRequest) => Promise<void>
   addToQueue: (song: PlayRequest) => Promise<void>
   insertNext: (song: PlayRequest) => Promise<void>
-  jumpToIndex: (i: number) => void
+  
+  removeUserQueueItem: (i: number) => void
+  removeContextTrack: (tempId: string) => void
+  clearUserQueue: () => void
+  
   playNext: () => void
   playPrev: () => void
   togglePlayPause: () => Promise<void>
@@ -87,12 +107,12 @@ interface PlayerStore {
   toggleMute: () => void
   toggleShuffle: () => void
   cycleRepeat: () => void
-  removeFromQueue: (i: number) => void
-  moveQueueItem: (from: number, to: number) => void
   toggleQueue: () => void
   clearQueue: () => void
   openFullPlayer: () => void
   closeFullPlayer: () => void
+
+  _play: (track: Track, recordHistory?: boolean) => Promise<void>
 }
 
 function isSameSrc(src: string | null, url: string): boolean {
@@ -109,7 +129,7 @@ function createTrack(song: PlayRequest): Track {
     channel: song.channel,
     thumbnail_url: song.thumbnail_url,
     duration: song.duration,
-    status: 'ready', // Ready immediately since we stream
+    status: 'ready',
     audioUrl: getProxyStreamUrl(song.video_id),
     blobUrl: null,
     errorMessage: null,
@@ -121,8 +141,11 @@ function createTrack(song: PlayRequest): Track {
 export const usePlayerStore = create<PlayerStore>()(
   persist(
     (set, get) => ({
-      queue: [],
-      currentIndex: -1,
+      context: { type: 'none', id: null, tracks: [], index: 0 },
+      userQueue: [],
+      history: [],
+      activeTrack: null,
+
       isPlaying: false,
       currentTime: 0,
       volume: 0.8,
@@ -135,175 +158,211 @@ export const usePlayerStore = create<PlayerStore>()(
       setCurrentTime: (t) => set({ currentTime: t }),
       setIsPlaying: (v) => set({ isPlaying: v }),
 
+      _play: async (track: Track, recordHistory: boolean = false) => {
+        audio.pause()
+        audio.currentTime = 0
+        set({ activeTrack: track, isPlaying: false, currentTime: 0 })
+        
+        applyPalette(track.palette)
+        
+        if (!track.blobUrl) {
+          const cachedBlob = await getCachedAudio(track.video_id)
+          if (cachedBlob) {
+            const blobUrl = URL.createObjectURL(cachedBlob)
+            track.blobUrl = blobUrl
+            set((s) => ({ activeTrack: s.activeTrack?.tempId === track.tempId ? { ...s.activeTrack, blobUrl } : s.activeTrack }))
+          } else {
+            cacheAudio(track.video_id, track.audioUrl!).catch(console.error)
+          }
+        }
+        
+        let srcToPlay = track.blobUrl
+        if (!srcToPlay) {
+          if (window.electronAPI) {
+            srcToPlay = await window.electronAPI.getStreamUrl(track.video_id) || track.audioUrl!
+          } else {
+            srcToPlay = track.audioUrl!
+          }
+        }
+
+        if (!isSameSrc(audio.src, srcToPlay)) audio.src = srcToPlay
+        audio.play().catch(console.error)
+        set({ isPlaying: true })
+
+        if (recordHistory) {
+          try {
+            const resp = await startPlay({
+              video_id: track.video_id,
+              title: track.title,
+              channel: track.channel,
+              thumbnail_url: track.thumbnail_url,
+              duration: track.duration,
+            })
+            set((s) => ({ activeTrack: s.activeTrack?.tempId === track.tempId ? { ...s.activeTrack, playId: resp.id } : s.activeTrack }))
+          } catch (err) {
+            console.error("Failed to record play history", err)
+          }
+        }
+      },
+
       onTrackEnded: () => {
-        const { queue, currentIndex, repeat, shuffle } = get()
+        const { repeat } = get()
         if (repeat === 'one') {
           audio.currentTime = 0
           audio.play().catch(console.error)
           return
         }
-        if (shuffle) {
-          const indices = queue.map((_, i) => i).filter((i) => i !== currentIndex)
-          if (indices.length > 0) get().jumpToIndex(indices[Math.floor(Math.random() * indices.length)])
-          return
+        get().playNext()
+      },
+
+      playContext: (type, id, songs) => {
+        const tracks = songs.map(createTrack)
+        if (tracks.length === 0) return
+        
+        let initialTracks = tracks
+        if (get().shuffle) {
+           const first = tracks[0]
+           const unplayed = tracks.slice(1)
+           for (let i = unplayed.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [unplayed[i], unplayed[j]] = [unplayed[j], unplayed[i]];
+           }
+           initialTracks = [first, ...unplayed]
         }
-        const next = currentIndex + 1
-        if (next < queue.length) get().jumpToIndex(next)
-        else if (repeat === 'all' && queue.length > 0) get().jumpToIndex(0)
-        else set({ isPlaying: false })
+        
+        const ctx: PlayContext = { type, id, tracks: initialTracks, index: 0 }
+        set({ context: ctx })
+        get()._play(ctx.tracks[0], true)
       },
 
       playTrack: async (song) => {
-        const existingIndex = get().queue.findIndex((track) => track.video_id === song.video_id)
-        if (existingIndex >= 0) {
-          get().jumpToIndex(existingIndex)
-          return
-        }
         const track = createTrack(song)
-        const newIndex = get().queue.length
-        audio.pause()
-        set((s) => ({ queue: [...s.queue, track], currentIndex: newIndex, isPlaying: false, currentTime: 0 }))
-        applyPalette(track.palette)
-        
-        // Check cache first
-        const cachedBlob = await getCachedAudio(song.video_id)
-        if (cachedBlob) {
-          const blobUrl = URL.createObjectURL(cachedBlob)
-          set((s) => ({ queue: s.queue.map((t) => t.tempId === track.tempId ? { ...t, blobUrl } : t) }))
-          track.blobUrl = blobUrl
-        } else {
-          // Fire and forget caching
-          cacheAudio(song.video_id, track.audioUrl!).catch(console.error)
-        }
-        
-        const srcToPlay = track.blobUrl || track.audioUrl!
-        if (!isSameSrc(audio.src, srcToPlay)) audio.src = srcToPlay
-        audio.play().catch(console.error)
-        set({ isPlaying: true })
-
-        try {
-          // Record history in the background
-          const resp = await startPlay(song)
-          set((s) => ({ queue: s.queue.map((t) => (t.tempId === track.tempId ? { ...t, playId: resp.id } : t)) }))
-        } catch (err) {
-          console.error("Failed to record play history", err)
-        }
+        const ctx: PlayContext = { type: 'none', id: null, tracks: [track], index: 0 }
+        set({ context: ctx })
+        get()._play(track, true)
       },
 
       addToQueue: async (song) => {
         const track = createTrack(song)
-        set((s) => ({ queue: [...s.queue, track] }))
-        // If nothing is playing, play this song
-        if (get().queue.length === 1) {
-          get().jumpToIndex(0)
+        set((s) => ({ userQueue: [...s.userQueue, track] }))
+        if (!get().activeTrack) {
+          get().playNext()
         }
-        
         try {
-          // Record history in the background (we could delay this until playback actually starts)
           const resp = await startPlay(song)
-          set((s) => ({ queue: s.queue.map((t) => (t.tempId === track.tempId ? { ...t, playId: resp.id } : t)) }))
-        } catch (err) {
-          console.error("Failed to record play history", err)
-        }
+          set((s) => ({
+             userQueue: s.userQueue.map(t => t.tempId === track.tempId ? { ...t, playId: resp.id } : t)
+          }))
+        } catch(e) {}
       },
 
       insertNext: async (song) => {
         const track = createTrack(song)
-        set((s) => {
-          if (s.queue.length === 0) {
-            return { queue: [track] }
-          }
-          const queue = [...s.queue]
-          const targetIndex = s.currentIndex >= 0 ? s.currentIndex + 1 : 0
-          queue.splice(targetIndex, 0, track)
-          return { queue }
-        })
-
-        if (get().queue.length === 1) {
-          get().jumpToIndex(0)
+        set((s) => ({ userQueue: [track, ...s.userQueue] }))
+        if (!get().activeTrack) {
+          get().playNext()
         }
-
         try {
           const resp = await startPlay(song)
-          set((s) => ({ queue: s.queue.map((t) => (t.tempId === track.tempId ? { ...t, playId: resp.id } : t)) }))
-        } catch (err) {
-          console.error("Failed to record play history", err)
-        }
-      },
-
-      jumpToIndex: (i) => {
-        const { queue, currentIndex } = get()
-        const track = queue[i]
-        if (!track) return
-        if (i === currentIndex) {
-          if (track.status === 'ready' && audio.paused) audio.play().catch(console.error)
-          return
-        }
-        audio.pause()
-        audio.currentTime = 0
-        set({ currentIndex: i, isPlaying: false, currentTime: 0 })
-        if (track.status === 'ready' && track.audioUrl) {
-          const tryPlay = async () => {
-            applyPalette(track.palette)
-            if (!track.blobUrl) {
-              const cachedBlob = await getCachedAudio(track.video_id)
-              if (cachedBlob) {
-                const blobUrl = URL.createObjectURL(cachedBlob)
-                set((s) => ({ queue: s.queue.map((t) => t.tempId === track.tempId ? { ...t, blobUrl } : t) }))
-                track.blobUrl = blobUrl
-              } else {
-                cacheAudio(track.video_id, track.audioUrl!).catch(console.error)
-              }
-            }
-            const srcToPlay = track.blobUrl || track.audioUrl!
-            if (!isSameSrc(audio.src, srcToPlay)) audio.src = srcToPlay
-            audio.play().catch(console.error)
-            set({ isPlaying: true })
-          }
-          tryPlay()
-        }
+          set((s) => ({
+             userQueue: s.userQueue.map(t => t.tempId === track.tempId ? { ...t, playId: resp.id } : t)
+          }))
+        } catch(e) {}
       },
 
       playNext: () => {
-        const { queue, currentIndex, shuffle } = get()
-        if (queue.length === 0) return
-        get().jumpToIndex(shuffle ? Math.floor(Math.random() * queue.length) : (currentIndex + 1) % queue.length)
+        const { activeTrack, userQueue, context, history, repeat } = get()
+        
+        let nextHistory = history
+        if (activeTrack) {
+          nextHistory = [...history, activeTrack]
+        }
+
+        if (userQueue.length > 0) {
+          const next = userQueue[0]
+          set({ userQueue: userQueue.slice(1), history: nextHistory })
+          get()._play(next)
+          return
+        }
+
+        const nextIndex = context.index + 1
+        if (nextIndex < context.tracks.length) {
+          set({ context: { ...context, index: nextIndex }, history: nextHistory })
+          get()._play(context.tracks[nextIndex])
+        } else if (repeat === 'all' && context.tracks.length > 0) {
+          set({ context: { ...context, index: 0 }, history: nextHistory })
+          get()._play(context.tracks[0])
+        } else {
+          set({ isPlaying: false, activeTrack: null, history: nextHistory })
+          audio.pause()
+        }
       },
 
       playPrev: () => {
-        const { currentTime, currentIndex, queue } = get()
-        if (queue.length === 0) return
-        if (currentTime > 3) {
+        const { currentTime, history, activeTrack, context } = get()
+        if (currentTime > 3 || history.length === 0) {
           audio.currentTime = 0
           set({ currentTime: 0 })
           return
         }
-        get().jumpToIndex((currentIndex - 1 + queue.length) % queue.length)
+
+        const prev = history[history.length - 1]
+        
+        let newContextIndex = context.index
+        let newUserQueue = [...get().userQueue]
+        
+        if (activeTrack) {
+          const isContextTrack = activeTrack.tempId === context.tracks[context.index]?.tempId
+          if (!isContextTrack) {
+            newUserQueue.unshift(activeTrack)
+          }
+        }
+
+        const isPrevContextTrack = prev.tempId === context.tracks[context.index - 1]?.tempId
+        if (isPrevContextTrack) {
+          newContextIndex = context.index - 1
+        }
+
+        set({ 
+          history: history.slice(0, -1),
+          userQueue: newUserQueue,
+          context: { ...context, index: newContextIndex }
+        })
+        
+        get()._play(prev)
       },
 
       togglePlayPause: async () => {
-        const { isPlaying, queue, currentIndex } = get()
-        const track = queue[currentIndex]
-        if (!track || track.status !== 'ready' || !track.audioUrl) return
+        const { isPlaying, activeTrack } = get()
+        if (!activeTrack || activeTrack.status !== 'ready' || !activeTrack.audioUrl) return
+        
         if (isPlaying) {
           audio.pause()
           return
         }
         
         try {
-          if (!track.blobUrl) {
-            const cachedBlob = await getCachedAudio(track.video_id)
+          if (!activeTrack.blobUrl) {
+            const cachedBlob = await getCachedAudio(activeTrack.video_id)
             if (cachedBlob) {
               const blobUrl = URL.createObjectURL(cachedBlob)
-              set((s) => ({ queue: s.queue.map((t) => t.tempId === track.tempId ? { ...t, blobUrl } : t) }))
-              track.blobUrl = blobUrl
+              set({ activeTrack: { ...activeTrack, blobUrl } })
+              activeTrack.blobUrl = blobUrl
             }
           }
         } catch (e) {
           console.error("Failed to check cache:", e)
         }
 
-        const srcToPlay = track.blobUrl || track.audioUrl!
+        let srcToPlay = activeTrack.blobUrl
+        if (!srcToPlay) {
+          if (window.electronAPI) {
+            srcToPlay = await window.electronAPI.getStreamUrl(activeTrack.video_id) || activeTrack.audioUrl!
+          } else {
+            srcToPlay = activeTrack.audioUrl!
+          }
+        }
+
         if (!audio.src || !isSameSrc(audio.src, srcToPlay)) audio.src = srcToPlay
         audio.play().catch(console.error)
       },
@@ -325,48 +384,75 @@ export const usePlayerStore = create<PlayerStore>()(
         audio.muted = !isMuted
         set({ isMuted: !isMuted })
       },
-      toggleShuffle: () => set((s) => ({ shuffle: !s.shuffle })),
-      cycleRepeat: () => set((s) => ({ repeat: s.repeat === 'none' ? 'all' : s.repeat === 'all' ? 'one' : 'none' })),
 
-      removeFromQueue: (i) => {
-        const { queue, currentIndex } = get()
-        const newQueue = queue.filter((_, idx) => idx !== i)
-        let newIndex = currentIndex
-        if (i < currentIndex) newIndex -= 1
-        else if (i === currentIndex) {
-          audio.pause()
-          newIndex = Math.min(currentIndex, newQueue.length - 1)
-        }
-        set({ queue: newQueue, currentIndex: newIndex })
-      },
-
-      moveQueueItem: (from, to) => {
+      toggleShuffle: () => {
         set((s) => {
-          if (from === to || from < 0 || to < 0 || from >= s.queue.length || to >= s.queue.length) return {}
-          const queue = [...s.queue]
-          const [item] = queue.splice(from, 1)
-          queue.splice(to, 0, item)
-          let currentIndex = s.currentIndex
-          if (s.currentIndex === from) currentIndex = to
-          else if (from < s.currentIndex && to >= s.currentIndex) currentIndex -= 1
-          else if (from > s.currentIndex && to <= s.currentIndex) currentIndex += 1
-          return { queue, currentIndex }
+          if (s.shuffle) {
+            return { shuffle: false }
+          } else {
+            const played = s.context.tracks.slice(0, s.context.index + 1)
+            const unplayed = s.context.tracks.slice(s.context.index + 1)
+            for (let i = unplayed.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [unplayed[i], unplayed[j]] = [unplayed[j], unplayed[i]];
+            }
+            return {
+              shuffle: true,
+              context: { ...s.context, tracks: [...played, ...unplayed] }
+            }
+          }
         })
       },
 
+      cycleRepeat: () => set((s) => ({ repeat: s.repeat === 'none' ? 'all' : s.repeat === 'all' ? 'one' : 'none' })),
+      
+      removeUserQueueItem: (i) => {
+        set((s) => ({ userQueue: s.userQueue.filter((_, idx) => idx !== i) }))
+      },
+      
+      removeContextTrack: (tempId) => {
+         set((s) => {
+            const trackIndex = s.context.tracks.findIndex(t => t.tempId === tempId)
+            if (trackIndex === -1) return {}
+            
+            const newTracks = [...s.context.tracks]
+            newTracks.splice(trackIndex, 1)
+            
+            let newIndex = s.context.index
+            if (trackIndex < s.context.index) {
+               newIndex--
+            }
+            
+            return { context: { ...s.context, tracks: newTracks, index: newIndex } }
+         })
+      },
+      
+      clearUserQueue: () => set({ userQueue: [] }),
+      
       toggleQueue: () => set((s) => ({ isQueueOpen: !s.isQueueOpen })),
+      
       clearQueue: () => {
         audio.pause()
-        set({ queue: [], currentIndex: -1, isPlaying: false, currentTime: 0 })
+        set({ 
+          context: { type: 'none', id: null, tracks: [], index: 0 },
+          userQueue: [],
+          history: [],
+          activeTrack: null,
+          isPlaying: false, 
+          currentTime: 0 
+        })
       },
+      
       openFullPlayer: () => set({ isFullPlayerOpen: true }),
       closeFullPlayer: () => set({ isFullPlayerOpen: false }),
     }),
     {
       name: 'musichub-player',
       partialize: (s) => ({
-        queue: s.queue.map(t => ({ ...t, blobUrl: null })),
-        currentIndex: s.currentIndex,
+        context: { ...s.context, tracks: s.context.tracks.map(t => ({ ...t, blobUrl: null })) },
+        userQueue: s.userQueue.map(t => ({ ...t, blobUrl: null })),
+        history: s.history.map(t => ({ ...t, blobUrl: null })),
+        activeTrack: s.activeTrack ? { ...s.activeTrack, blobUrl: null } : null,
         volume: s.volume,
         isMuted: s.isMuted,
         shuffle: s.shuffle,

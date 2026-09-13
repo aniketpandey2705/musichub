@@ -7,6 +7,7 @@ import { usePlayerStore } from '@/stores/playerStore'
 import { useDownloadStore } from '@/stores/downloadStore'
 import { getPlaylists } from '@/api/playlists'
 import { formatDuration } from '@/utils/format'
+import { getProxyImageUrl } from '@/utils/image'
 
 type FilterPill = 'all' | 'playlists' | 'liked' | 'downloads'
 
@@ -23,7 +24,7 @@ export function Library() {
   const [activeFilter, setActiveFilter] = useState<FilterPill>('all')
   const favorites = useLibraryStore(s => s.favorites)
   const playTrack = usePlayerStore(s => s.playTrack)
-  const currentTrack = usePlayerStore(s => s.currentIndex >= 0 ? s.queue[s.currentIndex] : null)
+  const currentTrack = usePlayerStore(s => s.activeTrack)
   const isPlaying = usePlayerStore(s => s.isPlaying)
   const { activeDownloads } = useDownloadStore()
   const { data: playlists = [], isLoading: playlistsLoading } = useQuery({
@@ -163,7 +164,7 @@ export function Library() {
                     style={{ width: 48, height: 48, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}
                   >
                     {dl.thumbnail_url && (
-                      <img src={dl.thumbnail_url} alt="" className="w-full h-full object-cover" loading="lazy" />
+                      <img src={getProxyImageUrl(dl.thumbnail_url)} alt="" className="w-full h-full object-cover" loading="lazy" />
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -267,7 +268,7 @@ function LibrarySongRow({ track, isCurrent, isPlaying, onPress }: { track: any; 
         className="relative flex-shrink-0 overflow-hidden"
         style={{ width: 48, height: 48, borderRadius: 10, background: 'rgba(255,255,255,0.04)', boxShadow: '0 2px 6px rgba(0,0,0,0.20)' }}
       >
-        <img src={track.thumbnail_url} alt={track.title} className="w-full h-full object-cover" loading="lazy" onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }} />
+        <img src={getProxyImageUrl(track.thumbnail_url)} alt={track.title} className="w-full h-full object-cover" loading="lazy" onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }} />
         {isCurrent && isPlaying && (
           <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.55)' }}>
             <div className="flex items-end gap-0.5">

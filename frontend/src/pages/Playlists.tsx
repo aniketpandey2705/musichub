@@ -11,6 +11,7 @@ import { Reorder } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useDownloadStore } from '@/stores/downloadStore'
+import { getProxyImageUrl } from '@/utils/image'
 
 export function Playlists() {
   const queryClient = useQueryClient()
@@ -22,7 +23,7 @@ export function Playlists() {
   const [editName, setEditName] = useState('')
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
 
-  const { addToQueue, clearQueue, toggleShuffle, shuffle } = usePlayerStore()
+  const { playContext, toggleShuffle, shuffle } = usePlayerStore()
   const startDownload = useDownloadStore((s) => s.startDownload)
 
   const active = activeId ? playlists.find((p) => p.id === activeId) : playlists[0]
@@ -85,20 +86,14 @@ export function Playlists() {
 
   const handlePlayAll = () => {
     if (!active || active.songs.length === 0) return
-    clearQueue()
     if (shuffle) toggleShuffle()
-    for (const song of active.songs) {
-      addToQueue({ ...song, duration: Number(song.duration) || 0 })
-    }
+    playContext('playlist', active.id, active.songs.map(s => ({ ...s, duration: Number(s.duration) || 0 })))
   }
 
   const handleShuffleAll = () => {
     if (!active || active.songs.length === 0) return
-    clearQueue()
     if (!shuffle) toggleShuffle()
-    for (const song of active.songs) {
-      addToQueue({ ...song, duration: Number(song.duration) || 0 })
-    }
+    playContext('playlist', active.id, active.songs.map(s => ({ ...s, duration: Number(s.duration) || 0 })))
   }
 
   const handleDownloadAll = async () => {
@@ -173,7 +168,7 @@ export function Playlists() {
               {viewMode === 'grid' && (
                 <div className="w-full aspect-square rounded-xl border border-glass-border overflow-hidden bg-black/40 flex items-center justify-center">
                   {playlist.songs.length > 0 ? (
-                    <img src={playlist.songs[0].thumbnail_url} className="w-full h-full object-cover" />
+                    <img src={getProxyImageUrl(playlist.songs[0].thumbnail_url)} className="w-full h-full object-cover" />
                   ) : <ListIcon className="h-8 w-8 text-text-tertiary" />}
                 </div>
               )}
@@ -203,7 +198,7 @@ export function Playlists() {
                     <ListIcon className="h-10 w-10" />
                   </div>
                 ) : (
-                  <img src={active.songs[0].thumbnail_url} className="w-full h-full object-cover" />
+                  <img src={getProxyImageUrl(active.songs[0].thumbnail_url)} className="w-full h-full object-cover" />
                 )}
               </div>
               <div className="flex-1 min-w-0">

@@ -34,6 +34,50 @@ export const useDownloadStore = create<DownloadStore>((set, get) => ({
   closeModal: () => set({ isModalOpen: false, selectedSong: null }),
 
   startDownload: async (req) => {
+    if (window.electronAPI) {
+      const mockId = `local-${crypto.randomUUID()}`
+      const mockDl: Download = {
+        id: mockId,
+        video_id: req.video_id,
+        title: req.title,
+        channel: req.channel,
+        thumbnail_url: req.thumbnail_url,
+        format: req.format,
+        status: 'downloading',
+        progress: 0,
+        error_message: null,
+        created_at: new Date().toISOString(),
+        duration: 0,
+        speed: null,
+        eta: null,
+        file_size: null,
+        completed_at: null,
+      }
+      set((s) => ({
+        activeDownloads: new Map(s.activeDownloads).set(mockId, mockDl),
+        isModalOpen: false,
+        selectedSong: null,
+      }))
+      
+      window.electronAPI.downloadAudio(req.video_id, req.title).then((res) => {
+        set((s) => {
+          const m = new Map(s.activeDownloads)
+          const d = m.get(mockId)
+          if (d) {
+            m.set(mockId, {
+              ...d,
+              status: res.success ? 'done' : 'error',
+              error_message: res.error || null,
+              progress: res.success ? 100 : d.progress
+            })
+          }
+          return { activeDownloads: m }
+        })
+      })
+      
+      return mockId
+    }
+
     const dl = await apiStart(req)
     set((s) => ({
       activeDownloads: new Map(s.activeDownloads).set(dl.id, dl),

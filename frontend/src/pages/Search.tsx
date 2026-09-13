@@ -34,7 +34,7 @@ export function Search() {
   const inputRef = useRef<HTMLInputElement>(null)
   const queryClient = useQueryClient()
   const user = useAuthStore(s => s.user)
-  const currentTrack = usePlayerStore(s => s.currentIndex >= 0 ? s.queue[s.currentIndex] : null)
+  const currentTrack = usePlayerStore(s => s.activeTrack)
 
   // Auto-focus on mount
   useEffect(() => { inputRef.current?.focus() }, [])

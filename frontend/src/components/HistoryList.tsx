@@ -13,6 +13,7 @@ import { EmptyState } from './EmptyState'
 import { usePlayerStore } from '@/stores/playerStore'
 import { SongActions } from '@/components/SongActions'
 import { ConfirmDialog } from './ConfirmDialog'
+import { getProxyImageUrl } from '@/utils/image'
 
 interface HistoryListProps {
   items: HistoryItem[]
@@ -90,8 +91,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
     duration: item.duration,
   }
 
-  const { queue, currentIndex, togglePlayPause, playTrack } = usePlayerStore()
-  const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null
+  const { activeTrack: currentTrack, togglePlayPause, playTrack } = usePlayerStore()
   const isCurrent = currentTrack?.video_id === item.video_id
 
   return (
@@ -110,7 +110,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
       }}
     >
       <img
-        src={item.thumbnail_url}
+        src={getProxyImageUrl(item.thumbnail_url)}
         alt=""
         className="h-12 w-12 flex-shrink-0 rounded-nb border-3 border-nb-black shadow-nb bg-nb-white object-cover"
         onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}

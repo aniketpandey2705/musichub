@@ -8,6 +8,7 @@ import { useLibraryStore } from '@/stores/libraryStore'
 import { formatDuration } from '@/utils/format'
 import { getPlayHistory } from '@/api/history'
 import { useAuthStore } from '@/stores/authStore'
+import { getProxyImageUrl } from '@/utils/image'
 
 const FILTER_PILLS = ['All', 'Trending', 'Chill', 'Workout', 'Focus']
 
@@ -19,7 +20,7 @@ export function Home() {
   const navigate = useNavigate()
   const [activeFilter, setActiveFilter] = useState('All')
   const { playTrack } = usePlayerStore()
-  const currentTrack = usePlayerStore(s => s.currentIndex >= 0 ? s.queue[s.currentIndex] : null)
+  const currentTrack = usePlayerStore(s => s.activeTrack)
   const favorites = useLibraryStore(s => s.favorites)
   const user = useAuthStore(s => s.user)
 
@@ -46,14 +47,14 @@ export function Home() {
       return
     }
     const tracks = featuredMix.tracks
-    await playTrack({
-      video_id: tracks[0].id ?? tracks[0].video_id,
-      title: tracks[0].title,
-      channel: tracks[0].channel ?? tracks[0].artist_name,
-      thumbnail_url: tracks[0].thumbnail_url,
-      duration: tracks[0].duration,
-    })
-  }, [featuredMix, playTrack, navigate])
+    usePlayerStore.getState().playContext('playlist', null, tracks.map(t => ({
+      video_id: t.id ?? t.video_id,
+      title: t.title,
+      channel: t.channel ?? t.artist_name,
+      thumbnail_url: t.thumbnail_url,
+      duration: t.duration,
+    })))
+  }, [featuredMix, navigate])
 
   const hasRecentPlays = !playsLoading && recentPlays.length > 0
   const hasFavorites = favorites.length > 0
@@ -69,7 +70,7 @@ export function Home() {
 
   return (
     <div className="h-full overflow-y-auto bg-bg-base">
-      <div className="max-w-5xl mx-auto px-4 py-5 space-y-6 pb-8">
+      <div className="px-4 md:px-8 py-5 space-y-6 pb-8">
 
         {/* ── Top Header — matches mobile HomeScreen topHeader ───────────── */}
         <div className="flex items-center justify-between">
@@ -207,7 +208,7 @@ export function Home() {
                     style={{ width: 140, height: 140, borderRadius: 18, background: 'rgba(255,255,255,0.04)', boxShadow: '0 2px 6px rgba(0,0,0,0.20)' }}
                   >
                     <img
-                      src={item.thumbnail_url}
+                      src={getProxyImageUrl(item.thumbnail_url)}
                       alt={item.title}
                       className="w-full h-full object-cover"
                       loading="lazy"
@@ -334,7 +335,7 @@ function SongRow({ track, isCurrent, onPress }: { track: any; isCurrent: boolean
         style={{ width: 48, height: 48, borderRadius: 10, background: 'rgba(255,255,255,0.04)', boxShadow: '0 2px 6px rgba(0,0,0,0.20)' }}
       >
         <img
-          src={track.thumbnail_url}
+          src={getProxyImageUrl(track.thumbnail_url)}
           alt={track.title}
           className="w-full h-full object-cover"
           loading="lazy"
