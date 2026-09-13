@@ -82,7 +82,7 @@ export function RangeSlider({
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0
 
   return (
-    <div className={`relative flex items-center ${className}`}>
+    <div className={`relative flex items-center group/slider ${className}`}>
       <input
         aria-label={label}
         type="range"
@@ -92,18 +92,18 @@ export function RangeSlider({
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full h-4 cursor-pointer appearance-none bg-transparent focus:outline-none disabled:cursor-not-allowed disabled:opacity-40 peer"
+        className="w-full h-4 cursor-pointer appearance-none bg-transparent focus:outline-none disabled:cursor-not-allowed disabled:opacity-40 peer z-10"
       />
       {/* Background track & active glowing fill */}
-      <div className="pointer-events-none absolute inset-x-0 h-1.5 rounded-full bg-white/[0.12] overflow-hidden">
+      <div className="pointer-events-none absolute inset-x-0 h-1 rounded-full bg-white/20 overflow-hidden group-hover/slider:h-1.5 transition-all">
         <div
-          className="h-full bg-accent shadow-accent-glow transition-all duration-75"
+          className="h-full bg-white transition-all duration-75"
           style={{ width: `${pct}%` }}
         />
       </div>
       {/* Dynamic knob handle */}
       <div
-        className="pointer-events-none absolute h-3 w-3 rounded-full bg-accent shadow-accent-glow -translate-x-1/2 transition-transform peer-hover:scale-125"
+        className="pointer-events-none absolute h-3 w-3 rounded-full bg-white shadow-md -translate-x-1/2 opacity-0 transition-all peer-hover:opacity-100 peer-hover:scale-110"
         style={{ left: `${pct}%` }}
       />
     </div>

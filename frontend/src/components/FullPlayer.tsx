@@ -274,7 +274,15 @@ export function FullPlayer() {
                 src={getProxyImageUrl(track.thumbnail_url)}
                 alt={track.title}
                 className="h-full w-full object-cover"
-                onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}
+                onError={(e) => {
+                  const target = e.target as HTMLImageElement;
+                  if (!target.dataset.fallbackTried && track.video_id) {
+                    target.dataset.fallbackTried = 'true';
+                    target.src = `https://i.ytimg.com/vi/${track.video_id}/hqdefault.jpg`;
+                  } else {
+                    target.style.display = 'none';
+                  }
+                }}
               />
               {isLoading && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-md">
@@ -284,103 +292,110 @@ export function FullPlayer() {
             </div>
           </div>
 
-          {/* Controls Container - fixed height at bottom */}
-          <div className="w-full flex-shrink-0 flex flex-col items-center">
-            {/* Track Details */}
-            <div className="w-full text-center">
-              <h1 className="line-clamp-2 text-xl sm:text-2xl font-extrabold leading-tight text-white tracking-tight">
-                {track.title}
-              </h1>
-              <p className="mt-1 truncate text-sm font-semibold text-white/60">
-                {track.channel}
-              </p>
-              <div className="mt-2 sm:mt-4 flex justify-center">
+          {/* Controls Container */}
+          <div className="w-full flex-shrink-0 flex flex-col pt-4">
+            {/* Track Details & Actions */}
+            <div className="w-full flex items-center justify-between mb-6 px-1">
+              <div className="text-left flex-1 min-w-0 pr-4">
+                <h1 className="truncate text-2xl sm:text-[28px] font-bold tracking-tight text-white drop-shadow-sm">
+                  {track.title}
+                </h1>
+                <p className="mt-1 truncate text-base sm:text-lg font-medium text-white/60 drop-shadow-sm">
+                  {track.channel.replace(/([a-z])([A-Z])/g, '$1, $2')}
+                </p>
+              </div>
+              <div className="flex items-center">
                 <SongActions
                   track={track}
                   showPlay={false}
                   showQueue={false}
                   iconOnly={true}
-                  className="!gap-1"
-                  buttonClassName="h-10 w-10 text-white/50 hover:text-white hover:bg-white/10 rounded-full"
+                  className="!gap-3"
+                  buttonClassName="h-9 w-9 sm:h-10 sm:w-10 text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors [&>svg]:!h-[18px] [&>svg]:!w-[18px] sm:[&>svg]:!h-5 sm:[&>svg]:!w-5"
                 />
               </div>
             </div>
 
             {/* Progress Scrubber */}
-            <div className="w-full space-y-1 sm:space-y-2 mt-2">
+            <div className="w-full space-y-1.5 mb-6">
               <WaveformScrubber
                 value={currentTime}
                 max={track.duration || 100}
                 onChange={seek}
                 disabled={!canPlay}
               />
-              <div className="flex items-center justify-between text-[11px] font-bold tabular-nums text-white/50 px-1">
+              <div className="flex items-center justify-between text-xs font-medium tabular-nums text-white/50">
                 <span>{formatDuration(Math.floor(currentTime))}</span>
                 <span>{formatDuration(track.duration)}</span>
               </div>
             </div>
 
             {/* Transport Controls */}
-            <div className="flex items-center gap-4 sm:gap-6 mt-2">
+            <div className="w-full flex items-center justify-between px-2 sm:px-4">
               <IconButton
                 label={shuffle ? 'Turn shuffle off' : 'Turn shuffle on'}
                 onClick={toggleShuffle}
                 disabled={!hasQueue}
-                className={shuffle ? 'text-accent' : 'text-white/40 hover:text-white'}
+                className={`!h-10 !w-10 sm:!h-12 sm:!w-12 [&_svg]:h-[18px] [&_svg]:w-[18px] sm:[&_svg]:h-5 sm:[&_svg]:w-5 ${shuffle ? 'text-accent' : 'text-white/50 hover:text-white'}`}
               >
                 <ShuffleIcon active={shuffle} />
               </IconButton>
-              <IconButton
-                label="Previous track"
-                onClick={playPrev}
-                disabled={!hasQueue}
-                className="text-white/70 hover:text-white [&_svg]:h-6 [&_svg]:w-6 sm:[&_svg]:h-7 sm:[&_svg]:w-7"
-              >
-                <PrevIcon />
-              </IconButton>
+              
+              <div className="flex items-center gap-6 sm:gap-8">
+                <IconButton
+                  label="Previous track"
+                  onClick={playPrev}
+                  disabled={!hasQueue}
+                  className="!h-12 !w-12 sm:!h-14 sm:!w-14 text-white hover:scale-110 transition-transform [&_svg]:h-6 [&_svg]:w-6 sm:[&_svg]:h-7 sm:[&_svg]:w-7"
+                >
+                  <PrevIcon />
+                </IconButton>
+  
+                {/* Premium Play/Pause Button */}
+                <button
+                  type="button"
+                  aria-label={isPlaying ? 'Pause' : 'Play'}
+                  onClick={togglePlayPause}
+                  disabled={!canPlay}
+                  className={`
+                    flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full btn-press transition-all duration-300 shadow-xl
+                    ${canPlay
+                      ? 'bg-white text-black hover:scale-105 active:scale-95 cursor-pointer'
+                      : 'bg-white/10 text-white/40 cursor-not-allowed'
+                    }
+                  `}
+                >
+                  {isLoading ? <Loader2 className="h-6 w-6 sm:h-7 sm:w-7 animate-spin" /> : isPlaying ? <PauseIcon className="h-6 w-6 sm:h-7 sm:w-7" /> : <PlayIcon className="h-6 w-6 sm:h-7 sm:w-7 ml-1" />}
+                </button>
+  
+                <IconButton
+                  label="Next track"
+                  onClick={playNext}
+                  disabled={!hasQueue}
+                  className="!h-12 !w-12 sm:!h-14 sm:!w-14 text-white hover:scale-110 transition-transform [&_svg]:h-6 [&_svg]:w-6 sm:[&_svg]:h-7 sm:[&_svg]:w-7"
+                >
+                  <NextIcon />
+                </IconButton>
+              </div>
 
-              {/* Premium White Play/Pause Button */}
-              <button
-                type="button"
-                aria-label={isPlaying ? 'Pause' : 'Play'}
-                onClick={togglePlayPause}
-                disabled={!canPlay}
-                className={`
-                  flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full btn-press transition-all duration-200 shadow-float
-                  ${canPlay
-                    ? 'bg-white text-black hover:scale-105 cursor-pointer'
-                    : 'bg-white/10 text-white/40 cursor-not-allowed'
-                  }
-                `}
-              >
-                {isLoading ? <Loader2 className="h-6 w-6 sm:h-7 sm:w-7 animate-spin" /> : isPlaying ? <PauseIcon className="h-6 w-6 sm:h-7 sm:w-7" /> : <PlayIcon className="h-6 w-6 sm:h-7 sm:w-7 ml-1" />}
-              </button>
-
-              <IconButton
-                label="Next track"
-                onClick={playNext}
-                disabled={!hasQueue}
-                className="text-white/70 hover:text-white [&_svg]:h-6 [&_svg]:w-6 sm:[&_svg]:h-7 sm:[&_svg]:w-7"
-              >
-                <NextIcon />
-              </IconButton>
               <IconButton
                 label={`Repeat mode: ${repeat}`}
                 onClick={cycleRepeat}
                 disabled={!hasQueue}
-                className={`relative ${repeat !== 'none' ? 'text-accent' : 'text-white/40 hover:text-white'}`}
+                className={`!h-10 !w-10 sm:!h-12 sm:!w-12 [&_svg]:h-[18px] [&_svg]:w-[18px] sm:[&_svg]:h-5 sm:[&_svg]:w-5 relative ${repeat !== 'none' ? 'text-accent' : 'text-white/50 hover:text-white'}`}
               >
                 <RepeatIcon />
-                {repeat === 'one' && <span className="absolute right-0.5 top-0 text-[10px] font-black text-accent">1</span>}
+                {repeat === 'one' && <span className="absolute right-1.5 top-1.5 sm:right-2 sm:top-2 text-[9px] font-black text-accent bg-bg-base/80 rounded-full px-0.5 leading-none">1</span>}
               </IconButton>
             </div>
 
             {/* Volume Control */}
-            <div className="flex w-full max-w-[280px] items-center gap-3 px-2 mt-2 sm:mt-4">
-              <IconButton label={isMuted ? 'Unmute' : 'Mute'} onClick={toggleMute} className="text-white/40 hover:text-white h-8 w-8">
+            <div className="flex w-full items-center justify-between gap-3 px-4 mt-8 opacity-70 hover:opacity-100 transition-opacity">
+              <IconButton label={isMuted ? 'Unmute' : 'Mute'} onClick={toggleMute} className="text-white/70 hover:text-white !h-10 !w-10 [&_svg]:h-5 [&_svg]:w-5">
                 {isMuted || volume === 0 ? <MuteIcon /> : volume < 0.5 ? <VolumeLowIcon /> : <VolumeHighIcon />}
               </IconButton>
-              <RangeSlider label="Volume" value={isMuted ? 0 : volume} max={1} onChange={setVolume} className="flex-1" />
+              <RangeSlider label="Volume" value={isMuted ? 0 : volume} max={1} onChange={setVolume} className="flex-1 max-w-[240px]" />
+              <div className="w-10" /> {/* Balance spacer */}
             </div>
           </div>
         </div>

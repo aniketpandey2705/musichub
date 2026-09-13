@@ -37,17 +37,17 @@ export function WaveformScrubber({ value, max, disabled = false, onChange }: Wav
       }}
     >
       {/* Background Track */}
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.12] transition-all group-hover:h-2">
-        {/* Simple Accent Progress Fill */}
+      <div className="h-1 w-full overflow-hidden rounded-full bg-white/20 transition-all group-hover:h-1.5">
+        {/* Simple White Progress Fill */}
         <div
-          className="h-full bg-accent shadow-accent-glow transition-all duration-75"
+          className="h-full bg-white transition-all duration-75"
           style={{ width: `${pct}%` }}
         />
       </div>
       {/* Sleek Thumb Handle Knob */}
       {!disabled && (
         <div
-          className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-accent shadow-accent-glow transition-transform group-hover:scale-125"
+          className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 rounded-full bg-white opacity-0 transition-all group-hover:opacity-100 group-hover:scale-110 shadow-md"
           style={{ left: `${pct}%` }}
         />
       )}

@@ -69,7 +69,15 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
           alt=""
           className="h-full w-full object-cover"
           loading="lazy"
-          onError={(e) => { ;(e.target as HTMLImageElement).style.display = 'none' }}
+          onError={(e) => {
+            const target = e.target as HTMLImageElement;
+            if (!target.dataset.fallbackTried && result.video_id) {
+              target.dataset.fallbackTried = 'true';
+              target.src = `https://i.ytimg.com/vi/${result.video_id}/hqdefault.jpg`;
+            } else {
+              target.style.display = 'none';
+            }
+          }}
         />
 
         {/* Playing indicator — equalizer bars, matches mobile */}

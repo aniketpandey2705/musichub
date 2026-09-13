@@ -6,8 +6,29 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:electron": "tsc && vite build && electron-builder",
     "preview": "vite preview",
     "test": "vitest run"
+  },
+  "build": {
+    "appId": "com.musichub.app",
+    "productName": "MusicHub",
+    "directories": {
+      "output": "release/"
+    },
+    "files": [
+      "dist",
+      "dist-electron"
+    ],
+    "mac": {
+      "target": "dmg"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
   },
   "dependencies": {
     "@tanstack/react-query": "^5.40.0",

@@ -27,6 +27,7 @@ export interface Track {
   status: TrackStatus
   audioUrl: string | null
   blobUrl?: string | null
+  resolvedUrl?: string | null
   errorMessage: string | null
   loadProgress: number
   palette?: TrackPalette | null
@@ -132,6 +133,7 @@ function createTrack(song: PlayRequest): Track {
     status: 'ready',
     audioUrl: getProxyStreamUrl(song.video_id),
     blobUrl: null,
+    resolvedUrl: null,
     errorMessage: null,
     loadProgress: 100,
     palette: (song as any).palette ?? null,
@@ -171,17 +173,23 @@ export const usePlayerStore = create<PlayerStore>()(
             const blobUrl = URL.createObjectURL(cachedBlob)
             track.blobUrl = blobUrl
             set((s) => ({ activeTrack: s.activeTrack?.tempId === track.tempId ? { ...s.activeTrack, blobUrl } : s.activeTrack }))
-          } else {
-            cacheAudio(track.video_id, track.audioUrl!).catch(console.error)
           }
         }
         
         let srcToPlay = track.blobUrl
         if (!srcToPlay) {
-          if (window.electronAPI) {
+          if (track.resolvedUrl) {
+            srcToPlay = track.resolvedUrl
+          } else if (window.electronAPI) {
             srcToPlay = await window.electronAPI.getStreamUrl(track.video_id) || track.audioUrl!
+            track.resolvedUrl = srcToPlay
+            set((s) => ({ activeTrack: s.activeTrack?.tempId === track.tempId ? { ...s.activeTrack, resolvedUrl: srcToPlay } : s.activeTrack }))
           } else {
             srcToPlay = track.audioUrl!
+          }
+          
+          if (srcToPlay) {
+            cacheAudio(track.video_id, srcToPlay).catch(console.error)
           }
         }
 
@@ -341,6 +349,11 @@ export const usePlayerStore = create<PlayerStore>()(
           return
         }
         
+        if (audio.src && audio.src !== window.location.href) {
+          audio.play().catch(console.error)
+          return
+        }
+        
         try {
           if (!activeTrack.blobUrl) {
             const cachedBlob = await getCachedAudio(activeTrack.video_id)
@@ -356,8 +369,11 @@ export const usePlayerStore = create<PlayerStore>()(
 
         let srcToPlay = activeTrack.blobUrl
         if (!srcToPlay) {
-          if (window.electronAPI) {
+          if (activeTrack.resolvedUrl) {
+            srcToPlay = activeTrack.resolvedUrl
+          } else if (window.electronAPI) {
             srcToPlay = await window.electronAPI.getStreamUrl(activeTrack.video_id) || activeTrack.audioUrl!
+            set({ activeTrack: { ...activeTrack, resolvedUrl: srcToPlay } })
           } else {
             srcToPlay = activeTrack.audioUrl!
           }

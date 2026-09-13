@@ -119,8 +119,16 @@ def _extract_best_thumbnail(thumbnails: list[dict]) -> str:
         return ""
     best = max(thumbnails, key=lambda t: t.get("width", 0))
     url = best.get("url", "")
-    if "=w" in url and "-h" in url:
+    
+    # For googleusercontent, stripping =w can cause 404s. Instead we force high-res square.
+    if "googleusercontent.com" in url and "=w" in url:
+        base = url.split("=w")[0]
+        return f"{base}=w544-h544-l90-rj"
+        
+    # For ytimg, stripping =w might be safe, but let's just use what API provides
+    if "=w" in url and "-h" in url and "ytimg.com" in url:
         url = url.split("=w")[0]
+        
     return url
 
 
