@@ -5,6 +5,7 @@ import {
   getDownloadStreamUrl,
   startDownload as apiStart,
 } from '@/api/download'
+import { addDownloadHistoryItem } from '@/api/history'
 
 type SongMeta = {
   video_id: string
@@ -70,6 +71,15 @@ export const useDownloadStore = create<DownloadStore>((set, get) => ({
               error_message: res.error || null,
               progress: res.success ? 100 : d.progress
             })
+            if (res.success) {
+              addDownloadHistoryItem({
+                video_id: req.video_id,
+                title: req.title,
+                channel: req.channel,
+                thumbnail_url: req.thumbnail_url,
+                duration: d.duration
+              }).catch(console.error)
+            }
           }
           return { activeDownloads: m }
         })

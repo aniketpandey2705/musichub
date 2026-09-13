@@ -22,9 +22,23 @@ export interface PlayStatusResponse {
   created_at: string | null
 }
 
+import { addPlayHistoryItem } from './history'
+
 export async function startPlay(request: PlayRequest): Promise<PlayStatusResponse> {
-  const { data } = await apiClient.post<PlayStatusResponse>('/player', request)
-  return data
+  await addPlayHistoryItem(request)
+  return {
+    id: crypto.randomUUID(),
+    video_id: request.video_id,
+    title: request.title,
+    channel: request.channel,
+    thumbnail_url: request.thumbnail_url,
+    duration: request.duration,
+    session_date: new Date().toISOString(),
+    status: 'playing',
+    progress: 0,
+    error_message: null,
+    created_at: new Date().toISOString()
+  }
 }
 
 export function getProxyStreamUrl(videoId: string): string {
