@@ -24,5 +24,9 @@ export const authApi = {
   async getMe(): Promise<User> {
     const { data } = await apiClient.get<User>('/auth/me')
     return data
+  },
+  
+  async deleteAccount(): Promise<void> {
+    await apiClient.delete('/auth/me')
   }
 }

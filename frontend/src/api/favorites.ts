@@ -1,23 +1,17 @@
 import type { SearchResult } from '@/types'
-import { useLibraryStore } from '@/stores/libraryStore'
+import { apiClient } from './client'
 
 export const favoritesApi = {
   async getFavorites(): Promise<SearchResult[]> {
-    return useLibraryStore.getState().favorites
+    const { data } = await apiClient.get<SearchResult[]>('/favorites')
+    return data
   },
   
   async addFavorite(track: SearchResult): Promise<void> {
-    const store = useLibraryStore.getState()
-    if (!store.isFavorite(track.video_id)) {
-      store.toggleFavorite(track)
-    }
+    await apiClient.post('/favorites', track)
   },
   
   async removeFavorite(videoId: string): Promise<void> {
-    const store = useLibraryStore.getState()
-    if (store.isFavorite(videoId)) {
-      // Create a dummy track since toggleFavorite needs a track object with video_id
-      store.toggleFavorite({ video_id: videoId } as any)
-    }
+    await apiClient.delete(`/favorites/${videoId}`)
   }
 }

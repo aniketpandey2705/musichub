@@ -1,43 +1,43 @@
-import type { HistoryItem, SearchResult } from '@/types'
-import { useHistoryStore } from '@/stores/historyStore'
+import { apiClient } from './client'
+import type { HistoryItem } from '@/types'
 
 export async function getDownloadHistory(
   limit = 50,
   offset = 0
 ): Promise<HistoryItem[]> {
-  const all = useHistoryStore.getState().downloadHistory
-  return all.slice(offset, offset + limit)
+  const { data } = await apiClient.get<HistoryItem[]>('/history/downloads', {
+    params: { limit, offset }
+  })
+  return data
 }
 
 export async function clearDownloadHistory(): Promise<void> {
-  useHistoryStore.getState().clearDownloadHistory()
+  await apiClient.delete('/history/downloads')
 }
 
 export async function getSearchHistory(limit = 10): Promise<string[]> {
-  const all = useHistoryStore.getState().searchHistory
-  return all.slice(0, limit)
+  const { data } = await apiClient.get<string[]>('/history/searches', {
+    params: { limit }
+  })
+  return data
 }
 
 export async function clearSearchHistory(): Promise<void> {
-  useHistoryStore.getState().clearSearchHistory()
+  await apiClient.delete('/history/searches')
 }
 
 export async function getPlayHistory(limit = 20, offset = 0): Promise<HistoryItem[]> {
-  const all = useHistoryStore.getState().playHistory
-  return all.slice(offset, offset + limit)
+  const { data } = await apiClient.get<any[]>('/history/plays', {
+    params: { limit, offset }
+  })
+  return data.map((item) => ({
+    ...item,
+    created_at: item.played_at,
+    status: 'done',
+    format: 'stream'
+  }))
 }
 
 export async function clearPlayHistory(): Promise<void> {
-  useHistoryStore.getState().clearPlayHistory()
-}
-
-// Add these helpers to mimic the old `startPlay` backend logic
-export async function addPlayHistoryItem(song: SearchResult): Promise<void> {
-  useHistoryStore.getState().addPlay(song)
-}
-export async function addSearchHistoryItem(query: string): Promise<void> {
-  useHistoryStore.getState().addSearch(query)
-}
-export async function addDownloadHistoryItem(song: SearchResult): Promise<void> {
-  useHistoryStore.getState().addDownload(song)
+  await apiClient.delete('/history/plays')
 }

@@ -217,6 +217,15 @@
   }
   .h-scroll::-webkit-scrollbar { display: none; }
 
+  /* Hide scrollbar but keep scrollable */
+  .no-scrollbar {
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   /* Tab bar active indicator dot — matches mobile activeDot */
   .nav-dot {
     width: 4px;
@@ -230,5 +239,28 @@
   /* Accent glow text-shadow for active icons — matches mobile iconActiveGlow */
   .icon-glow {
     filter: drop-shadow(0 0 8px rgba(250,36,60,0.8));
+  }
+
+  /* Stream download progress bar */
+  .stream-progress-bar {
+    position: relative;
+    overflow: hidden;
+  }
+  .stream-progress-bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255,255,255,0.25) 50%,
+      transparent 100%
+    );
+    animation: stream-shimmer 1.8s ease-in-out infinite;
+  }
+
+  @keyframes stream-shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
   }
 }

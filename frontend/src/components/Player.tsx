@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Loader2 } from 'lucide-react'
-import { audio, usePlayerStore } from '@/stores/playerStore'
+import { Loader2, RotateCcw } from 'lucide-react'
+import { audio, usePlayerStore, LOADING_MESSAGES } from '@/stores/playerStore'
 import { formatDuration } from '@/utils/format'
 import { PlayerQueue } from './PlayerQueue'
 import { FullPlayer } from './FullPlayer'
@@ -27,10 +27,31 @@ export function Player() {
   const {
     activeTrack: currentTrack, context, userQueue, isPlaying, currentTime, volume, isMuted,
     shuffle, repeat, isQueueOpen, isFullPlayerOpen,
+    streamStatus, downloadPercent, downloadedBytes, totalBytes, downloadError,
     setCurrentTime, setIsPlaying, onTrackEnded,
     togglePlayPause, playNext, playPrev, seek, setVolume,
-    toggleMute, toggleShuffle, cycleRepeat, toggleQueue, openFullPlayer,
+    toggleMute, toggleShuffle, cycleRepeat, toggleQueue, openFullPlayer, retryStream,
   } = usePlayerStore()
+
+  // Rotating loading messages
+  const [loadingMsg, setLoadingMsg] = useState(() =>
+    LOADING_MESSAGES[Math.floor(Math.random() * LOADING_MESSAGES.length)]
+  )
+  useEffect(() => {
+    if (streamStatus !== 'downloading') return
+    setLoadingMsg(LOADING_MESSAGES[Math.floor(Math.random() * LOADING_MESSAGES.length)])
+    const iv = setInterval(() => {
+      setLoadingMsg(LOADING_MESSAGES[Math.floor(Math.random() * LOADING_MESSAGES.length)])
+    }, 3000)
+    return () => clearInterval(iv)
+  }, [streamStatus])
+
+  const formatBytes = useCallback((bytes: number) => {
+    if (bytes === 0) return '0 B'
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1048576) return `${(bytes / 1024).toFixed(0)} KB`
+    return `${(bytes / 1048576).toFixed(1)} MB`
+  }, [])
 
   useEffect(() => {
     const onTime  = () => setCurrentTime(audio.currentTime)
@@ -78,15 +99,23 @@ export function Player() {
       } else if (event.key.toLowerCase() === 'p') {
         event.preventDefault()
         playPrev()
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault()
+        setVolume(Math.min(1, volume + 0.05))
+      } else if (event.key === 'ArrowDown') {
+        event.preventDefault()
+        setVolume(Math.max(0, volume - 0.05))
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [currentTrack?.duration, playNext, playPrev, seek, togglePlayPause])
+  }, [currentTrack?.duration, playNext, playPrev, seek, togglePlayPause, volume, setVolume])
 
-  const isLoading = currentTrack?.status === 'loading'
-  const isError   = currentTrack?.status === 'error'
-  const canPlay   = currentTrack?.status === 'ready'
+  const isDownloading = streamStatus === 'downloading'
+  const isStreamError = streamStatus === 'error'
+  const isLoading = currentTrack?.status === 'loading' || isDownloading
+  const isError   = currentTrack?.status === 'error' || isStreamError
+  const canPlay   = currentTrack?.status === 'ready' && !isDownloading && !isStreamError
   const hasQueue  = !!currentTrack || userQueue.length > 0 || context.tracks.length > 0
   const progress  = currentTrack && currentTrack.duration > 0
     ? currentTime / currentTrack.duration
@@ -152,11 +181,28 @@ export function Player() {
                     {currentTrack.title}
                   </p>
                   <p className="text-xs font-medium truncate mt-0.5" style={{ color: 'rgba(255,255,255,0.60)', lineHeight: '16px' }}>
-                    {isLoading
-                      ? <span className="animate-pulse text-accent">Preparing stream…</span>
-                      : isError
-                        ? <span className="text-danger font-semibold">Load failed</span>
-                        : currentTrack.channel}
+                    {isDownloading
+                      ? <span className="text-accent" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <span style={{ animation: 'pulse 2s ease-in-out infinite' }}>{loadingMsg}</span>
+                          <span className="tabular-nums font-bold" style={{ opacity: 0.9 }}>{Math.floor(downloadPercent)}%</span>
+                          {totalBytes > 0 && (
+                            <span style={{ opacity: 0.5, fontSize: 10 }}>· {formatBytes(downloadedBytes)} / {formatBytes(totalBytes)}</span>
+                          )}
+                        </span>
+                      : isStreamError
+                        ? <span className="text-danger font-semibold" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            Download failed
+                            <button
+                              onClick={(e) => { e.stopPropagation(); retryStream() }}
+                              className="inline-flex items-center gap-1 text-accent hover:text-white transition-colors"
+                              style={{ fontSize: 11 }}
+                            >
+                              <RotateCcw className="h-3 w-3" /> Retry
+                            </button>
+                          </span>
+                        : isError
+                          ? <span className="text-danger font-semibold">Load failed</span>
+                          : currentTrack.channel}
                   </p>
                 </button>
 
@@ -295,18 +341,25 @@ export function Player() {
                 </div>
               </div>
 
-              {/* Progress line at bottom — matches mobile progressFill glowing line */}
+              {/* Progress line at bottom — download progress when downloading, playback progress otherwise */}
               <div
                 className="absolute bottom-0 left-0 right-0"
-                style={{ height: 2.5, background: 'rgba(255,255,255,0.08)' }}
+                style={{ height: isDownloading ? 3 : 2.5, background: 'rgba(255,255,255,0.08)' }}
               >
                 <div
+                  className="stream-progress-bar"
                   style={{
-                    width: `${Math.min(progress * 100, 100)}%`,
+                    width: isDownloading
+                      ? `${Math.min(downloadPercent, 100)}%`
+                      : `${Math.min(progress * 100, 100)}%`,
                     height: '100%',
                     background: '#FA243C',
-                    boxShadow: '0 0 6px rgba(250,36,60,0.8)',
-                    transition: 'width 0.3s linear',
+                    boxShadow: isDownloading
+                      ? '0 0 10px rgba(250,36,60,0.9), 0 0 3px rgba(250,36,60,0.6)'
+                      : '0 0 6px rgba(250,36,60,0.8)',
+                    transition: isDownloading
+                      ? 'width 0.4s cubic-bezier(0.4, 0, 0.2, 1)'
+                      : 'width 0.3s linear',
                   }}
                 />
               </div>

@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { getFeaturedMix } from '@/api/search'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useLibraryStore } from '@/stores/libraryStore'
+import { favoritesApi } from '@/api/favorites'
 import { formatDuration } from '@/utils/format'
 import { getPlayHistory } from '@/api/history'
 import { useAuthStore } from '@/stores/authStore'
@@ -21,7 +22,7 @@ export function Home() {
   const [activeFilter, setActiveFilter] = useState('All')
   const { playTrack } = usePlayerStore()
   const currentTrack = usePlayerStore(s => s.activeTrack)
-  const favorites = useLibraryStore(s => s.favorites)
+  const { data: favorites = [] } = useQuery({ queryKey: ['favorites'], queryFn: favoritesApi.getFavorites })
   const user = useAuthStore(s => s.user)
 
   const { data: recentPlays = [], isLoading: playsLoading } = useQuery({

@@ -2,12 +2,14 @@ import { Heart, Play, ChevronLeft } from 'lucide-react'
 import { SongCard } from '@/components/SongCard'
 import { EmptyState } from '@/components/EmptyState'
 import { useLibraryStore } from '@/stores/libraryStore'
+import { useQuery } from '@tanstack/react-query'
+import { favoritesApi } from '@/api/favorites'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useNavigate } from 'react-router-dom'
 
 export function Favorites() {
   const navigate = useNavigate()
-  const favorites = useLibraryStore((s) => s.favorites)
+  const { data: favorites = [] } = useQuery({ queryKey: ['favorites'], queryFn: favoritesApi.getFavorites })
   const playContext = usePlayerStore((s) => s.playContext)
 
   const handlePlayAll = () => {

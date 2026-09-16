@@ -5,6 +5,77 @@ import type { PlayRequest } from '@/api/player'
 import { cacheAudio, getCachedAudio } from '@/utils/audioCache'
 import type { TrackPalette } from '@/types'
 
+export type StreamStatus = 'idle' | 'downloading' | 'playing' | 'error'
+
+export const LOADING_MESSAGES = [
+  'Grabbing your song…',
+  'Fetching the vibes…',
+  'Waking the beat…',
+  'Cueing the magic…',
+  'Bringing the beat over…',
+  'Getting your jam ready…',
+  'Calling the music…',
+  'Putting the beat together…',
+  'Loading the good stuff…',
+  'Almost music…',
+  'Music incoming…',
+  'Beat incoming…',
+  'Vibes incoming…',
+  'Your song is on its way…',
+  "Just a sec, music's coming…",
+  "Hang tight, it's vibing…",
+  'The beat is booting up…',
+  'The song is stretching…',
+  'The song is waking up…',
+  'The beat is getting ready…',
+  'Giving the song a moment…',
+  'Making some musical magic…',
+  'Shaking the speakers awake…',
+  'Dusting off the beat…',
+  'Polishing the vibes…',
+  'Warming up the rhythm…',
+  'Getting those speakers ready…',
+  'Sending good vibes…',
+  'Preparing your ear candy…',
+  'Serving up some sound…',
+  'Cooking up the beat…',
+  'Fresh vibes, coming right up…',
+  'Your ears ordered this…',
+  'One beat, coming up…',
+  'A little musical pit stop…',
+  'Hold that thought…',
+  'Almost ready to bop…',
+  'Just about ready to groove…',
+  'Bopping soon…',
+  'Vibe check in progress…',
+  'Making room for music…',
+  'Turning silence into sound…',
+  "Silence won't last long…",
+  'Shhh… something\'s loading…',
+  'Shhh… music incoming…',
+  "Don't blink…",
+  'Wait for the drop…',
+  'The good part is loading…',
+  'Worth the tiny wait…',
+  'Your soundtrack is arriving…',
+  'Incoming: good taste…',
+  'Stealing this song from the internet…',
+  'Borrowing some bytes…',
+  'Putting the pixels to music…',
+  'Negotiating with the beat…',
+  'Convincing the song to show up…',
+  'Reeling in the rhythm…',
+  'Catching the next beat…',
+  'Sneaking the song onto your phone…',
+  'Teleporting music…',
+  'Transporting the vibes…',
+  'Downloading happiness…',
+  'Importing good taste…',
+  'Installing the mood…',
+  'Loading your main character moment…',
+  'Summoning your soundtrack…',
+]
+
 const globalAudio = (window as any).__APP_AUDIO__ || new Audio()
 if (!(window as any).__APP_AUDIO__) {
   globalAudio.preload = 'auto'
@@ -87,6 +158,13 @@ interface PlayerStore {
   isQueueOpen: boolean
   isFullPlayerOpen: boolean
 
+  // Download progress state
+  streamStatus: StreamStatus
+  downloadPercent: number
+  downloadedBytes: number
+  totalBytes: number
+  downloadError: string | null
+
   setCurrentTime: (t: number) => void
   setIsPlaying: (v: boolean) => void
   onTrackEnded: () => void
@@ -112,6 +190,7 @@ interface PlayerStore {
   clearQueue: () => void
   openFullPlayer: () => void
   closeFullPlayer: () => void
+  retryStream: () => void
 
   _play: (track: Track, recordHistory?: boolean) => Promise<void>
 }
@@ -157,13 +236,20 @@ export const usePlayerStore = create<PlayerStore>()(
       isQueueOpen: false,
       isFullPlayerOpen: false,
 
+      // Download progress state
+      streamStatus: 'idle',
+      downloadPercent: 0,
+      downloadedBytes: 0,
+      totalBytes: 0,
+      downloadError: null,
+
       setCurrentTime: (t) => set({ currentTime: t }),
       setIsPlaying: (v) => set({ isPlaying: v }),
 
       _play: async (track: Track, recordHistory: boolean = false) => {
         audio.pause()
         audio.currentTime = 0
-        set({ activeTrack: track, isPlaying: false, currentTime: 0 })
+        set({ activeTrack: track, isPlaying: false, currentTime: 0, downloadError: null })
         
         applyPalette(track.palette)
         
@@ -181,9 +267,42 @@ export const usePlayerStore = create<PlayerStore>()(
           if (track.resolvedUrl) {
             srcToPlay = track.resolvedUrl
           } else if (window.electronAPI) {
-            srcToPlay = await window.electronAPI.getStreamUrl(track.video_id) || track.audioUrl!
+            // Enter downloading state and listen for real progress
+            set({ streamStatus: 'downloading', downloadPercent: 0, downloadedBytes: 0, totalBytes: 0, downloadError: null })
+
+            // Register progress listener
+            let maxPercent = 0
+            window.electronAPI.onStreamProgress((data) => {
+              if (data.videoId !== track.video_id) return
+              // Clamp: never go backward
+              if (data.percent > maxPercent) maxPercent = data.percent
+              set({
+                downloadPercent: maxPercent,
+                downloadedBytes: data.downloadedBytes,
+                totalBytes: data.totalBytes,
+              })
+            })
+            window.electronAPI.onStreamError((data) => {
+              if (data.videoId !== track.video_id) return
+              set({ streamStatus: 'error', downloadError: data.error })
+            })
+
+            const localUrl = await window.electronAPI.getStreamUrl(track.video_id)
+            
+            // Clean up listeners
+            window.electronAPI.removeStreamListeners()
+
+            if (!localUrl) {
+              console.error("Local yt-dlp failed to extract stream, and backend fallback is disabled.")
+              set({ isPlaying: false, streamStatus: 'error', downloadError: 'Failed to download audio' })
+              return
+            }
+            srcToPlay = localUrl
             track.resolvedUrl = srcToPlay
-            set((s) => ({ activeTrack: s.activeTrack?.tempId === track.tempId ? { ...s.activeTrack, resolvedUrl: srcToPlay } : s.activeTrack }))
+            set((s) => ({
+              activeTrack: s.activeTrack?.tempId === track.tempId ? { ...s.activeTrack, resolvedUrl: srcToPlay } : s.activeTrack,
+              downloadPercent: 100,
+            }))
           } else {
             srcToPlay = track.audioUrl!
           }
@@ -195,7 +314,7 @@ export const usePlayerStore = create<PlayerStore>()(
 
         if (!isSameSrc(audio.src, srcToPlay)) audio.src = srcToPlay
         audio.play().catch(console.error)
-        set({ isPlaying: true })
+        set({ isPlaying: true, streamStatus: 'playing', downloadPercent: 100 })
 
         if (recordHistory) {
           try {
@@ -449,18 +568,32 @@ export const usePlayerStore = create<PlayerStore>()(
       
       clearQueue: () => {
         audio.pause()
+        if (window.electronAPI) window.electronAPI.removeStreamListeners()
         set({ 
           context: { type: 'none', id: null, tracks: [], index: 0 },
           userQueue: [],
           history: [],
           activeTrack: null,
           isPlaying: false, 
-          currentTime: 0 
+          currentTime: 0,
+          streamStatus: 'idle',
+          downloadPercent: 0,
+          downloadedBytes: 0,
+          totalBytes: 0,
+          downloadError: null,
         })
       },
       
       openFullPlayer: () => set({ isFullPlayerOpen: true }),
       closeFullPlayer: () => set({ isFullPlayerOpen: false }),
+
+      retryStream: () => {
+        const { activeTrack } = get()
+        if (activeTrack) {
+          set({ streamStatus: 'idle', downloadPercent: 0, downloadError: null })
+          get()._play(activeTrack, true)
+        }
+      },
     }),
     {
       name: 'musichub-player',

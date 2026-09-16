@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { clearDownloadHistory } from '@/api/history'
+import { authApi } from '@/api/auth'
 import { getAudioCacheStats, clearAudioCache } from '@/utils/audioCache'
 import type { DownloadFormat } from '@/types'
 import { useLibraryStore } from '@/stores/libraryStore'
@@ -198,6 +199,53 @@ export function Settings() {
                   Clear cache
                 </>
               )}
+            </button>
+          </SettingRow>
+        </Section>
+
+        {/* ── Danger Zone ──────────────────────────────────────────────── */}
+        <Section title="Danger Zone" icon={<AlertCircle className="h-4 w-4" />}>
+          <SettingRow
+            title="Clear all local data"
+            description="Wipes cache, history, offline tracks, and resets all settings"
+          >
+            <button
+              onClick={async () => {
+                if (!window.confirm("Are you sure you want to clear all data? This cannot be undone.")) return;
+                try {
+                  await clearAudioCache();
+                  clearMutation.mutate();
+                  localStorage.clear();
+                  window.location.reload();
+                } catch (e) {
+                  pushToast('error', 'Failed to clear data.');
+                }
+              }}
+              className="flex h-9 items-center gap-2 rounded-xl border border-danger/30 bg-danger/10 px-3.5 text-xs font-semibold text-danger transition-all hover:bg-danger hover:text-white focus:outline-none"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Clear all data
+            </button>
+          </SettingRow>
+          <SettingRow
+            title="Delete Account"
+            description="Permanently delete your account and all associated cloud data"
+          >
+            <button
+              onClick={async () => {
+                if (!window.confirm("Are you absolutely sure you want to delete your account? This action is permanent and cannot be undone.")) return;
+                try {
+                  await authApi.deleteAccount();
+                  localStorage.clear();
+                  window.location.href = '/login';
+                } catch (e) {
+                  pushToast('error', 'Failed to delete account.');
+                }
+              }}
+              className="flex h-9 items-center gap-2 rounded-xl border border-danger/30 bg-danger/10 px-3.5 text-xs font-semibold text-danger transition-all hover:bg-danger hover:text-white focus:outline-none"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete account
             </button>
           </SettingRow>
         </Section>

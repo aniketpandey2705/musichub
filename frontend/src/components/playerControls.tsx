@@ -82,7 +82,20 @@ export function RangeSlider({
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0
 
   return (
-    <div className={`relative flex items-center group/slider ${className}`}>
+    <div className={`relative flex items-center group/slider h-4 ${className}`}>
+      {/* Background track & active glowing fill */}
+      <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-1 rounded-full bg-white/20 overflow-hidden group-hover/slider:h-1.5 transition-all">
+        <div
+          className="h-full bg-white transition-all duration-75"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      {/* Dynamic knob handle */}
+      <div
+        className="pointer-events-none absolute h-3 w-3 rounded-full bg-white shadow-md -translate-x-1/2 top-1/2 -translate-y-1/2 opacity-0 transition-all group-hover/slider:opacity-100 group-hover/slider:scale-110"
+        style={{ left: `${pct}%` }}
+      />
+      {/* The actual invisible input on top */}
       <input
         aria-label={label}
         type="range"
@@ -92,19 +105,7 @@ export function RangeSlider({
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full h-4 cursor-pointer appearance-none bg-transparent focus:outline-none disabled:cursor-not-allowed disabled:opacity-40 peer z-10"
-      />
-      {/* Background track & active glowing fill */}
-      <div className="pointer-events-none absolute inset-x-0 h-1 rounded-full bg-white/20 overflow-hidden group-hover/slider:h-1.5 transition-all">
-        <div
-          className="h-full bg-white transition-all duration-75"
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      {/* Dynamic knob handle */}
-      <div
-        className="pointer-events-none absolute h-3 w-3 rounded-full bg-white shadow-md -translate-x-1/2 opacity-0 transition-all peer-hover:opacity-100 peer-hover:scale-110"
-        style={{ left: `${pct}%` }}
+        className="absolute inset-0 w-full h-full cursor-pointer appearance-none opacity-0 focus:outline-none disabled:cursor-not-allowed disabled:opacity-0 z-10 m-0"
       />
     </div>
   )

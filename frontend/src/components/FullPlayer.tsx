@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronDown, Disc3, Loader2, Music2 } from 'lucide-react'
-import { usePlayerStore } from '@/stores/playerStore'
+import { ChevronDown, Disc3, Loader2, Music2, RotateCcw, Mic2 } from 'lucide-react'
+import { usePlayerStore, LOADING_MESSAGES } from '@/stores/playerStore'
 import { useQuery } from '@tanstack/react-query'
 import { getLyrics } from '@/api/player'
 import { formatDuration } from '@/utils/format'
@@ -90,9 +90,39 @@ export function FullPlayer() {
   const {
     activeTrack: track, context, userQueue, isPlaying, currentTime, volume, isMuted,
     shuffle, repeat, isQueueOpen,
+    streamStatus, downloadPercent, downloadedBytes, totalBytes, downloadError,
     closeFullPlayer, togglePlayPause, playNext, playPrev,
-    seek, setVolume, toggleMute, toggleShuffle, cycleRepeat, toggleQueue,
+    seek, setVolume, toggleMute, toggleShuffle, cycleRepeat, toggleQueue, retryStream,
   } = usePlayerStore()
+
+  const [showLyrics, setShowLyrics] = useState(true)
+  const [isTransitioning, setIsTransitioning] = useState(false)
+
+  const toggleLyrics = useCallback(() => {
+    setIsTransitioning(true)
+    setShowLyrics(prev => !prev)
+    setTimeout(() => setIsTransitioning(false), 250)
+  }, [])
+
+  // Rotating loading messages
+  const [loadingMsg, setLoadingMsg] = useState(() =>
+    LOADING_MESSAGES[Math.floor(Math.random() * LOADING_MESSAGES.length)]
+  )
+  useEffect(() => {
+    if (streamStatus !== 'downloading') return
+    setLoadingMsg(LOADING_MESSAGES[Math.floor(Math.random() * LOADING_MESSAGES.length)])
+    const iv = setInterval(() => {
+      setLoadingMsg(LOADING_MESSAGES[Math.floor(Math.random() * LOADING_MESSAGES.length)])
+    }, 3000)
+    return () => clearInterval(iv)
+  }, [streamStatus])
+
+  const formatBytes = useCallback((bytes: number) => {
+    if (bytes === 0) return '0 B'
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1048576) return `${(bytes / 1024).toFixed(0)} KB`
+    return `${(bytes / 1048576).toFixed(1)} MB`
+  }, [])
 
   const lyricsContainerRef = useRef<HTMLDivElement>(null)
 
@@ -106,7 +136,11 @@ export function FullPlayer() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      
       if (e.key === 'Escape') closeFullPlayer()
+      if (e.key.toLowerCase() === 'l') toggleLyrics()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -151,8 +185,10 @@ export function FullPlayer() {
 
   if (!track) return null
 
-  const isLoading = track.status === 'loading'
-  const canPlay   = track.status === 'ready'
+  const isDownloading = streamStatus === 'downloading'
+  const isStreamError = streamStatus === 'error'
+  const isLoading = track.status === 'loading' || isDownloading
+  const canPlay   = track.status === 'ready' && !isDownloading && !isStreamError
   const hasQueue  = !!track || userQueue.length > 0 || context.tracks.length > 0
   const progressPct = (track.duration && track.duration > 0) ? Math.min(100, Math.round((currentTime / track.duration) * 100)) : 0
 
@@ -169,25 +205,30 @@ export function FullPlayer() {
     >
       {/* Blurred Artwork Background on Left */}
       <div
-        className="absolute inset-0 opacity-70 pointer-events-none transition-all duration-1000 scale-110"
+        className="absolute inset-0 opacity-70 pointer-events-none transition-all duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)] scale-110"
         style={{
           backgroundImage: `url(${getProxyImageUrl(track.thumbnail_url)})`,
           backgroundSize: 'cover',
-          backgroundPosition: 'center left',
+          backgroundPosition: showLyrics ? 'center left' : 'center center',
           filter: 'blur(120px) saturate(2)',
         }}
       />
 
       {/* Black Gradient Overlay from Right to Left */}
       <div
-        className="absolute inset-0 pointer-events-none"
+        className={`absolute inset-0 pointer-events-none transition-opacity duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${showLyrics ? 'opacity-100' : 'opacity-0'}`}
         style={{
           background: 'linear-gradient(to left, #000000 0%, #000000 35%, rgba(0,0,0,0.7) 65%, transparent 100%)',
         }}
       />
+      
+      {/* General Dark Overlay for when lyrics are hidden to keep text legible */}
+      <div
+        className={`absolute inset-0 bg-black/40 pointer-events-none transition-opacity duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${!showLyrics ? 'opacity-100' : 'opacity-0'}`}
+      />
 
       {/* Seamless Top Controls */}
-      <div className="relative flex w-full items-center justify-between px-8 pt-8 pb-2 z-20">
+      <div className={`relative flex w-full items-center justify-between px-8 pb-2 z-20 transition-all duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] ${showLyrics ? 'pt-8' : 'pt-4'}`}>
         <button
           type="button"
           onClick={closeFullPlayer}
@@ -203,20 +244,38 @@ export function FullPlayer() {
           <p className="text-xs font-extrabold uppercase tracking-widest text-white">Now Playing</p>
         </div>
 
-        <button
-          onClick={toggleQueue}
-          className={`flex items-center justify-center h-10 w-10 rounded-full bg-black/20 border transition-all btn-press shadow-subtle backdrop-blur-md ${isQueueOpen ? 'text-accent border-accent/40 shadow-accent-glow bg-accent/10' : 'border-white/10 text-white/70 hover:text-white hover:bg-white/10'}`}
-          aria-label={isQueueOpen ? 'Close queue' : 'Open queue'}
-        >
-          <QueueIcon />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={toggleLyrics}
+            className={`hidden lg:flex items-center justify-center h-10 w-10 rounded-full bg-black/20 border transition-all btn-press shadow-subtle backdrop-blur-md ${showLyrics ? 'text-accent border-accent/40 shadow-accent-glow bg-accent/10' : 'border-white/10 text-white/70 hover:text-white hover:bg-white/10'}`}
+            title={showLyrics ? 'Hide Lyrics' : 'Show Lyrics'}
+          >
+            <Mic2 className="h-5 w-5" />
+          </button>
+          <button
+            onClick={toggleQueue}
+            className={`flex items-center justify-center h-10 w-10 rounded-full bg-black/20 border transition-all btn-press shadow-subtle backdrop-blur-md ${isQueueOpen ? 'text-accent border-accent/40 shadow-accent-glow bg-accent/10' : 'border-white/10 text-white/70 hover:text-white hover:bg-white/10'}`}
+            aria-label={isQueueOpen ? 'Close queue' : 'Open queue'}
+          >
+            <QueueIcon />
+          </button>
+        </div>
       </div>
 
       {/* Main Content Body */}
-      <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row items-center justify-center gap-8 lg:gap-24 overflow-hidden px-4 sm:px-8 py-2 sm:py-4 max-w-7xl mx-auto w-full z-10">
+      <div className={`relative flex min-h-0 flex-1 flex-col lg:flex-row items-center justify-center overflow-hidden px-4 sm:px-8 py-2 sm:py-4 max-w-7xl mx-auto w-full z-10 transition-all duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] gap-8 ${showLyrics ? 'lg:gap-24' : 'lg:gap-0'}`}>
         
         {/* Left Side: Open Time-Synced Lyrics (Hidden on narrow screens) */}
-        <div className="hidden lg:flex flex-col flex-1 min-w-0 h-full justify-center py-4">
+        <div 
+          className={`hidden lg:flex flex-col h-full justify-center overflow-hidden transition-all duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
+            showLyrics ? 'flex-1 py-4 lg:pr-16 xl:pr-32' : 'flex-[0_0_0%] m-0 p-0'
+          }`}
+        >
+          <div className={`flex flex-col h-full justify-center w-full min-w-[500px] transition-all origin-left ${
+            showLyrics 
+              ? 'duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] opacity-100 translate-x-0 blur-0 scale-100' 
+              : 'duration-[250ms] ease-out opacity-0 -translate-x-16 blur-md scale-95'
+          }`}>
           {loadingLyrics ? (
             <div className="flex flex-1 items-center justify-center gap-3 text-text-tertiary">
               <Loader2 className="h-6 w-6 animate-spin text-accent" />
@@ -260,42 +319,67 @@ export function FullPlayer() {
               <p className="text-xs font-semibold">Lyrics will appear automatically when available.</p>
             </div>
           )}
+          </div>
         </div>
 
         {/* Right Side: Album Artwork & Transport Controls */}
-        <div className="flex flex-col items-center w-full max-w-[400px] lg:max-w-[480px] h-full justify-center pb-8 pt-2">
+        <div className={`flex flex-col items-center w-full h-full justify-center pt-2 transition-all duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] ${showLyrics ? 'max-w-[400px] lg:max-w-[480px] pb-8' : 'max-w-[560px] lg:max-w-[800px] pb-4'}`}>
           
-          {/* Album Artwork Container - dynamically shrinks */}
-          <div className="flex-1 w-full min-h-0 flex flex-col justify-center items-center py-2 sm:py-6">
+          {/* Album Artwork Container */}
+          <div className={`flex-1 w-full min-h-0 flex flex-col justify-center items-center transition-all duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] ${showLyrics ? 'py-2 sm:py-6' : 'py-1 sm:py-2'}`}>
             <div 
-              className="relative h-full aspect-square max-h-[450px] max-w-full rounded-3xl overflow-hidden border border-glass-border bg-black/40 shadow-float transition-all flex-shrink" 
+              className={`relative h-full aspect-square max-w-full rounded-3xl overflow-hidden border border-glass-border bg-black/40 shadow-float transition-all duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] flex-shrink ${showLyrics ? 'max-h-[450px]' : 'max-h-[75vh]'} ${isTransitioning ? 'blur-[3px] scale-[0.98]' : 'blur-0 scale-100'}`}
             >
               <img
-                src={getProxyImageUrl(track.thumbnail_url)}
+                src={track.thumbnail_url?.includes('default.jpg') ? track.thumbnail_url : getProxyImageUrl(track.thumbnail_url)}
                 alt={track.title}
                 className="h-full w-full object-cover"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement;
                   if (!target.dataset.fallbackTried && track.video_id) {
                     target.dataset.fallbackTried = 'true';
-                    target.src = `https://i.ytimg.com/vi/${track.video_id}/hqdefault.jpg`;
+                    const fallbackUrl = `https://i.ytimg.com/vi/${track.video_id}/mqdefault.jpg`;
+                    target.src = fallbackUrl;
+                    // Also update the track in the store so the background blur updates
+                    usePlayerStore.setState(s => ({
+                      activeTrack: s.activeTrack?.tempId === track.tempId ? { ...s.activeTrack, thumbnail_url: fallbackUrl } : s.activeTrack
+                    }))
                   } else {
                     target.style.display = 'none';
                   }
                 }}
               />
-              {isLoading && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-md">
-                  <Loader2 className="h-10 w-10 animate-spin text-accent" />
-                </div>
-              )}
+              <AnimatePresence>
+                {isLoading && (
+                  <motion.div 
+                    initial={{ opacity: 0, backdropFilter: 'blur(0px)' }}
+                    animate={{ opacity: 1, backdropFilter: 'blur(12px)' }}
+                    exit={{ opacity: 0, backdropFilter: 'blur(0px)' }}
+                    transition={{ duration: 0.5, ease: 'easeInOut' }}
+                    className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 gap-3"
+                  >
+                    <Loader2 className="h-10 w-10 animate-spin text-accent" />
+                    {isStreamError && (
+                      <>
+                        <p className="text-sm font-bold text-danger text-center px-4">Download failed</p>
+                        <button
+                          onClick={retryStream}
+                          className="flex items-center gap-1.5 text-sm font-bold text-accent hover:text-white transition-colors"
+                        >
+                          <RotateCcw className="h-4 w-4" /> Retry
+                        </button>
+                      </>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </div>
 
           {/* Controls Container */}
-          <div className="w-full flex-shrink-0 flex flex-col pt-4">
+          <div className={`w-full flex-shrink-0 flex flex-col transition-all duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] pt-4 ${isTransitioning ? 'blur-[3px] scale-[0.98]' : 'blur-0 scale-100'}`}>
             {/* Track Details & Actions */}
-            <div className="w-full flex items-center justify-between mb-6 px-1">
+            <div className={`w-full flex items-center justify-between px-1 transition-all duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] ${showLyrics ? 'mb-6' : 'mb-4'}`}>
               <div className="text-left flex-1 min-w-0 pr-4">
                 <h1 className="truncate text-2xl sm:text-[28px] font-bold tracking-tight text-white drop-shadow-sm">
                   {track.title}
@@ -316,18 +400,62 @@ export function FullPlayer() {
               </div>
             </div>
 
-            {/* Progress Scrubber */}
-            <div className="w-full space-y-1.5 mb-6">
-              <WaveformScrubber
-                value={currentTime}
-                max={track.duration || 100}
-                onChange={seek}
-                disabled={!canPlay}
-              />
-              <div className="flex items-center justify-between text-xs font-medium tabular-nums text-white/50">
-                <span>{formatDuration(Math.floor(currentTime))}</span>
-                <span>{formatDuration(track.duration)}</span>
-              </div>
+            {/* Progress Scrubber / Download Progress */}
+            <div className={`w-full space-y-1.5 transition-all duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] ${showLyrics ? 'mb-6' : 'mb-4'}`}>
+              <AnimatePresence mode="wait">
+                {isDownloading ? (
+                  <motion.div 
+                    key="download"
+                    initial={{ opacity: 0, filter: 'blur(8px)', y: -10 }}
+                    animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
+                    exit={{ opacity: 0, filter: 'blur(8px)', y: 10 }}
+                    transition={{ duration: 0.4 }}
+                    className="w-full space-y-1.5"
+                  >
+                    {/* Download progress bar replaces waveform during download */}
+                    <div style={{ width: '100%', height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.10)', overflow: 'hidden' }}>
+                      <div
+                        className="stream-progress-bar"
+                        style={{
+                          width: `${Math.min(downloadPercent, 100)}%`,
+                          height: '100%',
+                          borderRadius: 3,
+                          background: 'linear-gradient(90deg, #FA243C, #FF6B81)',
+                          boxShadow: '0 0 12px rgba(250,36,60,0.8), 0 0 4px rgba(250,36,60,0.4)',
+                          transition: 'width 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-medium tabular-nums text-white/50">
+                      <span className="text-accent" style={{ animation: 'pulse 2s ease-in-out infinite' }}>{loadingMsg}</span>
+                      <span className="text-right flex items-center gap-1.5">
+                        <span className="text-white font-bold">{Math.floor(downloadPercent)}%</span>
+                        {totalBytes > 0 && <span className="opacity-50">({formatBytes(totalBytes - downloadedBytes)} left)</span>}
+                      </span>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div 
+                    key="playback"
+                    initial={{ opacity: 0, filter: 'blur(8px)', y: -10 }}
+                    animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
+                    exit={{ opacity: 0, filter: 'blur(8px)', y: 10 }}
+                    transition={{ duration: 0.4 }}
+                    className="w-full space-y-1.5"
+                  >
+                    <WaveformScrubber
+                      value={currentTime}
+                      max={track.duration || 100}
+                      onChange={seek}
+                      disabled={!canPlay}
+                    />
+                    <div className="flex items-center justify-between text-xs font-medium tabular-nums text-white/50">
+                      <span>{formatDuration(Math.floor(currentTime))}</span>
+                      <span>{formatDuration(track.duration)}</span>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             {/* Transport Controls */}
@@ -389,13 +517,14 @@ export function FullPlayer() {
               </IconButton>
             </div>
 
-            {/* Volume Control */}
-            <div className="flex w-full items-center justify-between gap-3 px-4 mt-8 opacity-70 hover:opacity-100 transition-opacity">
-              <IconButton label={isMuted ? 'Unmute' : 'Mute'} onClick={toggleMute} className="text-white/70 hover:text-white !h-10 !w-10 [&_svg]:h-5 [&_svg]:w-5">
-                {isMuted || volume === 0 ? <MuteIcon /> : volume < 0.5 ? <VolumeLowIcon /> : <VolumeHighIcon />}
-              </IconButton>
-              <RangeSlider label="Volume" value={isMuted ? 0 : volume} max={1} onChange={setVolume} className="flex-1 max-w-[240px]" />
-              <div className="w-10" /> {/* Balance spacer */}
+            {/* Premium Volume Control Pill */}
+            <div className={`w-full flex justify-center transition-all duration-[600ms] ${showLyrics ? 'opacity-50 hover:opacity-100 mt-6' : 'opacity-100 mt-3'}`}>
+              <div className="flex items-center gap-3 bg-white/10 border border-white/20 hover:bg-white/15 backdrop-blur-2xl px-5 py-2 rounded-full w-full max-w-[240px] shadow-2xl transition-all duration-300 group/vol">
+                <IconButton label={isMuted ? 'Unmute' : 'Mute'} onClick={toggleMute} className="text-white/60 group-hover/vol:text-white/90 hover:!text-white !h-7 !w-7 [&_svg]:h-4 [&_svg]:w-4 transition-colors">
+                  {isMuted || volume === 0 ? <MuteIcon /> : volume < 0.5 ? <VolumeLowIcon /> : <VolumeHighIcon />}
+                </IconButton>
+                <RangeSlider label="Volume" value={isMuted ? 0 : volume} max={1} onChange={setVolume} className="flex-1" />
+              </div>
             </div>
           </div>
         </div>

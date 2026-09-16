@@ -8,6 +8,7 @@ import { usePlayerStore } from '@/stores/playerStore'
 import { useToastStore } from '@/stores/toastStore'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getPlaylists, addSongToPlaylist, createPlaylist, removeSongFromPlaylist } from '@/api/playlists'
+import { favoritesApi } from '@/api/favorites'
 
 interface SongActionsProps {
   track: any
@@ -41,12 +42,33 @@ export function SongActions({
   const insertNext          = usePlayerStore(s => s.insertNext)
   const togglePlayPause     = usePlayerStore(s => s.togglePlayPause)
   const isPlaying           = usePlayerStore(s => s.isPlaying)
-  const toggleFavorite      = useLibraryStore(s => s.toggleFavorite)
-  const isFavorite          = useLibraryStore(s => s.favorites.some(f => f.video_id === track.video_id))
   const pushToast           = useToastStore(s => s.pushToast)
   const queryClient         = useQueryClient()
-
   const { data: playlists = [] } = useQuery({ queryKey: ['playlists'], queryFn: getPlaylists })
+  const { data: favorites = [] } = useQuery({ queryKey: ['favorites'], queryFn: favoritesApi.getFavorites })
+
+  const isFavorite = favorites.some(f => f.video_id === track.video_id)
+
+  const toggleFavoriteMut = useMutation({
+    mutationFn: (t: any) => isFavorite ? favoritesApi.removeFavorite(t.video_id) : favoritesApi.addFavorite(t),
+    onMutate: async (t: any) => {
+      await queryClient.cancelQueries({ queryKey: ['favorites'] })
+      const previous = queryClient.getQueryData<any[]>(['favorites'])
+      queryClient.setQueryData<any[]>(['favorites'], old => {
+        if (!old) return []
+        return isFavorite ? old.filter(f => f.video_id !== t.video_id) : [t, ...old]
+      })
+      return { previous }
+    },
+    onError: (err, newTodo, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['favorites'], context.previous)
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['favorites'] })
+    }
+  })
 
   const addMut = useMutation({
     mutationFn: ({ pId, song }: { pId: string, song: any }) => addSongToPlaylist(pId, song),
@@ -76,7 +98,7 @@ export function SongActions({
   const liked = isFavorite
 
   const handleToggleFavorite = () => {
-    toggleFavorite(track)
+    toggleFavoriteMut.mutate(track)
     pushToast(liked ? 'info' : 'success', liked ? 'Removed from favorites' : 'Added to favorites')
   }
 

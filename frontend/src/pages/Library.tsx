@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Heart, Download, ListMusic, Music2, ChevronRight, Play } from 'lucide-react'
 import { useLibraryStore } from '@/stores/libraryStore'
+import { favoritesApi } from '@/api/favorites'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useDownloadStore } from '@/stores/downloadStore'
 import { getPlaylists } from '@/api/playlists'
@@ -22,7 +23,7 @@ const PILLS: { key: FilterPill; label: string }[] = [
 export function Library() {
   const navigate = useNavigate()
   const [activeFilter, setActiveFilter] = useState<FilterPill>('all')
-  const favorites = useLibraryStore(s => s.favorites)
+  const { data: favorites = [] } = useQuery({ queryKey: ['favorites'], queryFn: favoritesApi.getFavorites })
   const playTrack = usePlayerStore(s => s.playTrack)
   const currentTrack = usePlayerStore(s => s.activeTrack)
   const isPlaying = usePlayerStore(s => s.isPlaying)

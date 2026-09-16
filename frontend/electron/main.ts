@@ -1,9 +1,9 @@
 import { app, BrowserWindow, ipcMain, protocol } from 'electron'
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'projectsong-media', privileges: { bypassCSP: true, stream: true, supportFetchAPI: true } }
+  { scheme: 'projectsong-media', privileges: { bypassCSP: true, stream: true, supportFetchAPI: true, corsEnabled: true } }
 ])
-import { join, dirname } from 'path'
+import { join, dirname, delimiter } from 'path'
 import { fileURLToPath } from 'url'
 import os from 'os'
 import fs from 'fs-extra'
@@ -11,11 +11,29 @@ import { create } from 'youtube-dl-exec'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
+const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
+const getUnpackedPath = (p: string) => isDev ? p : p.replace('app.asar', 'app.asar.unpacked');
+
 // Explicitly provide binary path to avoid bundler path resolution issues
-const ytDlpPath = join(__dirname, '../node_modules/youtube-dl-exec/bin/yt-dlp.exe')
+const ytDlpExe = os.platform() === 'win32' ? 'yt-dlp.exe' : 'yt-dlp'
+const ytDlpPath = getUnpackedPath(join(__dirname, '../node_modules/youtube-dl-exec/bin', ytDlpExe))
 const youtubedl = create(ytDlpPath)
 
-const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
+const ffmpegExe = os.platform() === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
+const ffprobeExe = os.platform() === 'win32' ? 'ffprobe.exe' : 'ffprobe'
+
+const ffmpegSrc = getUnpackedPath(join(__dirname, '../node_modules/ffmpeg-static', ffmpegExe))
+const platformFolder = os.platform() === 'win32' ? 'win32' : os.platform() === 'darwin' ? 'darwin' : 'linux'
+const archFolder = os.arch()
+const ffprobeSrc = getUnpackedPath(join(__dirname, '../node_modules/ffprobe-static/bin', platformFolder, archFolder, ffprobeExe))
+
+const ffmpegDir = dirname(ffmpegSrc)
+const ffprobeDir = dirname(ffprobeSrc)
+
+// Add the original binaries' directories directly to PATH so yt-dlp finds them
+process.env.PATH = `${ffmpegDir}${delimiter}${ffprobeDir}${delimiter}${process.env.PATH}`
+
+// isDev already defined above
 
 // Set up local folders
 const DOWNLOADS_DIR = join(app.getPath('music'), 'ProjectSong')
@@ -48,7 +66,7 @@ function findLocalAudio(videoId: string): string | null {
   try {
     const downloadFiles = fs.readdirSync(DOWNLOADS_DIR)
     const match = downloadFiles.find(f => f.includes(`[${videoId}]`) && f.endsWith('.mp3'))
-    if (match) return `projectsong-media://${join(DOWNLOADS_DIR, match).replace(/\\/g, '/')}`
+    if (match) return `projectsong-media://local?path=${encodeURIComponent(join(DOWNLOADS_DIR, match).replace(/\\/g, '/'))}`
   } catch (e) {}
 
   // 2. Check stream cache
@@ -56,7 +74,7 @@ function findLocalAudio(videoId: string): string | null {
   if (fs.existsSync(cacheFile)) {
     // Touch file to update mtime
     fs.utimesSync(cacheFile, new Date(), new Date())
-    return `projectsong-media://${cacheFile.replace(/\\/g, '/')}`
+    return `projectsong-media://local?path=${encodeURIComponent(cacheFile.replace(/\\/g, '/'))}`
   }
   return null
 }
@@ -96,6 +114,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       webSecurity: false,
+      sandbox: false,
     },
   })
 
@@ -110,9 +129,13 @@ function createWindow() {
 app.whenReady().then(() => {
   // Register custom protocol for local media playback bypassing CORS
   protocol.registerFileProtocol('projectsong-media', (request, callback) => {
-    const url = request.url.replace('projectsong-media://', '')
     try {
-      return callback(decodeURIComponent(url))
+      const urlObj = new URL(request.url)
+      const filePath = urlObj.searchParams.get('path')
+      if (filePath) {
+        return callback(decodeURIComponent(filePath))
+      }
+      return callback(decodeURIComponent(request.url.replace('projectsong-media://', '')))
     }
     catch (error) {
       console.error(error)
@@ -121,6 +144,19 @@ app.whenReady().then(() => {
 
   cleanOldCache()
   createWindow()
+
+  // DEBUG yt-dlp
+  youtubedl('https://www.youtube.com/watch?v=r6Eei81SuqE', {
+    dumpJson: true,
+    format: 'bestaudio/best',
+    noWarnings: true,
+    quiet: true,
+    noPlaylist: true,
+  }).then(res => {
+    fs.writeFileSync('C:\\Users\\ANIKET PANDEY\\OneDrive\\Desktop\\WD_projects\\projectsong\\frontend\\startup_success.log', String((res as any).url));
+  }).catch(err => {
+    fs.writeFileSync('C:\\Users\\ANIKET PANDEY\\OneDrive\\Desktop\\WD_projects\\projectsong\\frontend\\startup_error.log', String(err) + '\nSTDERR: ' + (err.stderr || ''));
+  })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -137,29 +173,89 @@ app.on('window-all-closed', () => {
 
 // IPC Handlers
 ipcMain.handle('getStreamUrl', async (_, videoId: string) => {
+  // 1. Check if we already have the audio locally (downloads or cache)
   const localUrl = findLocalAudio(videoId)
   if (localUrl) {
     console.log(`⚡ [Cache] Found local audio for ${videoId}`)
+    // Signal instant completion for cached files
+    mainWindow?.webContents.send('stream-download-progress', {
+      videoId, percent: 100, downloadedBytes: 0, totalBytes: 0
+    })
     return localUrl
   }
 
+  // 2. Download audio to cache first, then return local path
+  //    (YouTube CDN URLs die after a few seconds when played directly)
   const url = `https://www.youtube.com/watch?v=${videoId}`
-  console.log(`\n🎵 [Local yt-dlp] Extracting direct stream for ${videoId}...`)
+  const cacheFile = join(CACHE_DIR, `${videoId}.mp3`)
+  
+  console.log(`\n🎵 [Local yt-dlp] Downloading audio for ${videoId} to cache...`)
   
   try {
-    const output = await youtubedl(url, {
-      dumpJson: true,
+    // Use .exec() to get the ChildProcess and stream real progress
+    const subprocess = youtubedl.exec(url, {
       format: 'bestaudio/best',
+      extractAudio: true,
+      audioFormat: 'mp3',
+      audioQuality: 0,
+      output: cacheFile,
       noWarnings: true,
-      quiet: true,
       noPlaylist: true,
-    }) as any;
+      newline: true,
+      progressTemplate: '%(progress)j',
+    })
+
+    let lastPercent = 0
+
+    // Parse real-time progress from yt-dlp stdout
+    subprocess.stdout?.on('data', (data: Buffer) => {
+      const lines = data.toString().split('\n').filter((l: string) => l.trim())
+      for (const line of lines) {
+        try {
+          const progress = JSON.parse(line)
+          // yt-dlp progress object has _percent_str, downloaded_bytes, total_bytes, etc.
+          let percent = 0
+          if (progress._percent_str) {
+            percent = parseFloat(progress._percent_str.replace('%', '').trim())
+          } else if (progress.downloaded_bytes && progress.total_bytes) {
+            percent = (progress.downloaded_bytes / progress.total_bytes) * 100
+          }
+          // Ensure percent never goes backward
+          if (percent > lastPercent) {
+            lastPercent = percent
+          }
+          mainWindow?.webContents.send('stream-download-progress', {
+            videoId,
+            percent: Math.min(lastPercent, 99.9), // Cap at 99.9 until truly done
+            downloadedBytes: progress.downloaded_bytes || 0,
+            totalBytes: progress.total_bytes || progress.total_bytes_estimate || 0,
+          })
+        } catch {
+          // Not a JSON line (e.g. post-processing status), skip
+        }
+      }
+    })
+
+    // Wait for the process to complete
+    await subprocess
     
-    console.log(`✅ [Local yt-dlp] Stream extracted successfully!`)
-    cacheStreamInBackground(videoId)
-    return output.url || null;
-  } catch (error) {
-    console.error('Error extracting stream:', error)
+    console.log(`✅ [Local yt-dlp] Cached successfully for ${videoId}`)
+    
+    // Send final 100% completion
+    mainWindow?.webContents.send('stream-download-progress', {
+      videoId, percent: 100, downloadedBytes: 0, totalBytes: 0
+    })
+    
+    return `projectsong-media://local?path=${encodeURIComponent(cacheFile.replace(/\\\\/g, '/'))}`
+  } catch (error: any) {
+    console.error(`❌ [Local yt-dlp] Download failed for ${videoId}:`, error.message || error)
+    // Clean up partial file
+    if (fs.existsSync(cacheFile)) fs.unlinkSync(cacheFile)
+    // Notify renderer of error
+    mainWindow?.webContents.send('stream-download-error', {
+      videoId,
+      error: error.message || 'Download failed'
+    })
     return null;
   }
 })

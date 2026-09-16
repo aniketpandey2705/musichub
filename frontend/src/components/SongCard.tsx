@@ -73,7 +73,7 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
             const target = e.target as HTMLImageElement;
             if (!target.dataset.fallbackTried && result.video_id) {
               target.dataset.fallbackTried = 'true';
-              target.src = `https://i.ytimg.com/vi/${result.video_id}/hqdefault.jpg`;
+              target.src = `https://i.ytimg.com/vi/${result.video_id}/mqdefault.jpg`;
             } else {
               target.style.display = 'none';
             }

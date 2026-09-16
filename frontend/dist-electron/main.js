@@ -2,6 +2,7 @@
 const electron = require("electron");
 const require$$1 = require("path");
 const url = require("url");
+const os = require("os");
 const require$$0$2 = require("fs");
 const require$$0 = require("constants");
 const require$$0$1 = require("stream");
@@ -1984,12 +1985,23 @@ var lib = {
 };
 const fs = /* @__PURE__ */ getDefaultExportFromCjs(lib);
 electron.protocol.registerSchemesAsPrivileged([
-  { scheme: "projectsong-media", privileges: { bypassCSP: true, stream: true, supportFetchAPI: true } }
+  { scheme: "projectsong-media", privileges: { bypassCSP: true, stream: true, supportFetchAPI: true, corsEnabled: true } }
 ]);
 const __dirname$1 = require$$1.dirname(url.fileURLToPath(typeof document === "undefined" ? require("url").pathToFileURL(__filename).href : _documentCurrentScript && _documentCurrentScript.tagName.toUpperCase() === "SCRIPT" && _documentCurrentScript.src || new URL("main.js", document.baseURI).href));
-const ytDlpPath = require$$1.join(__dirname$1, "../node_modules/youtube-dl-exec/bin/yt-dlp.exe");
-const youtubedl = youtubeDlExec.create(ytDlpPath);
 const isDev = process.env.NODE_ENV === "development" || !electron.app.isPackaged;
+const getUnpackedPath = (p) => isDev ? p : p.replace("app.asar", "app.asar.unpacked");
+const ytDlpExe = os.platform() === "win32" ? "yt-dlp.exe" : "yt-dlp";
+const ytDlpPath = getUnpackedPath(require$$1.join(__dirname$1, "../node_modules/youtube-dl-exec/bin", ytDlpExe));
+const youtubedl = youtubeDlExec.create(ytDlpPath);
+const ffmpegExe = os.platform() === "win32" ? "ffmpeg.exe" : "ffmpeg";
+const ffprobeExe = os.platform() === "win32" ? "ffprobe.exe" : "ffprobe";
+const ffmpegSrc = getUnpackedPath(require$$1.join(__dirname$1, "../node_modules/ffmpeg-static", ffmpegExe));
+const platformFolder = os.platform() === "win32" ? "win32" : os.platform() === "darwin" ? "darwin" : "linux";
+const archFolder = os.arch();
+const ffprobeSrc = getUnpackedPath(require$$1.join(__dirname$1, "../node_modules/ffprobe-static/bin", platformFolder, archFolder, ffprobeExe));
+const ffmpegDir = require$$1.dirname(ffmpegSrc);
+const ffprobeDir = require$$1.dirname(ffprobeSrc);
+process.env.PATH = `${ffmpegDir}${require$$1.delimiter}${ffprobeDir}${require$$1.delimiter}${process.env.PATH}`;
 const DOWNLOADS_DIR = require$$1.join(electron.app.getPath("music"), "ProjectSong");
 const CACHE_DIR = require$$1.join(electron.app.getPath("userData"), "StreamCache");
 fs.ensureDirSync(DOWNLOADS_DIR);
@@ -2015,37 +2027,15 @@ function findLocalAudio(videoId) {
   try {
     const downloadFiles = fs.readdirSync(DOWNLOADS_DIR);
     const match = downloadFiles.find((f) => f.includes(`[${videoId}]`) && f.endsWith(".mp3"));
-    if (match) return `projectsong-media://${require$$1.join(DOWNLOADS_DIR, match).replace(/\\/g, "/")}`;
+    if (match) return `projectsong-media://local?path=${encodeURIComponent(require$$1.join(DOWNLOADS_DIR, match).replace(/\\/g, "/"))}`;
   } catch (e) {
   }
   const cacheFile = require$$1.join(CACHE_DIR, `${videoId}.mp3`);
   if (fs.existsSync(cacheFile)) {
     fs.utimesSync(cacheFile, /* @__PURE__ */ new Date(), /* @__PURE__ */ new Date());
-    return `projectsong-media://${cacheFile.replace(/\\/g, "/")}`;
+    return `projectsong-media://local?path=${encodeURIComponent(cacheFile.replace(/\\/g, "/"))}`;
   }
   return null;
-}
-function cacheStreamInBackground(videoId) {
-  const url2 = `https://www.youtube.com/watch?v=${videoId}`;
-  const cacheFile = require$$1.join(CACHE_DIR, `${videoId}.mp3`);
-  if (fs.existsSync(cacheFile)) return;
-  console.log(`
-⬇️ [Cache] Background caching stream for ${videoId}...`);
-  youtubedl(url2, {
-    format: "bestaudio/best",
-    extractAudio: true,
-    audioFormat: "mp3",
-    audioQuality: 0,
-    output: cacheFile,
-    noWarnings: true,
-    quiet: true,
-    noPlaylist: true
-  }).then(() => {
-    console.log(`✅ [Cache] Background cache finished for ${videoId}`);
-  }).catch((err) => {
-    console.error(`❌ [Cache] Background cache failed for ${videoId}:`, err.message);
-    if (fs.existsSync(cacheFile)) fs.unlinkSync(cacheFile);
-  });
 }
 let mainWindow = null;
 function createWindow() {
@@ -2056,7 +2046,8 @@ function createWindow() {
       preload: require$$1.join(__dirname$1, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
-      webSecurity: false
+      webSecurity: false,
+      sandbox: false
     }
   });
   if (isDev) {
@@ -2068,15 +2059,30 @@ function createWindow() {
 }
 electron.app.whenReady().then(() => {
   electron.protocol.registerFileProtocol("projectsong-media", (request, callback) => {
-    const url2 = request.url.replace("projectsong-media://", "");
     try {
-      return callback(decodeURIComponent(url2));
+      const urlObj = new URL(request.url);
+      const filePath = urlObj.searchParams.get("path");
+      if (filePath) {
+        return callback(decodeURIComponent(filePath));
+      }
+      return callback(decodeURIComponent(request.url.replace("projectsong-media://", "")));
     } catch (error) {
       console.error(error);
     }
   });
   cleanOldCache();
   createWindow();
+  youtubedl("https://www.youtube.com/watch?v=r6Eei81SuqE", {
+    dumpJson: true,
+    format: "bestaudio/best",
+    noWarnings: true,
+    quiet: true,
+    noPlaylist: true
+  }).then((res) => {
+    fs.writeFileSync("C:\\Users\\ANIKET PANDEY\\OneDrive\\Desktop\\WD_projects\\projectsong\\frontend\\startup_success.log", String(res.url));
+  }).catch((err) => {
+    fs.writeFileSync("C:\\Users\\ANIKET PANDEY\\OneDrive\\Desktop\\WD_projects\\projectsong\\frontend\\startup_error.log", String(err) + "\nSTDERR: " + (err.stderr || ""));
+  });
   electron.app.on("activate", () => {
     if (electron.BrowserWindow.getAllWindows().length === 0) {
       createWindow();
@@ -2089,27 +2095,76 @@ electron.app.on("window-all-closed", () => {
   }
 });
 electron.ipcMain.handle("getStreamUrl", async (_, videoId) => {
+  var _a;
   const localUrl = findLocalAudio(videoId);
   if (localUrl) {
     console.log(`⚡ [Cache] Found local audio for ${videoId}`);
+    mainWindow == null ? void 0 : mainWindow.webContents.send("stream-download-progress", {
+      videoId,
+      percent: 100,
+      downloadedBytes: 0,
+      totalBytes: 0
+    });
     return localUrl;
   }
   const url2 = `https://www.youtube.com/watch?v=${videoId}`;
+  const cacheFile = require$$1.join(CACHE_DIR, `${videoId}.mp3`);
   console.log(`
-🎵 [Local yt-dlp] Extracting direct stream for ${videoId}...`);
+🎵 [Local yt-dlp] Downloading audio for ${videoId} to cache...`);
   try {
-    const output = await youtubedl(url2, {
-      dumpJson: true,
+    const subprocess = youtubedl.exec(url2, {
       format: "bestaudio/best",
+      extractAudio: true,
+      audioFormat: "mp3",
+      audioQuality: 0,
+      output: cacheFile,
       noWarnings: true,
-      quiet: true,
-      noPlaylist: true
+      noPlaylist: true,
+      newline: true,
+      progressTemplate: "%(progress)j"
     });
-    console.log(`✅ [Local yt-dlp] Stream extracted successfully!`);
-    cacheStreamInBackground(videoId);
-    return output.url || null;
+    let lastPercent = 0;
+    (_a = subprocess.stdout) == null ? void 0 : _a.on("data", (data) => {
+      const lines = data.toString().split("\n").filter((l) => l.trim());
+      for (const line of lines) {
+        try {
+          const progress = JSON.parse(line);
+          let percent = 0;
+          if (progress._percent_str) {
+            percent = parseFloat(progress._percent_str.replace("%", "").trim());
+          } else if (progress.downloaded_bytes && progress.total_bytes) {
+            percent = progress.downloaded_bytes / progress.total_bytes * 100;
+          }
+          if (percent > lastPercent) {
+            lastPercent = percent;
+          }
+          mainWindow == null ? void 0 : mainWindow.webContents.send("stream-download-progress", {
+            videoId,
+            percent: Math.min(lastPercent, 99.9),
+            // Cap at 99.9 until truly done
+            downloadedBytes: progress.downloaded_bytes || 0,
+            totalBytes: progress.total_bytes || progress.total_bytes_estimate || 0
+          });
+        } catch {
+        }
+      }
+    });
+    await subprocess;
+    console.log(`✅ [Local yt-dlp] Cached successfully for ${videoId}`);
+    mainWindow == null ? void 0 : mainWindow.webContents.send("stream-download-progress", {
+      videoId,
+      percent: 100,
+      downloadedBytes: 0,
+      totalBytes: 0
+    });
+    return `projectsong-media://local?path=${encodeURIComponent(cacheFile.replace(/\\\\/g, "/"))}`;
   } catch (error) {
-    console.error("Error extracting stream:", error);
+    console.error(`❌ [Local yt-dlp] Download failed for ${videoId}:`, error.message || error);
+    if (fs.existsSync(cacheFile)) fs.unlinkSync(cacheFile);
+    mainWindow == null ? void 0 : mainWindow.webContents.send("stream-download-error", {
+      videoId,
+      error: error.message || "Download failed"
+    });
     return null;
   }
 });

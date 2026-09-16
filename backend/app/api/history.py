@@ -13,8 +13,21 @@ from app.services.history_service import (
 )
 from app.api.deps import get_current_user
 from app.models.models import User
+from app.schemas.download import DownloadRequest
+from app.services.track_service import upsert_track, upsert_user_track_interaction
 
 router = APIRouter(prefix="/history", tags=["history"])
+
+@router.post("/downloads")
+async def sync_download_history(
+    request: DownloadRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await upsert_track(db, request)
+    await upsert_user_track_interaction(db, user.id, request.video_id, is_downloaded=True)
+    await db.commit()
+    return {"status": "synced"}
 
 
 @router.get("/downloads", response_model=list[DownloadHistoryItem])

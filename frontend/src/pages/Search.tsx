@@ -64,7 +64,7 @@ export function Search() {
     gcTime:   1000 * 60 * 60 * 2,
   })
 
-  const handleSubmit = useCallback(() => {
+  const handleSubmit = useCallback(async () => {
     const q = localValue.trim()
     if (!q) return
     setSubmittedQuery(q)

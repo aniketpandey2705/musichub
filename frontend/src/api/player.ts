@@ -1,4 +1,4 @@
-import { apiClient } from './client'
+import { apiClient, baseURL } from './client'
 
 export interface PlayRequest {
   video_id: string
@@ -22,27 +22,13 @@ export interface PlayStatusResponse {
   created_at: string | null
 }
 
-import { addPlayHistoryItem } from './history'
-
 export async function startPlay(request: PlayRequest): Promise<PlayStatusResponse> {
-  await addPlayHistoryItem(request)
-  return {
-    id: crypto.randomUUID(),
-    video_id: request.video_id,
-    title: request.title,
-    channel: request.channel,
-    thumbnail_url: request.thumbnail_url,
-    duration: request.duration,
-    session_date: new Date().toISOString(),
-    status: 'playing',
-    progress: 0,
-    error_message: null,
-    created_at: new Date().toISOString()
-  }
+  const { data } = await apiClient.post<PlayStatusResponse>('/player', request)
+  return data
 }
 
 export function getProxyStreamUrl(videoId: string): string {
-  return `/api/v1/player/stream/${videoId}`
+  return `${baseURL}/player/stream/${videoId}`
 }
 
 export async function getLyrics(videoId: string, title: string = '', artist: string = ''): Promise<{ lyrics: string | null; synced: any[] | null }> {

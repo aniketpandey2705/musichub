@@ -108,3 +108,15 @@ from app.models.models import User
 @router.get("/me")
 async def get_me(user: User = Depends(get_current_user)):
     return {"id": str(user.id), "email": "user@supabase"}
+
+@router.delete("/me")
+async def delete_account(response: Response, user: User = Depends(get_current_user)):
+    try:
+        if settings.SUPABASE_SERVICE_ROLE_KEY:
+            admin_client = create_client(settings.SUPABASE_URL, settings.SUPABASE_SERVICE_ROLE_KEY)
+            admin_client.auth.admin.delete_user(str(user.id))
+    except Exception as e:
+        logger.error(f"[AUTH] Failed to delete user from Supabase: {e}")
+        
+    response.delete_cookie("session_token", secure=True, samesite="none")
+    return {"message": "Account deleted successfully"}

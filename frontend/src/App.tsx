@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Layout } from '@/components/Layout'
 import { Home } from '@/pages/Home'
 import { Search } from '@/pages/Search'
@@ -22,7 +22,7 @@ export default function App() {
   }, [checkSession])
 
   return (
-    <BrowserRouter>
+    <HashRouter>
       <Routes>
         <Route path="/login"  element={<Login />} />
         <Route path="/signup" element={<Signup />} />
@@ -39,13 +39,13 @@ export default function App() {
                 <Route path="/downloads" element={<Downloads />} />
                 <Route path="/history"   element={<History />} />
                 <Route path="/settings"  element={<Settings />} />
-                {/* Legacy redirect — old "/" was search, now "/" is Home */}
+                {/* Legacy redirect - old "/" was search, now "/" is Home */}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Layout>
           </ProtectedRoute>
         } />
       </Routes>
-    </BrowserRouter>
+    </HashRouter>
   )
 }

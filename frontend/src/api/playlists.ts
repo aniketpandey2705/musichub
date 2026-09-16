@@ -1,4 +1,4 @@
-import { useLibraryStore } from '@/stores/libraryStore'
+import { apiClient } from './client'
 
 export interface PlaylistSong {
   id: string
@@ -15,52 +15,39 @@ export interface Playlist {
   songs: PlaylistSong[]
 }
 
-// Convert LibraryStore Playlist to API Playlist
-function mapPlaylist(p: any): Playlist {
-  return {
-    id: p.id,
-    title: p.name,
-    songs: p.tracks.map((t: any) => ({ ...t, id: t.video_id }))
-  }
-}
-
 export async function createPlaylist(title: string): Promise<Playlist> {
-  useLibraryStore.getState().createPlaylist(title)
-  const p = useLibraryStore.getState().playlists[0]
-  return mapPlaylist(p)
+  const { data } = await apiClient.post<Playlist>('/playlists', { title })
+  return data
 }
 
 export async function getPlaylists(): Promise<Playlist[]> {
-  return useLibraryStore.getState().playlists.map(mapPlaylist)
+  const { data } = await apiClient.get<Playlist[]>('/playlists')
+  return data
 }
 
 export async function getPlaylist(id: string): Promise<Playlist> {
-  const p = useLibraryStore.getState().playlists.find((x) => x.id === id)
-  if (!p) throw new Error('Playlist not found')
-  return mapPlaylist(p)
+  const { data } = await apiClient.get<Playlist>(`/playlists/${id}`)
+  return data
 }
 
 export async function updatePlaylist(id: string, title: string): Promise<Playlist> {
-  // Not natively supported in libraryStore yet, let's just ignore for now as it's rarely used
-  const p = useLibraryStore.getState().playlists.find((x) => x.id === id)
-  if (!p) throw new Error('Playlist not found')
-  return mapPlaylist(p)
+  const { data } = await apiClient.put<Playlist>(`/playlists/${id}`, { title })
+  return data
 }
 
 export async function deletePlaylist(id: string): Promise<void> {
-  useLibraryStore.getState().deletePlaylist(id)
+  await apiClient.delete(`/playlists/${id}`)
 }
 
 export async function addSongToPlaylist(playlistId: string, song: Omit<PlaylistSong, 'id'>): Promise<PlaylistSong> {
-  useLibraryStore.getState().addToPlaylist(playlistId, song as any)
-  return { ...song, id: song.video_id }
+  const { data } = await apiClient.post<PlaylistSong>(`/playlists/${playlistId}/songs`, song)
+  return data
 }
 
 export async function removeSongFromPlaylist(playlistId: string, songId: string): Promise<void> {
-  useLibraryStore.getState().removeFromPlaylist(playlistId, songId)
+  await apiClient.delete(`/playlists/${playlistId}/songs/${songId}`)
 }
 
 export async function reorderPlaylistSongs(playlistId: string, songIds: string[]): Promise<void> {
-  // Complex reorder from IDs not natively matched by reorderPlaylist(id, from, to)
-  // we'll leave it as a no-op or rewrite it if used heavily
+  await apiClient.put(`/playlists/${playlistId}/songs/reorder`, { song_ids: songIds })
 }
