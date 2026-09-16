@@ -88,6 +88,15 @@ async def plays_history(
 ):
     return await get_play_history(db, user.id, limit=limit, offset=offset)
 
+@router.get("/top")
+async def top_listening(
+    limit: int = Query(20, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.history_service import get_top_listening
+    return await get_top_listening(db, user.id, limit=limit)
+
 @router.delete("/plays")
 async def clear_plays(
     user: User = Depends(get_current_user),

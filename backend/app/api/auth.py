@@ -110,6 +110,24 @@ from app.models.models import User
 async def get_me(user: User = Depends(get_current_user)):
     return {"id": str(user.id), "email": "user@supabase"}
 
+from sqlalchemy.orm import Session
+from app.api.deps import get_db
+from app.models.models import UserTrackInteraction, PlayEvent, Playlist, SearchHistory
+
+@router.delete("/me/data")
+async def reset_user_data(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    try:
+        db.query(UserTrackInteraction).filter(UserTrackInteraction.user_id == user.id).delete()
+        db.query(PlayEvent).filter(PlayEvent.user_id == user.id).delete()
+        db.query(Playlist).filter(Playlist.user_id == user.id).delete()
+        db.query(SearchHistory).filter(SearchHistory.user_id == user.id).delete()
+        db.commit()
+        return {"message": "All user data reset successfully"}
+    except Exception as e:
+        db.rollback()
+        logger.error(f"[AUTH] Failed to reset data for user {user.id}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to reset user data")
+
 @router.delete("/me")
 async def delete_account(response: Response, user: User = Depends(get_current_user)):
     try:

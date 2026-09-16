@@ -1,4 +1,4 @@
-from sqlalchemy import delete, desc, select, update
+from sqlalchemy import delete, desc, select, update, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Any, Dict, List
 
@@ -80,10 +80,10 @@ async def get_play_history(
     db: AsyncSession, user_id: int, limit: int = 50, offset: int = 0
 ):
     stmt = (
-        select(PlayEvent, Track)
-        .join(Track, PlayEvent.track_id == Track.id)
-        .where(PlayEvent.user_id == user_id)
-        .order_by(desc(PlayEvent.played_at))
+        select(UserTrackInteraction, Track)
+        .join(Track, UserTrackInteraction.track_id == Track.id)
+        .where(UserTrackInteraction.user_id == user_id, UserTrackInteraction.last_played_at.isnot(None))
+        .order_by(desc(UserTrackInteraction.last_played_at))
         .limit(limit)
         .offset(offset)
     )
@@ -92,16 +92,42 @@ async def get_play_history(
     
     return [
         {
-            "id": event.id,
+            "id": track.id,
             "video_id": track.id,
             "title": track.title,
             "channel": track.channel,
             "thumbnail_url": track.thumbnail_url,
             "duration": track.duration,
-            "played_at": event.played_at,
-            "context": event.context
+            "played_at": inter.last_played_at,
+            "context": "app"
         }
-        for event, track in rows
+        for inter, track in rows
+    ]
+
+async def get_top_listening(
+    db: AsyncSession, user_id: int, limit: int = 20
+):
+    stmt = (
+        select(Track, func.count(PlayEvent.id).label('play_count'))
+        .join(PlayEvent, Track.id == PlayEvent.track_id)
+        .where(PlayEvent.user_id == user_id)
+        .group_by(Track.id)
+        .order_by(desc('play_count'))
+        .limit(limit)
+    )
+    result = await db.execute(stmt)
+    rows = result.all()
+    
+    return [
+        {
+            "video_id": track.id,
+            "title": track.title,
+            "channel": track.channel,
+            "thumbnail_url": track.thumbnail_url,
+            "duration": track.duration,
+            "play_count": play_count
+        }
+        for track, play_count in rows
     ]
 
 async def clear_play_history(db: AsyncSession, user_id: int) -> int:
