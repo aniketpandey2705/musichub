@@ -1,8 +1,9 @@
 import asyncio
+import shutil
 from fastapi import APIRouter, Depends, HTTPException, status, Response
 from pydantic import BaseModel
 from supabase import create_client, Client
-from app.config import settings
+from app.config import settings, DOWNLOADS_PATH
 
 router = APIRouter()
 
@@ -117,6 +118,15 @@ async def delete_account(response: Response, user: User = Depends(get_current_us
             admin_client.auth.admin.delete_user(str(user.id))
     except Exception as e:
         logger.error(f"[AUTH] Failed to delete user from Supabase: {e}")
+        
+    try:
+        for item in DOWNLOADS_PATH.glob("*"):
+            if item.is_file():
+                item.unlink(missing_ok=True)
+            elif item.is_dir():
+                shutil.rmtree(item)
+    except Exception as e:
+        logger.error(f"[AUTH] Error wiping downloaded files: {e}")
         
     response.delete_cookie("session_token", secure=True, samesite="none")
     return {"message": "Account deleted successfully"}

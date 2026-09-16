@@ -1,7 +1,10 @@
+import shutil
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
+from app.config import DOWNLOADS_PATH
+from app.utils.logger import logger
 from app.schemas.download import DownloadHistoryItem
 from app.services.history_service import (
     clear_download_history,
@@ -46,6 +49,16 @@ async def clear_downloads(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     count = await clear_download_history(db, user.id)
+    
+    try:
+        for item in DOWNLOADS_PATH.glob("*"):
+            if item.is_file():
+                item.unlink(missing_ok=True)
+            elif item.is_dir():
+                shutil.rmtree(item)
+    except Exception as e:
+        logger.error(f"[HISTORY] Error wiping downloaded files: {e}")
+        
     return {"cleared": count}
 
 
