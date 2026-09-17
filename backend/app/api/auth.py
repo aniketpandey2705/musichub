@@ -119,7 +119,6 @@ from app.models.models import UserTrackInteraction, PlayEvent, Playlist, SearchH
 async def reset_user_data(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     try:
         await db.execute(delete(UserTrackInteraction).where(UserTrackInteraction.user_id == user.id))
-        await db.execute(delete(PlayEvent).where(PlayEvent.user_id == user.id))
         await db.execute(delete(Playlist).where(Playlist.user_id == user.id))
         await db.execute(delete(SearchHistory).where(SearchHistory.user_id == user.id))
         await db.commit()
