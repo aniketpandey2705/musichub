@@ -82,7 +82,7 @@ async def import_playlist(
                 return
         
         if tracks:
-            yield f"data: {json.dumps({'type': 'saving', 'message': 'Saving playlist\u2026'})}\n\n"
+            yield f"data: {json.dumps({'type': 'saving', 'message': 'Saving playlist...'})}\n\n"
             
             pl_id = str(uuid.uuid4())
             from app.models.models import Playlist as PlaylistModel, PlaylistTrack
