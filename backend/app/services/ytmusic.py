@@ -123,13 +123,32 @@ def _extract_best_thumbnail(thumbnails: list[dict]) -> str:
     # For googleusercontent, stripping =w can cause 404s. Instead we force high-res square.
     if "googleusercontent.com" in url and "=w" in url:
         base = url.split("=w")[0]
-        return f"{base}=w544-h544-l90-rj"
+        return f"{base}=w226-h226-l90-rj"
         
     # For ytimg, stripping =w might be safe, but let's just use what API provides
     if "=w" in url and "-h" in url and "ytimg.com" in url:
         url = url.split("=w")[0]
         
     return url
+
+from functools import lru_cache
+import threading
+
+_artist_search_semaphore = threading.Semaphore(3)
+
+@lru_cache(maxsize=200)
+def get_artist_thumbnail(artist_name: str) -> str | None:
+    """Fetch the thumbnail of an artist from YTMusic."""
+    try:
+        with _artist_search_semaphore:
+            client = get_ytmusic_client()
+            results = client.search(artist_name, filter="artists", limit=1)
+            if results and len(results) > 0:
+                thumbnails = results[0].get("thumbnails", [])
+                return _extract_best_thumbnail(thumbnails)
+    except Exception as e:
+        logger.warning(f"Failed to fetch artist thumbnail for {artist_name}: {e}")
+    return None
 
 
 def search_ytmusic_songs(query: str, limit: int = 20) -> list[dict]:

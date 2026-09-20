@@ -130,6 +130,35 @@ async def get_top_listening(
         for track, play_count in rows
     ]
 
+async def get_top_artists(
+    db: AsyncSession, user_id: int, limit: int = 10
+):
+    """Get the top artists based on play count."""
+    stmt = (
+        select(
+            Track.channel, 
+            func.count(PlayEvent.id).label('play_count'),
+            # Get the thumbnail of the most played track by this artist as the artist image
+            func.max(Track.thumbnail_url).label('thumbnail_url')
+        )
+        .join(PlayEvent, Track.id == PlayEvent.track_id)
+        .where(PlayEvent.user_id == user_id)
+        .group_by(Track.channel)
+        .order_by(desc('play_count'))
+        .limit(limit)
+    )
+    result = await db.execute(stmt)
+    rows = result.all()
+    
+    return [
+        {
+            "artist": channel,
+            "play_count": play_count,
+            "thumbnail_url": thumbnail_url
+        }
+        for channel, play_count, thumbnail_url in rows
+    ]
+
 async def clear_play_history(db: AsyncSession, user_id: int) -> int:
     result = await db.execute(delete(PlayEvent).where(PlayEvent.user_id == user_id))
     await db.commit()

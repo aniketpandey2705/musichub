@@ -97,6 +97,30 @@ async def top_listening(
     from app.services.history_service import get_top_listening
     return await get_top_listening(db, user.id, limit=limit)
 
+@router.get("/top-artists")
+async def top_artists(
+    limit: int = Query(10, ge=1, le=50),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.history_service import get_top_artists
+    return await get_top_artists(db, user.id, limit=limit)
+
+@router.get("/artist-thumbnail/{artist_name}")
+async def get_artist_thumbnail_endpoint(
+    artist_name: str
+):
+    from app.services.ytmusic import get_artist_thumbnail
+    import asyncio
+    
+    # Run the synchronous YTMusic call in a threadpool
+    loop = asyncio.get_running_loop()
+    thumbnail_url = await loop.run_in_executor(None, get_artist_thumbnail, artist_name)
+    
+    if thumbnail_url:
+        return {"url": thumbnail_url}
+    return {"url": None}
+
 @router.delete("/plays")
 async def clear_plays(
     user: User = Depends(get_current_user),

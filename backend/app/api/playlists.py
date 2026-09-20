@@ -1,6 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Dict, Any
+import json
+import uuid
 
 from app.database import get_db
 from app.api.deps import get_current_user
@@ -10,6 +13,8 @@ from app.services.playlist_service import (
     add_song, remove_song, reorder_songs
 )
 from pydantic import BaseModel
+from app.services.import_service import detect_source, import_youtube_playlist, import_spotify_playlist
+from app.services.track_service import upsert_track
 
 router = APIRouter(prefix="/playlists", tags=["playlists"])
 
@@ -41,6 +46,74 @@ async def list_all(
     db: AsyncSession = Depends(get_db)
 ):
     return await get_playlists(db, user.id)
+
+class ImportRequest(BaseModel):
+    url: str
+
+@router.post("/import")
+async def import_playlist(
+    req: ImportRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Import a playlist from YouTube Music or Spotify.
+    Returns Server-Sent Events with real-time progress.
+    """
+    try:
+        source, playlist_id = detect_source(req.url)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+    async def event_stream():
+        gen = import_youtube_playlist(playlist_id) if source == "youtube" else import_spotify_playlist(playlist_id)
+        
+        playlist_title = "Imported Playlist"
+        tracks = []
+        
+        async for event in gen:
+            yield f"data: {json.dumps(event)}\n\n"
+            
+            if event["type"] == "info":
+                playlist_title = event.get("title", playlist_title)
+            elif event["type"] == "done":
+                tracks = event.get("tracks", [])
+            elif event["type"] == "error":
+                return
+        
+        if tracks:
+            yield f"data: {json.dumps({'type': 'saving', 'message': 'Saving playlist\u2026'})}\n\n"
+            
+            pl_id = str(uuid.uuid4())
+            from app.models.models import Playlist as PlaylistModel, PlaylistTrack
+            pl = PlaylistModel(id=pl_id, user_id=user.id, title=playlist_title)
+            db.add(pl)
+            await db.flush()
+            
+            for i, track in enumerate(tracks):
+                await upsert_track(db, track)
+                pt = PlaylistTrack(
+                    id=str(uuid.uuid4()),
+                    playlist_id=pl_id,
+                    track_id=track["video_id"],
+                    sort_order=i
+                )
+                db.add(pt)
+            
+            await db.commit()
+            
+            yield f"data: {json.dumps({'type': 'complete', 'playlist_id': pl_id, 'title': playlist_title, 'matched': len(tracks)})}\n\n"
+        else:
+            yield f"data: {json.dumps({'type': 'error', 'message': 'No tracks could be matched.'})}\n\n"
+    
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        }
+    )
 
 @router.get("/{playlist_id}", response_model=Dict[str, Any])
 async def get_single(

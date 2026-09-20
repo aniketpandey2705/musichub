@@ -46,6 +46,9 @@ def _verify_token(token: str) -> uuid.UUID:
         raise ValueError("Invalid token")
 
 import asyncio
+from collections import defaultdict
+
+_token_locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 async def get_current_user(
     request: Request,
@@ -57,14 +60,22 @@ async def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Not authenticated"
         )
-    try:
-        user_id = await asyncio.wait_for(
-            asyncio.to_thread(_verify_token, token),
-            timeout=5.0
-        )
-    except (ValueError, asyncio.TimeoutError):
-        raise HTTPException(status_code=401, detail="Invalid token or authentication timeout")
-    
+        
+    lock = _token_locks[token]
+    async with lock:
+        try:
+            user_id = await asyncio.wait_for(
+                asyncio.to_thread(_verify_token, token),
+                timeout=5.0
+            )
+        except (ValueError, asyncio.TimeoutError):
+            raise HTTPException(status_code=401, detail="Invalid token or authentication timeout")
+            
+    # Cleanup lock map to prevent memory leaks if many unique tokens
+    if token in _token_locks and not lock.locked():
+        if len(_token_locks) > 1000:
+            _token_locks.clear()
+            
     return User(id=user_id)
 
 async def get_optional_user(
@@ -74,12 +85,20 @@ async def get_optional_user(
     token = _extract_token(request)
     if not token:
         return None
-    try:
-        user_id = await asyncio.wait_for(
-            asyncio.to_thread(_verify_token, token),
-            timeout=5.0
-        )
-        return User(id=user_id)
-    except (ValueError, asyncio.TimeoutError):
-        return None
+        
+    lock = _token_locks[token]
+    async with lock:
+        try:
+            user_id = await asyncio.wait_for(
+                asyncio.to_thread(_verify_token, token),
+                timeout=5.0
+            )
+            
+            if token in _token_locks and not lock.locked():
+                if len(_token_locks) > 1000:
+                    _token_locks.clear()
+                    
+            return User(id=user_id)
+        except (ValueError, asyncio.TimeoutError):
+            return None
 
