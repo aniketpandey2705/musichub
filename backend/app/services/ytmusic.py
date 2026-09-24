@@ -212,6 +212,65 @@ def search_ytmusic_songs(query: str, limit: int = 20) -> list[dict]:
 
     return results
 
+def recommend_ytmusic_songs(video_id: str, limit: int = 20) -> list[dict]:
+    """Fetch similar songs (radio) based on a video_id."""
+    raw_results = []
+    try:
+        client = get_ytmusic_client()
+        res = client.get_watch_playlist(videoId=video_id, limit=limit+5)
+        raw_results = res.get("tracks", [])
+    except Exception as exc:
+        logger.warning(f"Authenticated YTMusic recommend failed ({exc}). Retrying with unauthenticated YTMusic client.")
+        try:
+            fallback_client = YTMusic()
+            res = fallback_client.get_watch_playlist(videoId=video_id, limit=limit+5)
+            raw_results = res.get("tracks", [])
+        except Exception as fallback_exc:
+            raise classify_ytmusic_error(exc) from fallback_exc
+
+    results = []
+    for item in raw_results:
+        try:
+            vid = item.get("videoId")
+            if not vid:
+                continue
+
+            artists_list = item.get("artists") or []
+            artist_name = ", ".join(a.get("name", "") for a in artists_list if a.get("name"))
+            if not artist_name:
+                artist_name = item.get("byline") or "Unknown Artist"
+
+            album_info = item.get("album") or {}
+            album_name = album_info.get("name") if isinstance(album_info, dict) else None
+
+            thumbnails = item.get("thumbnails") or []
+            thumbnail_url = _extract_best_thumbnail(thumbnails)
+            if not thumbnail_url:
+                thumbnail_url = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+
+            duration_sec = _parse_duration_seconds(item.get("length"))
+            if duration_sec is None:
+                duration_sec = 0
+
+            results.append({
+                "id": vid,
+                "title": item.get("title") or "Unknown Title",
+                "channel": artist_name,
+                "artist_name": artist_name,
+                "album_name": album_name,
+                "thumbnail_url": thumbnail_url,
+                "thumbnails": [{"url": thumbnail_url}],
+                "duration": int(duration_sec or 0),
+                "view_count": None,
+                "upload_date": None,
+                "webpage_url": f"https://youtube.com/watch?v={vid}",
+            })
+        except Exception as parse_exc:
+            logger.warning(f"Error parsing YTMusic recommend result item: {parse_exc}")
+            
+    # Exclude exact seed track
+    results = [r for r in results if r["id"] != video_id]
+    return results[:limit]
 
 def _clean_track_title(title: str) -> str:
     """Clean track title by stripping YouTube metadata junk."""

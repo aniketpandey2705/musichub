@@ -33,7 +33,6 @@ async def search_youtube(
 from app.services.ytmusic import search_ytmusic_songs
 
 @router.get("/featured-mix")
-
 async def get_featured_mix():
     """Fetch curated recommended playlist tracks for the Featured Mix home section."""
     try:
@@ -49,4 +48,16 @@ async def get_featured_mix():
             "subtitle": "Curated top charts & trending discoveries",
             "tracks": [],
         }
+
+
+from app.services.ytmusic import recommend_ytmusic_songs
+
+@router.get("/recommend")
+async def get_recommendations(video_id: str = Query(..., min_length=1), limit: int = Query(20, ge=1, le=50)):
+    """Fetch recommendations (similar songs) using YTMusic's radio feature."""
+    try:
+        results = recommend_ytmusic_songs(video_id, limit=limit)
+        return {"tracks": results}
+    except Exception as e:
+        return {"tracks": []}
 
