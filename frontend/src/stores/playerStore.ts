@@ -83,6 +83,11 @@ if (!(window as any).__APP_AUDIO__) {
 }
 export const audio = globalAudio
 
+/** Read current playback time directly from audio — no React re-render */
+export function getCurrentTime(): number {
+  return audio.currentTime
+}
+
 export type TrackStatus = 'loading' | 'ready' | 'error'
 export type RepeatMode = 'none' | 'one' | 'all'
 export type ContextType = 'none' | 'playlist' | 'liked' | 'album' | 'search' | 'artist'
@@ -172,7 +177,9 @@ interface PlayerStore {
   playContext: (type: ContextType, id: string | null, tracks: PlayRequest[]) => void
   playTrack: (song: PlayRequest) => Promise<void>
   addToQueue: (song: PlayRequest) => Promise<void>
+  addTracksToQueue: (songs: PlayRequest[]) => void
   insertNext: (song: PlayRequest) => Promise<void>
+  jumpTo: (source: 'userQueue' | 'context', index: number) => void
   
   removeUserQueueItem: (i: number) => void
   removeContextTrack: (tempId: string) => void
@@ -191,6 +198,7 @@ interface PlayerStore {
   openFullPlayer: () => void
   closeFullPlayer: () => void
   retryStream: () => void
+  preloadNextTrack: () => Promise<void>
 
   _play: (track: Track, recordHistory?: boolean) => Promise<void>
 }
@@ -245,6 +253,42 @@ export const usePlayerStore = create<PlayerStore>()(
 
       setCurrentTime: (t) => set({ currentTime: t }),
       setIsPlaying: (v) => set({ isPlaying: v }),
+
+      preloadNextTrack: async () => {
+        const { userQueue, context, repeat } = get()
+        let nextTrack: Track | null = null
+        
+        if (userQueue.length > 0) {
+          nextTrack = userQueue[0]
+        } else {
+          const nextIndex = context.index + 1
+          if (nextIndex < context.tracks.length) {
+            nextTrack = context.tracks[nextIndex]
+          } else if (repeat === 'all' && context.tracks.length > 0) {
+            nextTrack = context.tracks[0]
+          }
+        }
+
+        if (!nextTrack) return
+        
+        try {
+          const cached = await getCachedAudio(nextTrack.video_id)
+          if (cached) return
+
+          let streamUrl: string | null = null
+          if (window.electronAPI) {
+            streamUrl = await window.electronAPI.getStreamUrl(nextTrack.video_id)
+          } else {
+            streamUrl = nextTrack.audioUrl
+          }
+          
+          if (streamUrl) {
+             await cacheAudio(nextTrack.video_id, streamUrl)
+          }
+        } catch (e) {
+          console.error("Failed to preload next track:", e)
+        }
+      },
 
       _play: async (track: Track, recordHistory: boolean = false) => {
         audio.pause()
@@ -330,6 +374,9 @@ export const usePlayerStore = create<PlayerStore>()(
             console.error("Failed to record play history", err)
           }
         }
+        
+        // Trigger preload of the next track
+        get().preloadNextTrack()
       },
 
       onTrackEnded: () => {
@@ -374,6 +421,8 @@ export const usePlayerStore = create<PlayerStore>()(
         set((s) => ({ userQueue: [...s.userQueue, track] }))
         if (!get().activeTrack) {
           get().playNext()
+        } else {
+          get().preloadNextTrack()
         }
         try {
           const resp = await startPlay(song)
@@ -383,11 +432,23 @@ export const usePlayerStore = create<PlayerStore>()(
         } catch(e) {}
       },
 
+      addTracksToQueue: (songs) => {
+        const tracks = songs.map(createTrack)
+        set((s) => ({ userQueue: [...s.userQueue, ...tracks] }))
+        if (!get().activeTrack) {
+          get().playNext()
+        } else {
+          get().preloadNextTrack()
+        }
+      },
+
       insertNext: async (song) => {
         const track = createTrack(song)
         set((s) => ({ userQueue: [track, ...s.userQueue] }))
         if (!get().activeTrack) {
           get().playNext()
+        } else {
+          get().preloadNextTrack()
         }
         try {
           const resp = await startPlay(song)
@@ -395,6 +456,39 @@ export const usePlayerStore = create<PlayerStore>()(
              userQueue: s.userQueue.map(t => t.tempId === track.tempId ? { ...t, playId: resp.id } : t)
           }))
         } catch(e) {}
+      },
+
+      jumpTo: (source, index) => {
+        const state = get()
+        let nextTrack: Track | undefined
+        
+        let newHistory = state.activeTrack ? [...state.history, state.activeTrack] : [...state.history]
+        let newUserQueue = [...state.userQueue]
+        let newContext = { ...state.context }
+        
+        if (source === 'userQueue') {
+          nextTrack = state.userQueue[index]
+          if (nextTrack) {
+            // Simply pluck the track out. The rest of the queue stays exactly as is.
+            newUserQueue.splice(index, 1)
+          }
+        } else if (source === 'context') {
+          const actualIndex = state.context.index + 1 + index
+          nextTrack = state.context.tracks[actualIndex]
+          if (nextTrack) {
+            // Just advance the context index. Do not clear the userQueue!
+            newContext.index = actualIndex
+          }
+        }
+
+        if (nextTrack) {
+          set({
+            history: newHistory,
+            userQueue: newUserQueue,
+            context: newContext
+          })
+          get()._play(nextTrack, true)
+        }
       },
 
       playNext: () => {
@@ -408,17 +502,17 @@ export const usePlayerStore = create<PlayerStore>()(
         if (userQueue.length > 0) {
           const next = userQueue[0]
           set({ userQueue: userQueue.slice(1), history: nextHistory })
-          get()._play(next)
+          get()._play(next, true)
           return
         }
 
         const nextIndex = context.index + 1
         if (nextIndex < context.tracks.length) {
           set({ context: { ...context, index: nextIndex }, history: nextHistory })
-          get()._play(context.tracks[nextIndex])
+          get()._play(context.tracks[nextIndex], true)
         } else if (repeat === 'all' && context.tracks.length > 0) {
           set({ context: { ...context, index: 0 }, history: nextHistory })
-          get()._play(context.tracks[0])
+          get()._play(context.tracks[0], true)
         } else {
           set({ isPlaying: false, activeTrack: null, history: nextHistory })
           audio.pause()
@@ -456,7 +550,7 @@ export const usePlayerStore = create<PlayerStore>()(
           context: { ...context, index: newContextIndex }
         })
         
-        get()._play(prev)
+        get()._play(prev, true)
       },
 
       togglePlayPause: async () => {
@@ -537,12 +631,17 @@ export const usePlayerStore = create<PlayerStore>()(
             }
           }
         })
+        get().preloadNextTrack()
       },
 
-      cycleRepeat: () => set((s) => ({ repeat: s.repeat === 'none' ? 'all' : s.repeat === 'all' ? 'one' : 'none' })),
+      cycleRepeat: () => {
+        set((s) => ({ repeat: s.repeat === 'none' ? 'all' : s.repeat === 'all' ? 'one' : 'none' }))
+        get().preloadNextTrack()
+      },
       
       removeUserQueueItem: (i) => {
         set((s) => ({ userQueue: s.userQueue.filter((_, idx) => idx !== i) }))
+        get().preloadNextTrack()
       },
       
       removeContextTrack: (tempId) => {
@@ -560,9 +659,13 @@ export const usePlayerStore = create<PlayerStore>()(
             
             return { context: { ...s.context, tracks: newTracks, index: newIndex } }
          })
+         get().preloadNextTrack()
       },
       
-      clearUserQueue: () => set({ userQueue: [] }),
+      clearUserQueue: () => {
+        set({ userQueue: [] })
+        get().preloadNextTrack()
+      },
       
       toggleQueue: () => set((s) => ({ isQueueOpen: !s.isQueueOpen })),
       

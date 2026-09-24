@@ -14,6 +14,9 @@ interface Window {
   electronAPI: {
     getStreamUrl: (videoId: string) => Promise<string | null>
     downloadAudio: (videoId: string, title: string) => Promise<{ success: boolean; error?: string }>
+    cacheImage: (videoId: string, url: string) => Promise<void>
+    getCachedImage: (videoId: string) => Promise<string | null>
+    clearAllLocalData: () => Promise<{ success: boolean; error?: string }>
     onStreamProgress: (callback: (data: StreamProgressData) => void) => any
     onStreamError: (callback: (data: StreamErrorData) => void) => any
     removeStreamListeners: () => void

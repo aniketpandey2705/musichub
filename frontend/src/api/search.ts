@@ -52,3 +52,10 @@ export async function getFeaturedMix(): Promise<{ title: string; subtitle: strin
   const { data } = await apiClient.get<{ title: string; subtitle: string; tracks: any[] }>('/search/featured-mix')
   return data
 }
+
+export async function getRecommendations(videoId: string, limit = 20): Promise<{ tracks: any[] }> {
+  const { data } = await apiClient.get<{ tracks: any[] }>('/search/recommend', {
+    params: { video_id: videoId, limit }
+  })
+  return data
+}

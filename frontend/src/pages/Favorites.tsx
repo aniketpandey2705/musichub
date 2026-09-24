@@ -41,7 +41,7 @@ export function Favorites() {
           <button
             onClick={handlePlayAll}
             className="flex items-center gap-1.5 rounded-pill px-4 py-2 text-xs font-bold btn-press"
-            style={{ background: '#FA243C', color: '#FFFFFF', boxShadow: '0 0 12px rgba(250,36,60,0.35)' }}
+            style={{ background: '#FF2D55', color: '#FFFFFF', boxShadow: '0 0 12px rgba(255,45,85,0.35)' }}
           >
             <Play className="h-3.5 w-3.5 fill-current" />
             Play All

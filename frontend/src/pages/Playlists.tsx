@@ -1,30 +1,71 @@
 import { useState } from 'react'
-import { Plus, Trash2, List as ListIcon, LayoutGrid, Check, X, GripVertical, Play, Shuffle, DownloadCloud } from 'lucide-react'
+import { Plus, Trash2, List as ListIcon, LayoutGrid, Check, X, GripVertical, Play, Shuffle, DownloadCloud, Import, Link2, CheckCircle2, XCircle, Loader2 } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { EmptyState } from '@/components/EmptyState'
 import { SongCard } from '@/components/SongCard'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Tooltip } from '@/components/Tooltip'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getPlaylists, createPlaylist, updatePlaylist, deletePlaylist, reorderPlaylistSongs } from '@/api/playlists'
+import { getPlaylists, createPlaylist, updatePlaylist, deletePlaylist, reorderPlaylistSongs, importPlaylist } from '@/api/playlists'
+import type { ImportEvent } from '@/api/playlists'
+import { getTopListening } from '@/api/history'
 import type { Playlist } from '@/api/playlists'
 import { Reorder } from 'framer-motion'
+import React, { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useDownloadStore } from '@/stores/downloadStore'
+import { useToastStore } from '@/stores/toastStore'
 import { getProxyImageUrl } from '@/utils/image'
 
 export function Playlists() {
   const queryClient = useQueryClient()
-  const { data: playlists = [] } = useQuery({ queryKey: ['playlists'], queryFn: getPlaylists })
+  const { data: dbPlaylists = [] } = useQuery({ queryKey: ['playlists'], queryFn: getPlaylists })
+  const { data: topListening } = useQuery({ queryKey: ['history', 'top'], queryFn: () => getTopListening(20) })
+  
+  // Compute Top 20 auto-playlist
+  const top20Playlist = useMemo(() => {
+    if (!topListening || topListening.length === 0) return null
+    
+    return {
+      id: 'system_top_20',
+      title: 'Your Top 20',
+      songs: topListening,
+      isSystem: true
+    }
+  }, [topListening])
+
+  const playlists = useMemo(() => {
+    return top20Playlist ? [top20Playlist, ...dbPlaylists] : dbPlaylists
+  }, [top20Playlist, dbPlaylists])
+
   const [name, setName] = useState('')
   const [activeId, setActiveId] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
+  const [isCreating, setIsCreating] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
 
   const { playContext, toggleShuffle, shuffle } = usePlayerStore()
   const startDownload = useDownloadStore((s) => s.startDownload)
+  const pushToast = useToastStore((s) => s.pushToast)
+
+  // Import state
+  const [isImporting, setIsImporting] = useState(false)
+  const [importUrl, setImportUrl] = useState('')
+  const [showImportInput, setShowImportInput] = useState(false)
+  const [importProgress, setImportProgress] = useState<{
+    status: string
+    playlistTitle?: string
+    current: number
+    total: number
+    currentTrack?: string
+    currentArtist?: string
+    matched: number
+    failed: number
+    lastStatus?: 'ok' | 'not_found'
+  } | null>(null)
 
   const active = activeId ? playlists.find((p) => p.id === activeId) : playlists[0]
 
@@ -110,20 +151,86 @@ export function Playlists() {
     }
   }
 
+  const handleImport = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const url = importUrl.trim()
+    if (!url || isImporting) return
+
+    setIsImporting(true)
+    setImportProgress({ status: 'connecting', current: 0, total: 0, matched: 0, failed: 0 })
+
+    try {
+      await importPlaylist(url, (event: ImportEvent) => {
+        switch (event.type) {
+          case 'status':
+            setImportProgress(prev => prev ? { ...prev, status: event.message } : null)
+            break
+          case 'info':
+            setImportProgress(prev => prev ? {
+              ...prev,
+              status: 'matching',
+              playlistTitle: event.title,
+              total: event.total,
+            } : null)
+            break
+          case 'searching':
+            setImportProgress(prev => prev ? {
+              ...prev,
+              status: 'searching',
+              current: event.index,
+              currentTrack: event.title,
+              currentArtist: event.artist,
+            } : null)
+            break
+          case 'match':
+            setImportProgress(prev => prev ? {
+              ...prev,
+              status: 'matching',
+              current: event.index,
+              currentTrack: event.title,
+              currentArtist: event.artist,
+              lastStatus: event.status,
+              matched: event.status === 'ok' ? prev.matched + 1 : prev.matched,
+              failed: event.status === 'not_found' ? prev.failed + 1 : prev.failed,
+            } : null)
+            break
+          case 'saving':
+            setImportProgress(prev => prev ? { ...prev, status: 'saving' } : null)
+            break
+          case 'complete':
+            pushToast('success', `Imported "${event.title}" — ${event.matched} tracks`)
+            queryClient.invalidateQueries({ queryKey: ['playlists'] })
+            setActiveId(event.playlist_id)
+            break
+          case 'error':
+            pushToast('error', event.message)
+            break
+        }
+      })
+    } catch (err) {
+      pushToast('error', err instanceof Error ? err.message : 'Import failed')
+    } finally {
+      setIsImporting(false)
+      setImportProgress(null)
+      setImportUrl('')
+      setShowImportInput(false)
+    }
+  }
+
   const PlaylistArtwork = ({ playlist }: { playlist: Playlist }) => {
     if (playlist.songs.length === 0) {
       return (
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/[0.06] border border-glass-border text-text-tertiary">
+        <div className="flex h-12 w-12 items-center justify-center rounded-md bg-white/[0.05] text-white/40">
           <ListIcon className="h-5 w-5" />
         </div>
       )
     }
     const thumbs = playlist.songs.slice(0, 4).map(s => s.thumbnail_url)
     if (thumbs.length < 4) {
-      return <img src={thumbs[0]} alt="" className="h-12 w-12 rounded-xl border border-glass-border object-cover" />
+      return <img src={thumbs[0]} alt="" className="h-12 w-12 rounded-md object-cover" />
     }
     return (
-      <div className="grid h-12 w-12 grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-xl border border-glass-border bg-black/60">
+      <div className="grid h-12 w-12 grid-cols-2 grid-rows-2 gap-px overflow-hidden rounded-md bg-white/10">
         {thumbs.map((t, i) => (
           <img key={i} src={t} alt="" className="h-full w-full object-cover" />
         ))}
@@ -133,49 +240,146 @@ export function Playlists() {
 
   return (
     <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] bg-bg-base">
-      <aside className="border-b border-glass-border md:border-b-0 md:border-r border-glass-border bg-black overflow-y-auto">
-        <div className="border-b border-glass-border p-4">
-          <form className="flex gap-2" onSubmit={handleCreate}>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="New playlist title"
-              className="h-10 min-w-0 flex-1 rounded-xl border border-glass-border bg-white/[0.06] px-3.5 text-xs font-semibold text-text-primary outline-none focus:border-accent"
-            />
-            <button disabled={createMut.isPending} className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-ink shadow-accent-glow hover:scale-105 transition-all btn-press" aria-label="Create playlist">
-              <Plus className="h-5 w-5" />
-            </button>
-          </form>
-        </div>
-        
-        <div className="flex items-center justify-between px-4 pt-4 pb-2">
-          <h3 className="text-xs font-extrabold tracking-wider text-text-tertiary uppercase">Playlists</h3>
-          <div className="flex items-center gap-1">
-            <button onClick={() => setViewMode('list')} className={`p-1.5 rounded-lg border transition-all ${viewMode === 'list' ? 'border-accent text-accent bg-accent/15' : 'border-transparent text-text-tertiary hover:text-text-primary'}`}><ListIcon className="h-4 w-4" /></button>
-            <button onClick={() => setViewMode('grid')} className={`p-1.5 rounded-lg border transition-all ${viewMode === 'grid' ? 'border-accent text-accent bg-accent/15' : 'border-transparent text-text-tertiary hover:text-text-primary'}`}><LayoutGrid className="h-4 w-4" /></button>
+      <aside className="border-b border-glass-border md:border-b-0 md:border-r border-glass-border bg-black overflow-y-auto flex flex-col">
+        <div className="flex items-center justify-between px-5 pt-6 pb-2">
+          <h3 className="text-xs font-bold tracking-wider text-text-tertiary uppercase">Playlists</h3>
+          <div className="flex items-center gap-1 text-text-tertiary">
+            <Tooltip content="Import playlist"><button onClick={() => setShowImportInput(!showImportInput)} className={`p-1 rounded transition-all ${showImportInput ? 'text-accent bg-accent/10' : 'hover:text-white hover:bg-white/10'}`}><Import className="h-4 w-4" /></button></Tooltip>
+            <button onClick={() => setIsCreating(!isCreating)} className={`p-1 rounded transition-all ${isCreating ? 'text-white bg-white/10' : 'hover:text-white hover:bg-white/10'}`}><Plus className="h-4 w-4" /></button>
+            <button onClick={() => setViewMode('list')} className={`p-1 rounded transition-all ${viewMode === 'list' ? 'text-white bg-white/10' : 'hover:text-white hover:bg-white/10'}`}><ListIcon className="h-4 w-4" /></button>
+            <button onClick={() => setViewMode('grid')} className={`p-1 rounded transition-all ${viewMode === 'grid' ? 'text-white bg-white/10' : 'hover:text-white hover:bg-white/10'}`}><LayoutGrid className="h-4 w-4" /></button>
           </div>
         </div>
 
-        <div className={`p-2.5 overflow-y-auto ${viewMode === 'grid' ? 'grid grid-cols-2 gap-2.5' : 'flex flex-col gap-1.5'}`}>
+        <AnimatePresence>
+          {showImportInput && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="overflow-hidden"
+            >
+              <div className="px-3 pb-3">
+                <form className="flex gap-2" onSubmit={handleImport}>
+                  <div className="relative flex-1">
+                    <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/30" />
+                    <input
+                      autoFocus
+                      value={importUrl}
+                      onChange={(e) => setImportUrl(e.target.value)}
+                      placeholder="Paste YT Music or Spotify URL…"
+                      disabled={isImporting}
+                      className="h-9 w-full min-w-0 rounded-lg border border-glass-border bg-white/[0.04] pl-9 pr-3 text-xs font-semibold text-text-primary outline-none focus:border-accent/50 transition-all placeholder:text-white/30 disabled:opacity-50"
+                    />
+                  </div>
+                </form>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {importProgress && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.25 }}
+              className="overflow-hidden"
+            >
+              <div className="mx-3 mb-3 rounded-xl border border-accent/20 bg-accent/[0.05] p-3.5">
+                {importProgress.playlistTitle && (
+                  <p className="text-[13px] font-bold text-white truncate mb-2">
+                    {importProgress.playlistTitle}
+                  </p>
+                )}
+
+                {importProgress.total > 0 && (
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/40 shadow-inner mb-2">
+                    <motion.div
+                      className="h-full bg-accent shadow-[0_0_10px_rgba(255,45,85,0.5)]"
+                      animate={{ width: `${(importProgress.current / importProgress.total) * 100}%` }}
+                      transition={{ duration: 0.3 }}
+                    />
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  {importProgress.status === 'saving' ? (
+                    <Loader2 className="h-3.5 w-3.5 text-accent animate-spin flex-shrink-0" />
+                  ) : importProgress.lastStatus === 'ok' ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-green-400 flex-shrink-0" />
+                  ) : importProgress.lastStatus === 'not_found' ? (
+                    <XCircle className="h-3.5 w-3.5 text-white/30 flex-shrink-0" />
+                  ) : (
+                    <Loader2 className="h-3.5 w-3.5 text-accent animate-spin flex-shrink-0" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    {importProgress.currentTrack ? (
+                      <p className="text-[11px] font-semibold text-white/70 truncate">
+                        {importProgress.currentTrack}
+                        {importProgress.currentArtist && <span className="text-white/40"> — {importProgress.currentArtist}</span>}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] font-semibold text-white/50">
+                        {importProgress.status === 'saving' ? 'Saving playlist…' : 'Connecting…'}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {importProgress.total > 0 && (
+                  <p className="text-[10px] font-bold text-white/40 mt-2">
+                    {importProgress.current}/{importProgress.total}
+                    {importProgress.matched > 0 && <span className="text-green-400/80"> · {importProgress.matched} matched</span>}
+                    {importProgress.failed > 0 && <span className="text-white/30"> · {importProgress.failed} skipped</span>}
+                  </p>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {isCreating && (
+          <div className="px-3 pb-3">
+            <form className="flex gap-2" onSubmit={(e) => { handleCreate(e); setIsCreating(false); }}>
+              <input
+                autoFocus
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Playlist name..."
+                className="h-9 min-w-0 flex-1 rounded-lg border border-glass-border bg-white/[0.04] px-3 text-xs font-semibold text-text-primary outline-none focus:border-white/20 transition-all"
+                onBlur={() => { if (!name.trim()) setIsCreating(false); }}
+              />
+            </form>
+          </div>
+        )}
+
+        <div className={`pb-4 overflow-y-auto ${viewMode === 'grid' ? 'grid grid-cols-2 gap-2 px-2' : 'flex flex-col'}`}>
           {playlists.map((playlist) => (
             <div
               key={playlist.id}
               onClick={() => setActiveId(playlist.id)}
-              className={`group flex items-center gap-3 rounded-2xl border cursor-pointer transition-all ${
-                viewMode === 'grid' ? 'flex-col items-start p-3' : 'px-3 py-2.5'
-              } ${active?.id === playlist.id ? 'border-accent/40 bg-accent/15 text-text-primary shadow-accent-glow' : 'border-glass-border bg-white/[0.02] text-text-secondary hover:bg-white/[0.06] hover:text-text-primary'}`}
+              className={`group flex items-center gap-3 cursor-pointer transition-all ${
+                viewMode === 'grid' ? 'flex-col items-start p-2 rounded-xl' : 'px-5 py-2.5'
+              } ${active?.id === playlist.id ? 'bg-white/[0.1] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}
             >
               {viewMode === 'grid' && (
-                <div className="w-full aspect-square rounded-xl border border-glass-border overflow-hidden bg-black/40 flex items-center justify-center">
+                <div className="w-full aspect-square rounded-lg overflow-hidden bg-white/5 flex items-center justify-center shadow-md">
                   {playlist.songs.length > 0 ? (
-                    <img src={getProxyImageUrl(playlist.songs[0].thumbnail_url)} className="w-full h-full object-cover" />
-                  ) : <ListIcon className="h-8 w-8 text-text-tertiary" />}
+                    <img src={getProxyImageUrl(playlist.songs[0].thumbnail_url)} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                  ) : <ListIcon className="h-8 w-8 text-white/20" />}
                 </div>
               )}
-              {viewMode === 'list' && <PlaylistArtwork playlist={playlist} />}
-              <div className="flex-1 min-w-0 flex flex-col">
-                <span className="truncate text-sm font-bold">{playlist.title}</span>
-                <span className="text-xs text-text-tertiary">{playlist.songs.length} track{playlist.songs.length !== 1 ? 's' : ''}</span>
+              {viewMode === 'list' && (
+                <div className="shrink-0 rounded-md overflow-hidden bg-white/5 shadow-sm">
+                  <PlaylistArtwork playlist={playlist} />
+                </div>
+              )}
+              <div className="flex-1 min-w-0 flex flex-col justify-center">
+                <span className={`truncate text-sm font-semibold ${active?.id === playlist.id ? 'text-white' : 'text-text-primary group-hover:text-white transition-colors'}`}>{playlist.title}</span>
+                <span className="text-[11px] font-medium text-text-tertiary mt-0.5">{playlist.songs.length} track{playlist.songs.length !== 1 ? 's' : ''}</span>
               </div>
             </div>
           ))}
@@ -202,8 +406,8 @@ export function Playlists() {
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold tracking-wider text-accent uppercase mb-1">Playlist</p>
-                {editingId === active.id ? (
+                <p className="text-xs font-bold tracking-wider text-accent uppercase mb-1">{(active as any).isSystem ? 'Auto Playlist' : 'Playlist'}</p>
+                {editingId === active.id && !(active as any).isSystem ? (
                   <div className="flex items-center gap-2 mb-2">
                     <input 
                       autoFocus
@@ -217,8 +421,8 @@ export function Playlists() {
                   </div>
                 ) : (
                   <h2 
-                    onClick={() => startEditing(active)} 
-                    className="truncate text-3xl font-extrabold text-text-primary cursor-pointer hover:text-accent transition-colors mb-1"
+                    onClick={() => !(active as any).isSystem && startEditing(active)} 
+                    className={`truncate text-3xl font-extrabold text-text-primary mb-1 ${(active as any).isSystem ? '' : 'cursor-pointer hover:text-accent transition-colors'}`}
                   >
                     {active.title}
                   </h2>
@@ -239,15 +443,17 @@ export function Playlists() {
                   </button>
                 </div>
               </div>
-              <Tooltip content="Delete playlist" position="bottom">
-                <button
-                  onClick={() => setIsConfirmOpen(true)}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-glass-border bg-white/[0.04] text-text-tertiary hover:border-danger/40 hover:text-danger transition-all btn-press shrink-0 focus:outline-none"
-                  aria-label={`Delete ${active.title}`}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </Tooltip>
+              {!(active as any).isSystem && (
+                <Tooltip content="Delete playlist" position="bottom">
+                  <button
+                    onClick={() => setIsConfirmOpen(true)}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-glass-border bg-white/[0.04] text-text-tertiary hover:border-danger/40 hover:text-danger transition-all btn-press shrink-0 focus:outline-none"
+                    aria-label={`Delete ${active.title}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </Tooltip>
+              )}
             </div>
 
             <ConfirmDialog
@@ -273,20 +479,35 @@ export function Playlists() {
               </div>
             ) : (
               <div className="p-6 max-w-7xl mx-auto">
-                <Reorder.Group axis="y" values={active.songs} onReorder={handleReorder} className="flex flex-col gap-2">
-                  {active.songs.map((track, index) => (
-                    <Reorder.Item key={track.id} value={track} className="relative group/reorder">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 shrink-0 flex items-center justify-center opacity-0 group-hover/reorder:opacity-100 cursor-grab active:cursor-grabbing text-text-tertiary">
-                          <GripVertical className="w-4 h-4" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <SongCard result={{ ...track, view_count: null, published_date: null, url: '' }} index={index} variant="row" />
+                {(active as any).isSystem ? (
+                  <div className="flex flex-col gap-2">
+                    {active.songs.map((track, index) => (
+                      <div key={track.id || track.video_id || index} className="relative group/reorder">
+                        <div className="flex items-center gap-2">
+                          <div className="w-6 shrink-0 flex items-center justify-center text-text-tertiary opacity-0"></div>
+                          <div className="flex-1 min-w-0">
+                            <SongCard result={{ ...track, view_count: null, published_date: null, url: '' }} index={index} variant="row" />
+                          </div>
                         </div>
                       </div>
-                    </Reorder.Item>
-                  ))}
-                </Reorder.Group>
+                    ))}
+                  </div>
+                ) : (
+                  <Reorder.Group axis="y" values={active.songs} onReorder={handleReorder} className="flex flex-col gap-2">
+                    {active.songs.map((track, index) => (
+                      <Reorder.Item key={track.id || track.video_id || index} value={track} className="relative group/reorder">
+                        <div className="flex items-center gap-2">
+                          <div className="w-6 shrink-0 flex items-center justify-center opacity-0 group-hover/reorder:opacity-100 cursor-grab active:cursor-grabbing text-text-tertiary">
+                            <GripVertical className="w-4 h-4" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <SongCard result={{ ...track, view_count: null, published_date: null, url: '' }} index={index} variant="row" />
+                          </div>
+                        </div>
+                      </Reorder.Item>
+                    ))}
+                  </Reorder.Group>
+                )}
               </div>
             )}
           </>

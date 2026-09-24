@@ -8,8 +8,8 @@ import { Favorites } from '@/pages/Favorites'
 import { Playlists } from '@/pages/Playlists'
 import { Downloads } from '@/pages/Downloads'
 import { Settings } from '@/pages/Settings'
-import { Login } from '@/pages/Login'
-import { Signup } from '@/pages/Signup'
+import { Auth } from '@/pages/Auth'
+import { TopArtists } from '@/pages/TopArtists'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { useAuthStore } from '@/stores/authStore'
 import { useEffect } from 'react'
@@ -24,8 +24,8 @@ export default function App() {
   return (
     <HashRouter>
       <Routes>
-        <Route path="/login"  element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
+        <Route path="/login"  element={<Auth />} />
+        <Route path="/signup" element={<Auth />} />
 
         <Route path="/*" element={
           <ProtectedRoute>
@@ -39,6 +39,7 @@ export default function App() {
                 <Route path="/downloads" element={<Downloads />} />
                 <Route path="/history"   element={<History />} />
                 <Route path="/settings"  element={<Settings />} />
+                <Route path="/top-artists" element={<TopArtists />} />
                 {/* Legacy redirect - old "/" was search, now "/" is Home */}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

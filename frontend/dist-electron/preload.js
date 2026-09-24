@@ -3,6 +3,9 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("electronAPI", {
   getStreamUrl: (videoId) => ipcRenderer.invoke("getStreamUrl", videoId),
   downloadAudio: (videoId, title) => ipcRenderer.invoke("downloadAudio", { videoId, title }),
+  cacheImage: (videoId, url) => ipcRenderer.invoke("cacheImage", { videoId, url }),
+  getCachedImage: (videoId) => ipcRenderer.invoke("getCachedImage", videoId),
+  clearAllLocalData: () => ipcRenderer.invoke("clearAllLocalData"),
   // Real-time download progress listeners
   onStreamProgress: (callback) => {
     const handler = (_event, data) => callback(data);

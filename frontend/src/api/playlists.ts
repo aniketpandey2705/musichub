@@ -51,3 +51,67 @@ export async function removeSongFromPlaylist(playlistId: string, songId: string)
 export async function reorderPlaylistSongs(playlistId: string, songIds: string[]): Promise<void> {
   await apiClient.put(`/playlists/${playlistId}/songs/reorder`, { song_ids: songIds })
 }
+
+export type ImportEvent =
+  | { type: 'status'; message: string }
+  | { type: 'info'; title: string; total: number }
+  | { type: 'searching'; index: number; total: number; title: string; artist: string }
+  | { type: 'match'; index: number; total: number; title: string; artist: string; status: 'ok' | 'not_found' }
+  | { type: 'skip'; index: number; total: number; reason: string }
+  | { type: 'saving'; message: string }
+  | { type: 'done'; title: string; tracks: any[]; matched: number; total: number }
+  | { type: 'complete'; playlist_id: string; title: string; matched: number }
+  | { type: 'error'; message: string }
+
+export async function importPlaylist(
+  url: string,
+  onEvent: (event: ImportEvent) => void
+): Promise<void> {
+  // We need to make a raw fetch to handle SSE streaming
+  const baseUrl = apiClient.defaults.baseURL || ''
+  const token = document.cookie
+    .split('; ')
+    .find(row => row.startsWith('session_token='))
+    ?.split('=')[1]
+
+  const response = await fetch(`${baseUrl}/playlists/import`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    credentials: 'include',
+    body: JSON.stringify({ url }),
+  })
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ detail: 'Import failed' }))
+    throw new Error(err.detail || 'Import failed')
+  }
+
+  const reader = response.body?.getReader()
+  if (!reader) throw new Error('No response body')
+
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+
+    buffer += decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() || ''
+
+    for (const line of lines) {
+      if (line.startsWith('data: ')) {
+        try {
+          const event = JSON.parse(line.slice(6))
+          onEvent(event)
+        } catch {
+          // skip malformed
+        }
+      }
+    }
+  }
+}

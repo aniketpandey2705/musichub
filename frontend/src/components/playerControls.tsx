@@ -50,10 +50,10 @@ export function IconButton({
         className={`
           inline-flex h-9 w-9 items-center justify-center rounded-full
           border border-transparent
-          transition-all duration-200 btn-press
+          transition-all duration-200 btn-press hover:scale-105 active:scale-95
           hover:bg-white/[0.08] hover:border-glass-border
           focus:outline-none
-          disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:border-transparent
+          disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:border-transparent disabled:hover:scale-100 disabled:active:scale-100
           [&_svg]:h-4 [&_svg]:w-4
           ${className}
         `}

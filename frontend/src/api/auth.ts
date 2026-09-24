@@ -28,5 +28,9 @@ export const authApi = {
   
   async deleteAccount(): Promise<void> {
     await apiClient.delete('/auth/me')
+  },
+
+  async resetData(): Promise<void> {
+    await apiClient.delete('/auth/me/data')
   }
 }

@@ -5,8 +5,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
-        display: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
         player: ['"Montserrat"', '"Plus Jakarta Sans"', '"Circular"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
         lyrics: ['"Plus Jakarta Sans"', '"Montserrat"', '"Circular"', '-apple-system', 'sans-serif'],
       },
@@ -15,7 +15,7 @@ export default {
         'bg-surface': 'rgba(255, 255, 255, 0.04)',
         'bg-elevated':'rgba(255, 255, 255, 0.08)',
         'bg-sheet':   '#12121A',
-        'accent':     '#FA243C',
+        'accent':     '#FF2D55',
         'accent-ink': '#FFFFFF',
         'text-primary':   '#F0F0F5',
         'text-secondary': 'rgba(240, 240, 245, 0.65)',
@@ -67,16 +67,16 @@ export default {
           to:   { transform: 'rotate(360deg)' },
         },
         'equalizer': {
-          '0%, 100%': { height: '4px'  },
-          '50%':      { height: '14px' },
+          '0%, 100%': { transform: 'scaleY(0.29)'  },
+          '50%':      { transform: 'scaleY(1)' },
         },
         'equalizer-2': {
-          '0%, 100%': { height: '10px' },
-          '50%':      { height: '4px'  },
+          '0%, 100%': { transform: 'scaleY(0.71)' },
+          '50%':      { transform: 'scaleY(0.29)'  },
         },
         'equalizer-3': {
-          '0%, 100%': { height: '7px' },
-          '50%':      { height: '14px' },
+          '0%, 100%': { transform: 'scaleY(0.5)' },
+          '50%':      { transform: 'scaleY(1)' },
         },
         'fade-up': {
           from: { opacity: '0', transform: 'translateY(8px)' },

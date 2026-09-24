@@ -41,3 +41,37 @@ export async function getPlayHistory(limit = 20, offset = 0): Promise<HistoryIte
 export async function clearPlayHistory(): Promise<void> {
   await apiClient.delete('/history/plays')
 }
+
+export async function getTopListening(limit = 20): Promise<HistoryItem[]> {
+  const { data } = await apiClient.get<any[]>('/history/top', {
+    params: { limit }
+  })
+  return data.map((item) => ({
+    ...item,
+    created_at: item.played_at || new Date().toISOString(),
+    status: 'done',
+    format: 'stream'
+  }))
+}
+
+export interface TopArtist {
+  artist: string
+  play_count: number
+  thumbnail_url: string
+}
+
+export async function getTopArtists(limit = 10): Promise<TopArtist[]> {
+  const { data } = await apiClient.get<TopArtist[]>('/history/top-artists', {
+    params: { limit }
+  })
+  return data
+}
+
+export async function getArtistThumbnail(artistName: string): Promise<string | null> {
+  try {
+    const { data } = await apiClient.get<{url: string | null}>(`/history/artist-thumbnail/${encodeURIComponent(artistName)}`)
+    return data.url
+  } catch (error) {
+    return null
+  }
+}

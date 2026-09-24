@@ -1,11 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --accent: 250 36 60; /* Premium Red/Pink (Apple Music style) */
+  --accent: 255 45 85; /* Premium Red/Pink (Apple Music style) */
   --accent-ink: 255 255 255; /* White text on accent */
   --bg-base:    #000000;
   --bg-surface: rgba(255,255,255,0.04);
@@ -33,7 +33,7 @@
     height: 100%;
     background-color: var(--bg-base);
     color: var(--text-primary);
-    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow: hidden;
@@ -63,13 +63,13 @@
     border-radius: 50%;
     background: var(--accent);
     cursor: pointer;
-    box-shadow: 0 0 10px rgba(250,36,60,0.55);
+    box-shadow: 0 0 10px rgba(255,45,85,0.55);
     transition: transform 0.15s ease, box-shadow 0.15s ease;
     margin-top: -4.5px;
   }
   input[type='range']::-webkit-slider-thumb:hover {
     transform: scale(1.25);
-    box-shadow: 0 0 16px rgba(250,36,60,0.75);
+    box-shadow: 0 0 16px rgba(255,45,85,0.75);
   }
   input[type='range']::-webkit-slider-runnable-track {
     width: 100%;
@@ -106,14 +106,15 @@
 
   /* Interactive press */
   .btn-press {
-    transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1),
-                opacity 0.15s ease,
-                background-color 0.15s ease,
-                filter 0.15s ease;
+    transition: transform 0.1s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.1s ease,
+                background-color 0.1s ease,
+                filter 0.1s ease;
   }
   .btn-press:active { 
     transform: scale(0.95);
-    filter: blur(2px) brightness(0.8);
+    opacity: 0.85;
+    filter: blur(1.5px);
   }
 
   /* Circle icon buttons — matches mobile circleBtn */
@@ -168,6 +169,14 @@
     border-radius: 2px;
     background: var(--accent);
     display: inline-block;
+    will-change: transform;
+    transform-origin: bottom center;
+  }
+
+  /* GPU-promoted progress fill — animated via RAF with scaleX */
+  .progress-fill-gpu {
+    will-change: transform;
+    transform-origin: left center;
   }
 
   /* Skeleton loading */
@@ -194,7 +203,7 @@
     transition: background 0.15s ease;
   }
   .song-row:hover { background: rgba(255,255,255,0.05); }
-  .song-row-active { background: rgba(250,36,60,0.08) !important; }
+  .song-row-active { background: rgba(255,45,85,0.08) !important; }
 
   /* Hero card overlay gradient */
   .hero-overlay {
@@ -232,13 +241,13 @@
     height: 4px;
     border-radius: 50%;
     background: var(--accent);
-    box-shadow: 0 0 6px rgba(250,36,60,0.8);
+    box-shadow: 0 0 6px rgba(255,45,85,0.8);
     margin-top: 3px;
   }
 
   /* Accent glow text-shadow for active icons — matches mobile iconActiveGlow */
   .icon-glow {
-    filter: drop-shadow(0 0 8px rgba(250,36,60,0.8));
+    filter: drop-shadow(0 0 8px rgba(255,45,85,0.8));
   }
 
   /* Stream download progress bar */

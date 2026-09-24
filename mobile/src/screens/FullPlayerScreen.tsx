@@ -40,6 +40,7 @@ import { useDownloadStore } from '../stores/downloadStore'
 import { playerApi } from '../api/player'
 import { TopNotchFade } from '../components/TopNotchFade'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
+import { getHighResImageUrl } from '../utils/image'
 
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
@@ -506,7 +507,7 @@ export function FullPlayerScreen({ navigation }: Props) {
         <View style={StyleSheet.absoluteFill}>
           <View style={{ height: '72%', width: '100%', overflow: 'hidden' }}>
             <Image
-              source={{ uri: track.thumbnail_url }}
+              source={{ uri: getHighResImageUrl(track.thumbnail_url) }}
               style={StyleSheet.absoluteFill}
               contentFit="cover"
               blurRadius={28}
@@ -579,7 +580,7 @@ export function FullPlayerScreen({ navigation }: Props) {
             <View style={styles.artWrap}>
               <View style={styles.artContainer}>
                 <Image
-                  source={{ uri: track.thumbnail_url }}
+                  source={{ uri: getHighResImageUrl(track.thumbnail_url) }}
                   style={styles.art}
                   contentFit="cover"
                   transition={150}
