@@ -243,7 +243,7 @@ def recommend_ytmusic_songs(video_id: str, limit: int = 20) -> list[dict]:
             album_info = item.get("album") or {}
             album_name = album_info.get("name") if isinstance(album_info, dict) else None
 
-            thumbnails = item.get("thumbnails") or []
+            thumbnails = item.get("thumbnails") or item.get("thumbnail") or []
             thumbnail_url = _extract_best_thumbnail(thumbnails)
             if not thumbnail_url:
                 thumbnail_url = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
