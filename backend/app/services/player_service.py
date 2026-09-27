@@ -31,3 +31,56 @@ async def record_play(
     
     await db.commit()
     logger.info(f"Recorded play: {request.title} for user {user_id}")
+
+
+async def add_track_highlight(db: AsyncSession, user_id, track_id: str, timestamp: int):
+    """Add a highlight timestamp for a track."""
+    from app.models.models import TrackHighlight
+    from sqlalchemy import select
+    
+    # Optional: check if user already highlighted this exact timestamp to avoid duplicates
+    stmt = select(TrackHighlight).where(
+        TrackHighlight.user_id == user_id,
+        TrackHighlight.track_id == track_id,
+        TrackHighlight.timestamp == timestamp
+    )
+    result = await db.execute(stmt)
+    existing = result.scalar_one_or_none()
+    
+    if not existing:
+        highlight = TrackHighlight(
+            user_id=user_id,
+            track_id=track_id,
+            timestamp=timestamp
+        )
+        db.add(highlight)
+        await db.commit()
+        return True
+    return False
+
+
+async def get_track_highlights(db: AsyncSession, track_id: str):
+    """Get aggregated highlights for a track."""
+    from app.models.models import TrackHighlight
+    from sqlalchemy import select, func
+    
+    # We group by timestamp (maybe in 10-second intervals or exact seconds, for now exact)
+    stmt = select(
+        TrackHighlight.timestamp,
+        func.count(TrackHighlight.id).label('count')
+    ).where(
+        TrackHighlight.track_id == track_id
+    ).group_by(
+        TrackHighlight.timestamp
+    ).order_by(
+        TrackHighlight.timestamp
+    )
+    
+    result = await db.execute(stmt)
+    highlights = []
+    for row in result.all():
+        highlights.append({
+            "timestamp": row.timestamp,
+            "count": row.count
+        })
+    return highlights

@@ -12,9 +12,10 @@ interface WaveformScrubberProps {
    * When false, falls back to prop-based updates (for download progress, etc.)
    */
   useRAF?: boolean
+  highlights?: { timestamp: number; count: number }[]
 }
 
-export function WaveformScrubber({ value = 0, max, disabled = false, onChange, useRAF = false }: WaveformScrubberProps) {
+export function WaveformScrubber({ value = 0, max, disabled = false, onChange, useRAF = false, highlights = [] }: WaveformScrubberProps) {
   const fillRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLDivElement>(null)
   const timeRef = useRef<HTMLSpanElement>(null)
@@ -97,7 +98,15 @@ export function WaveformScrubber({ value = 0, max, disabled = false, onChange, u
       }}
     >
       {/* Background Track */}
-      <div className="h-1 w-full overflow-hidden rounded-full bg-white/20 transition-[height] duration-150 group-hover:h-1.5">
+      <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/20 transition-[height] duration-150 group-hover:h-1.5">
+        {highlights.map(h => (
+          <div
+            key={h.timestamp}
+            className="absolute top-0 bottom-0 bg-accent w-1 opacity-60 mix-blend-screen"
+            style={{ left: `${(h.timestamp / max) * 100}%` }}
+            title={`${h.count} liked this part`}
+          />
+        ))}
         {/* Progress Fill — GPU-composited via scaleX transform */}
         <div
           ref={fillRef}

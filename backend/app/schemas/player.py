@@ -25,3 +25,11 @@ class PlayStatus(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class HighlightCreate(BaseModel):
+    timestamp: int
+
+class HighlightResponse(BaseModel):
+    timestamp: int
+    count: int

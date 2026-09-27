@@ -33,6 +33,7 @@ export function Player() {
   const streamStatus   = usePlayerStore(s => s.streamStatus)
   const downloadPercent = usePlayerStore(s => s.downloadPercent)
   const downloadError  = usePlayerStore(s => s.downloadError)
+  const highlights = usePlayerStore(s => s.highlights)
 
   // ── Actions (stable references — never cause re-renders) ──
   const setIsPlaying   = usePlayerStore(s => s.setIsPlaying)
@@ -189,6 +190,7 @@ export function Player() {
                   <MiniPlayerRight
                     currentTrack={currentTrack}
                     canPlay={canPlay}
+                    highlights={highlights}
                   />
 
                   {/* Mobile controls */}
@@ -380,7 +382,7 @@ const MiniPlayerControls = memo(function MiniPlayerControls({
 })
 
 /** Right section — scrubber, volume, queue button */
-const MiniPlayerRight = memo(function MiniPlayerRight({ currentTrack, canPlay }: any) {
+const MiniPlayerRight = memo(function MiniPlayerRight({ currentTrack, canPlay, highlights }: any) {
   const isQueueOpen = usePlayerStore(s => s.isQueueOpen)
   const volume = usePlayerStore(s => s.volume)
   const isMuted = usePlayerStore(s => s.isMuted)
@@ -388,6 +390,7 @@ const MiniPlayerRight = memo(function MiniPlayerRight({ currentTrack, canPlay }:
   const toggleMute = usePlayerStore(s => s.toggleMute)
   const setVolume = usePlayerStore(s => s.setVolume)
   const seek = usePlayerStore(s => s.seek)
+  const markHighlight = usePlayerStore(s => s.markHighlight)
 
   // RAF-driven time displays
   const currentTimeRef = useRef<HTMLSpanElement>(null)
@@ -429,6 +432,7 @@ const MiniPlayerRight = memo(function MiniPlayerRight({ currentTrack, canPlay }:
             onChange={seek}
             disabled={!canPlay}
             useRAF={true}
+            highlights={highlights}
           />
         </div>
         <span
@@ -439,6 +443,14 @@ const MiniPlayerRight = memo(function MiniPlayerRight({ currentTrack, canPlay }:
         </span>
       </div>
 
+      <IconButton
+        label="Like this part"
+        onClick={() => markHighlight(Math.floor(audio.currentTime))}
+        className="!w-10 !h-10 !rounded-full text-white/70 hover:text-accent hover:bg-white/10"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+      </IconButton>
+      
       <IconButton
         label={isQueueOpen ? 'Close queue' : 'Open queue'}
         onClick={toggleQueue}

@@ -99,6 +99,7 @@ export function FullPlayer() {
   const closeFullPlayer = usePlayerStore(s => s.closeFullPlayer)
   const toggleQueue = usePlayerStore(s => s.toggleQueue)
   const seek = usePlayerStore(s => s.seek)
+  const highlights = usePlayerStore(s => s.highlights)
 
   const [showLyrics, setShowLyrics] = useState(false)
   const [isTransitioning, setIsTransitioning] = useState(false)
@@ -473,6 +474,7 @@ export function FullPlayer() {
                         trackDuration={track.duration}
                         canPlay={canPlay}
                         seek={seek}
+                        highlights={highlights}
                       />
                     )}
                   </AnimatePresence>
@@ -621,11 +623,12 @@ const FullPlayerArtwork = memo(function FullPlayerArtwork({
 
 /** Playback scrubber — RAF-driven, no React re-renders for progress */
 const FullPlayerScrubber = memo(function FullPlayerScrubber({
-  trackDuration, canPlay, seek,
+  trackDuration, canPlay, seek, highlights,
 }: {
   trackDuration: number
   canPlay: boolean
   seek: (t: number) => void
+  highlights?: { timestamp: number; count: number }[]
 }) {
   const currentTimeRef = useRef<HTMLSpanElement>(null)
   const durationTimeRef = useRef<HTMLSpanElement>(null)
@@ -659,6 +662,7 @@ const FullPlayerScrubber = memo(function FullPlayerScrubber({
         onChange={seek}
         disabled={!canPlay}
         useRAF={true}
+        highlights={highlights}
       />
       <div className="flex items-center justify-between text-xs font-medium tabular-nums text-white/50">
         <span ref={currentTimeRef}>0:00</span>

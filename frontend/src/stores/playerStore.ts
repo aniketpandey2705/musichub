@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { getProxyStreamUrl, startPlay } from '@/api/player'
-import type { PlayRequest } from '@/api/player'
+import { getProxyStreamUrl, startPlay, getHighlights, addHighlight } from '@/api/player'
+import type { PlayRequest, HighlightResponse } from '@/api/player'
 import { cacheAudio, getCachedAudio } from '@/utils/audioCache'
 import type { TrackPalette } from '@/types'
 
@@ -170,6 +170,8 @@ interface PlayerStore {
   totalBytes: number
   downloadError: string | null
 
+  highlights: HighlightResponse[]
+
   setCurrentTime: (t: number) => void
   setIsPlaying: (v: boolean) => void
   onTrackEnded: () => void
@@ -201,6 +203,8 @@ interface PlayerStore {
   preloadNextTrack: () => Promise<void>
 
   _play: (track: Track, recordHistory?: boolean) => Promise<void>
+  fetchHighlights: (videoId: string) => Promise<void>
+  markHighlight: (timestamp: number) => Promise<void>
 }
 
 function isSameSrc(src: string | null, url: string): boolean {
@@ -251,6 +255,8 @@ export const usePlayerStore = create<PlayerStore>()(
       totalBytes: 0,
       downloadError: null,
 
+      highlights: [],
+
       setCurrentTime: (t) => set({ currentTime: t }),
       setIsPlaying: (v) => set({ isPlaying: v }),
 
@@ -293,7 +299,9 @@ export const usePlayerStore = create<PlayerStore>()(
       _play: async (track: Track, recordHistory: boolean = false) => {
         audio.pause()
         audio.currentTime = 0
-        set({ activeTrack: track, isPlaying: false, currentTime: 0, downloadError: null })
+        set({ activeTrack: track, isPlaying: false, currentTime: 0, downloadError: null, highlights: [] })
+        
+        get().fetchHighlights(track.video_id)
         
         applyPalette(track.palette)
         
@@ -695,6 +703,38 @@ export const usePlayerStore = create<PlayerStore>()(
         if (activeTrack) {
           set({ streamStatus: 'idle', downloadPercent: 0, downloadError: null })
           get()._play(activeTrack, true)
+        }
+      },
+
+      fetchHighlights: async (videoId: string) => {
+        try {
+          const highlights = await getHighlights(videoId)
+          set({ highlights })
+        } catch (e) {
+          console.error('Failed to fetch highlights', e)
+        }
+      },
+      
+      markHighlight: async (timestamp: number) => {
+        const { activeTrack, highlights } = get()
+        if (!activeTrack) return
+        
+        const existingIndex = highlights.findIndex((h) => h.timestamp === timestamp)
+        let newHighlights = [...highlights]
+        if (existingIndex >= 0) {
+          newHighlights[existingIndex].count += 1
+        } else {
+          newHighlights.push({ timestamp, count: 1 })
+          newHighlights.sort((a, b) => a.timestamp - b.timestamp)
+        }
+        
+        set({ highlights: newHighlights })
+        
+        try {
+          await addHighlight(activeTrack.video_id, timestamp)
+        } catch (e) {
+          console.error('Failed to mark highlight', e)
+          set({ highlights }) // revert if error? ignoring for now
         }
       },
     }),

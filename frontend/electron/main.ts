@@ -103,6 +103,7 @@ function cacheStreamInBackground(videoId: string) {
   console.log(`\n⬇️ [Cache] Background caching stream for ${videoId}...`)
   youtubedl(url, {
     format: 'bestaudio/best',
+    extractorArgs: 'youtube:player_client=android',
     socketTimeout: 10,
     retries: 3,
     fragmentRetries: 3,
@@ -202,10 +203,12 @@ ipcMain.handle('getStreamUrl', async (_, videoId: string) => {
   const retryIntervalMs = 2000;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    let stderrLog = ''
     try {
       // Use .exec() to get the ChildProcess and stream real progress
       const subprocess = youtubedl.exec(url, {
         format: 'bestaudio/best',
+        extractorArgs: 'youtube:player_client=android',
         socketTimeout: 10,
         retries: 3,
         fragmentRetries: 3,
@@ -217,7 +220,6 @@ ipcMain.handle('getStreamUrl', async (_, videoId: string) => {
       })
 
       let lastPercent = 0
-      let stderrLog = ''
 
       subprocess.stderr?.on('data', (data: Buffer) => {
         stderrLog += data.toString()
@@ -357,6 +359,7 @@ ipcMain.handle('downloadAudio', async (_, { videoId, title }: { videoId: string,
 
     await youtubedl(url, {
       format: 'bestaudio/best',
+      extractorArgs: 'youtube:player_client=android',
       extractAudio: true,
       audioFormat: 'mp3',
       audioQuality: 0,

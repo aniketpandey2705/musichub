@@ -5,7 +5,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.schemas.player import PlayRequest, PlayStatus
+from app.schemas.player import PlayRequest, PlayStatus, HighlightCreate, HighlightResponse
 from app.services.player_service import record_play
 from app.downloader.ytdlp_client import get_stream_url
 from app.api.deps import get_current_user
@@ -111,4 +111,23 @@ async def get_lyrics(video_id: str, title: str = "", artist: str = ""):
     from app.services.ytmusic import get_track_lyrics
     return await asyncio.to_thread(get_track_lyrics, video_id, title, artist)
 
+@router.post("/{video_id}/highlights")
+async def add_highlight(
+    video_id: str,
+    highlight: HighlightCreate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Mark a specific timestamp as liked/highlighted by the user."""
+    from app.services.player_service import add_track_highlight
+    success = await add_track_highlight(db, user.id, video_id, highlight.timestamp)
+    return {"success": success}
 
+@router.get("/{video_id}/highlights", response_model=list[HighlightResponse])
+async def get_highlights(
+    video_id: str,
+    db: AsyncSession = Depends(get_db)
+):
+    """Get aggregated highlights for a track."""
+    from app.services.player_service import get_track_highlights
+    return await get_track_highlights(db, video_id)

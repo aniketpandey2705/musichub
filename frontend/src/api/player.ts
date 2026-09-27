@@ -38,3 +38,18 @@ export async function getLyrics(videoId: string, title: string = '', artist: str
   return data
 }
 
+export interface HighlightResponse {
+  timestamp: number
+  count: number
+}
+
+export async function getHighlights(videoId: string): Promise<HighlightResponse[]> {
+  const { data } = await apiClient.get<HighlightResponse[]>(`/player/${videoId}/highlights`)
+  return data
+}
+
+export async function addHighlight(videoId: string, timestamp: number): Promise<{ success: boolean }> {
+  const { data } = await apiClient.post<{ success: boolean }>(`/player/${videoId}/highlights`, { timestamp })
+  return data
+}
+
