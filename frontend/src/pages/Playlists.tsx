@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Trash2, List as ListIcon, LayoutGrid, Check, X, GripVertical, Play, Shuffle, DownloadCloud, Import, Link2, CheckCircle2, XCircle, Loader2 } from 'lucide-react'
+import { Plus, Trash2, List as ListIcon, LayoutGrid, Check, X, GripVertical, Play, Shuffle, DownloadCloud, Import, Link2, CheckCircle2, XCircle, Loader2, Pin, PinOff } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { EmptyState } from '@/components/EmptyState'
 import { SongCard } from '@/components/SongCard'
@@ -16,10 +16,12 @@ import { Link } from 'react-router-dom'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useDownloadStore } from '@/stores/downloadStore'
 import { useToastStore } from '@/stores/toastStore'
+import { useSidebarStore } from '@/stores/sidebarStore'
 import { getProxyImageUrl } from '@/utils/image'
 
 export function Playlists() {
   const queryClient = useQueryClient()
+  const { pinnedPlaylistIds, togglePlaylist } = useSidebarStore()
   const { data: dbPlaylists = [] } = useQuery({ queryKey: ['playlists'], queryFn: getPlaylists })
   const { data: topListening } = useQuery({ queryKey: ['history', 'top'], queryFn: () => getTopListening(20) })
   
@@ -444,15 +446,30 @@ export function Playlists() {
                 </div>
               </div>
               {!(active as any).isSystem && (
-                <Tooltip content="Delete playlist" position="bottom">
-                  <button
-                    onClick={() => setIsConfirmOpen(true)}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-glass-border bg-white/[0.04] text-text-tertiary hover:border-danger/40 hover:text-danger transition-all btn-press shrink-0 focus:outline-none"
-                    aria-label={`Delete ${active.title}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </Tooltip>
+                <div className="flex flex-col gap-2 shrink-0">
+                  <Tooltip content={pinnedPlaylistIds.includes(active.id) ? "Unpin from sidebar" : "Pin to sidebar"} position="bottom">
+                    <button
+                      onClick={() => togglePlaylist(active.id)}
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl border border-glass-border transition-all btn-press focus:outline-none ${
+                        pinnedPlaylistIds.includes(active.id)
+                          ? 'text-accent border-accent/40 bg-accent/10'
+                          : 'bg-white/[0.04] text-text-tertiary hover:border-white/20 hover:text-white'
+                      }`}
+                      aria-label="Toggle pin to sidebar"
+                    >
+                      {pinnedPlaylistIds.includes(active.id) ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+                    </button>
+                  </Tooltip>
+                  <Tooltip content="Delete playlist" position="bottom">
+                    <button
+                      onClick={() => setIsConfirmOpen(true)}
+                      className="flex h-10 w-10 items-center justify-center rounded-xl border border-glass-border bg-white/[0.04] text-text-tertiary hover:border-danger/40 hover:text-danger transition-all btn-press focus:outline-none"
+                      aria-label={`Delete ${active.title}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </Tooltip>
+                </div>
               )}
             </div>
 

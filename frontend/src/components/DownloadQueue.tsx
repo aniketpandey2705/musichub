@@ -67,7 +67,7 @@ function DownloadItem({ dl, onCancel }: { dl: Download; onCancel: () => void }) 
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 10, scale: 0.95 }}
       transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
-      className="rounded-2xl border border-white/10 bg-bg-sheet/80 backdrop-blur-3xl p-3.5 shadow-[0_8px_30px_rgba(0,0,0,0.8)] relative overflow-hidden"
+      className="rounded-2xl border border-glass-border bg-bg-sheet/80 backdrop-blur-3xl p-3.5 shadow-float relative overflow-hidden"
       role="status"
       aria-live="polite"
     >

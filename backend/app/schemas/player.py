@@ -33,3 +33,4 @@ class HighlightCreate(BaseModel):
 class HighlightResponse(BaseModel):
     timestamp: int
     count: int
+    is_liked_by_me: bool = False

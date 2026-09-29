@@ -126,8 +126,21 @@ async def add_highlight(
 @router.get("/{video_id}/highlights", response_model=list[HighlightResponse])
 async def get_highlights(
     video_id: str,
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     """Get aggregated highlights for a track."""
     from app.services.player_service import get_track_highlights
-    return await get_track_highlights(db, video_id)
+    return await get_track_highlights(db, video_id, user.id)
+
+@router.delete("/{video_id}/highlights/{timestamp}")
+async def delete_highlight(
+    video_id: str,
+    timestamp: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Remove a specific timestamp highlight by the user."""
+    from app.services.player_service import remove_track_highlight
+    success = await remove_track_highlight(db, user.id, video_id, timestamp)
+    return {"success": success}

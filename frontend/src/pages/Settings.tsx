@@ -8,6 +8,7 @@ import { useLibraryStore } from '@/stores/libraryStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useToastStore } from '@/stores/toastStore'
 import { getQuotaStatus, checkYtdlpHealth } from '@/api/system'
+import { useThemeStore } from '@/stores/themeStore'
 
 const APP_VERSION = '0.1.0'
 
@@ -16,6 +17,7 @@ export function Settings() {
   const { defaultFormat, density, setDefaultFormat, setDensity } = useLibraryStore()
   const { user, logout } = useAuthStore()
   const pushToast = useToastStore((s) => s.pushToast)
+  const { theme, setTheme } = useThemeStore()
 
   const clearMutation = useMutation({
     mutationFn: clearDownloadHistory,
@@ -86,6 +88,26 @@ export function Settings() {
             </SettingRow>
           </Section>
         )}
+
+        <Section title="Appearance">
+          <SettingRow title="Theme" description="Choose your preferred color theme">
+            <div className="flex rounded-full bg-white/10 p-0.5">
+              {(['dark', 'light'] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTheme(t)}
+                  className={`rounded-full px-4 py-1.5 text-[11px] font-bold capitalize transition-all ${
+                    theme === t
+                      ? 'bg-accent text-white shadow-md'
+                      : 'text-white/60 hover:text-white'
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </SettingRow>
+        </Section>
 
         <Section title="Playback & Display">
           <SettingRow title="Download Format" description="Format used when saving tracks offline">

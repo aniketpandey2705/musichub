@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { getProxyStreamUrl, startPlay, getHighlights, addHighlight } from '@/api/player'
+import { getProxyStreamUrl, startPlay, getHighlights, addHighlight, deleteHighlight } from '@/api/player'
 import type { PlayRequest, HighlightResponse } from '@/api/player'
 import { cacheAudio, getCachedAudio } from '@/utils/audioCache'
 import type { TrackPalette } from '@/types'
@@ -205,6 +205,7 @@ interface PlayerStore {
   _play: (track: Track, recordHistory?: boolean) => Promise<void>
   fetchHighlights: (videoId: string) => Promise<void>
   markHighlight: (timestamp: number) => Promise<void>
+  removeHighlight: (timestamp: number) => Promise<void>
 }
 
 function isSameSrc(src: string | null, url: string): boolean {
@@ -307,6 +308,7 @@ export const usePlayerStore = create<PlayerStore>()(
         
         if (!track.blobUrl) {
           const cachedBlob = await getCachedAudio(track.video_id)
+          if (get().activeTrack?.tempId !== track.tempId) return // Abort if a new song was played
           if (cachedBlob) {
             const blobUrl = URL.createObjectURL(cachedBlob)
             track.blobUrl = blobUrl
@@ -344,6 +346,8 @@ export const usePlayerStore = create<PlayerStore>()(
             // Clean up listeners
             window.electronAPI.removeStreamListeners()
 
+            if (get().activeTrack?.tempId !== track.tempId) return // Abort if a new song was played
+
             if (!localUrl) {
               console.error("Local yt-dlp failed to extract stream, and backend fallback is disabled.")
               set({ isPlaying: false, streamStatus: 'error', downloadError: 'Failed to download audio' })
@@ -363,6 +367,8 @@ export const usePlayerStore = create<PlayerStore>()(
             cacheAudio(track.video_id, srcToPlay).catch(console.error)
           }
         }
+
+        if (get().activeTrack?.tempId !== track.tempId) return // Final check before setting src
 
         if (!isSameSrc(audio.src, srcToPlay)) audio.src = srcToPlay
         audio.play().catch(console.error)
@@ -723,8 +729,9 @@ export const usePlayerStore = create<PlayerStore>()(
         let newHighlights = [...highlights]
         if (existingIndex >= 0) {
           newHighlights[existingIndex].count += 1
+          newHighlights[existingIndex].is_liked_by_me = true
         } else {
-          newHighlights.push({ timestamp, count: 1 })
+          newHighlights.push({ timestamp, count: 1, is_liked_by_me: true })
           newHighlights.sort((a, b) => a.timestamp - b.timestamp)
         }
         
@@ -734,7 +741,30 @@ export const usePlayerStore = create<PlayerStore>()(
           await addHighlight(activeTrack.video_id, timestamp)
         } catch (e) {
           console.error('Failed to mark highlight', e)
-          set({ highlights }) // revert if error? ignoring for now
+        }
+      },
+      
+      removeHighlight: async (timestamp: number) => {
+        const { activeTrack, highlights } = get()
+        if (!activeTrack) return
+        
+        const existingIndex = highlights.findIndex((h) => h.timestamp === timestamp)
+        if (existingIndex < 0) return
+        
+        let newHighlights = [...highlights]
+        newHighlights[existingIndex].count -= 1
+        newHighlights[existingIndex].is_liked_by_me = false
+        
+        if (newHighlights[existingIndex].count <= 0) {
+          newHighlights.splice(existingIndex, 1)
+        }
+        
+        set({ highlights: newHighlights })
+        
+        try {
+          await deleteHighlight(activeTrack.video_id, timestamp)
+        } catch (e) {
+          console.error('Failed to remove highlight', e)
         }
       },
     }),

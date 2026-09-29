@@ -10,16 +10,27 @@ import { Downloads } from '@/pages/Downloads'
 import { Settings } from '@/pages/Settings'
 import { Auth } from '@/pages/Auth'
 import { TopArtists } from '@/pages/TopArtists'
+import { MadeForYou } from '@/pages/MadeForYou'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { useAuthStore } from '@/stores/authStore'
+import { useThemeStore } from '@/stores/themeStore'
 import { useEffect } from 'react'
 
 export default function App() {
   const checkSession = useAuthStore(state => state.checkSession)
+  const theme = useThemeStore(state => state.theme)
 
   useEffect(() => {
     checkSession()
   }, [checkSession])
+
+  useEffect(() => {
+    if (theme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light')
+    } else {
+      document.documentElement.removeAttribute('data-theme')
+    }
+  }, [theme])
 
   return (
     <HashRouter>
@@ -40,6 +51,7 @@ export default function App() {
                 <Route path="/history"   element={<History />} />
                 <Route path="/settings"  element={<Settings />} />
                 <Route path="/top-artists" element={<TopArtists />} />
+                <Route path="/made-for-you" element={<MadeForYou />} />
                 {/* Legacy redirect - old "/" was search, now "/" is Home */}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

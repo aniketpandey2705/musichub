@@ -41,6 +41,7 @@ export async function getLyrics(videoId: string, title: string = '', artist: str
 export interface HighlightResponse {
   timestamp: number
   count: number
+  is_liked_by_me: boolean
 }
 
 export async function getHighlights(videoId: string): Promise<HighlightResponse[]> {
@@ -53,3 +54,7 @@ export async function addHighlight(videoId: string, timestamp: number): Promise<
   return data
 }
 
+export async function deleteHighlight(videoId: string, timestamp: number): Promise<{ success: boolean }> {
+  const { data } = await apiClient.delete<{ success: boolean }>(`/player/${videoId}/highlights/${timestamp}`)
+  return data
+}

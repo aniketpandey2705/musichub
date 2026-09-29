@@ -13,6 +13,7 @@ import { getProxyImageUrl } from '@/utils/image'
 import { getPlaylists } from '@/api/playlists'
 import { getRecommendations } from '@/api/search'
 import { ArtistCard } from '@/components/ArtistCard'
+import { ProfileButton } from '@/components/ProfileButton'
 
 const FILTER_PILLS = ['All', 'Trending', 'Chill', 'Workout', 'Focus']
 
@@ -90,7 +91,7 @@ export function Home() {
         if (container.scrollLeft >= maxScroll - 10) {
           container.scrollTo({ left: 0, behavior: 'smooth' })
         } else {
-          container.scrollBy({ left: 356, behavior: 'smooth' })
+          container.scrollBy({ left: 240, behavior: 'smooth' })
         }
       }, 5000)
     }
@@ -164,7 +165,8 @@ export function Home() {
     : 'Top chart hits & curated weekly discoveries'
 
   return (
-    <div className="h-full overflow-y-auto bg-bg-base pt-8 pb-[100px] space-y-8">
+    <div className="relative h-full overflow-y-auto bg-bg-base pt-8 pb-[100px] space-y-8">
+      <ProfileButton />
 
       {/* ── Top Header ───────────── */}
       <div className="flex flex-col px-4 md:px-8">
@@ -217,192 +219,194 @@ export function Home() {
 
       {/* Category Pills removed as per user request */}
 
-      {/* ── Hero Section: Featured, Top Listening & User Playlists ──────────────────── */}
+      {/* ── Hero Section: Apple Music–style floating cards ──────────────────── */}
       <section>
-        <div ref={heroScrollRef} className="flex gap-4 h-scroll pb-4 items-start px-4 md:px-8" style={{ maxWidth: '100%' }}>
+        <div ref={heroScrollRef} className="flex gap-5 h-scroll pb-6 items-start px-4 md:px-8" style={{ maxWidth: '100%' }}>
             
             {/* 1. Hero Featured Card */}
-            <button
-              className="flex-shrink-0 relative overflow-hidden text-left btn-press group/hero flex flex-col border border-white/10"
-              style={{ width: '85vw', maxWidth: '300px', height: '240px', borderRadius: '12px' }}
-              onClick={handlePlayFeaturedMix}
-              aria-label="Play featured mix"
-            >
-              {/* Full Image Background */}
-              <div className="absolute inset-0 w-full h-full overflow-hidden">
-                <img
-                  src={heroThumbnail}
-                  alt=""
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover/hero:scale-105"
-                />
-              </div>
-              
-              {/* Gradient for text legibility */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
-              
-              {/* Text/Bottom Section - Blurred */}
-              <div className="absolute bottom-0 left-0 right-0 p-3.5 flex justify-between items-center backdrop-blur-xl bg-black/40 border-t border-white/10">
-                <div className="flex flex-col min-w-0 pr-3">
-                  <span className="text-[9px] font-bold tracking-[1.5px] uppercase text-[#FF2D55] mb-1">
-                    Featured Mix
-                  </span>
-                  <h2 className="text-[15px] font-bold text-white leading-tight truncate drop-shadow-md">
-                    {heroTitle}
-                  </h2>
-                  <p className="text-[12px] font-medium text-white/70 truncate mt-0.5">{heroSubtitle}</p>
-                </div>
-                
-                <div className="flex-shrink-0 flex items-center justify-center h-10 w-10 rounded-full bg-white/10 border border-white/20 text-white transition-all duration-300 group-hover/hero:bg-white/20 group-hover/hero:scale-105 shadow-sm backdrop-blur-md">
-                  <Play className="h-4 w-4 fill-current ml-0.5" />
-                </div>
-              </div>
-            </button>
-
-            {/* 2. Top Listening Playlist Card */}
-            {hasTopListening && (
+            <div className="flex flex-col gap-2.5 flex-shrink-0">
+              <span className="text-[12px] font-normal pl-0.5" style={{ color: 'var(--card-label)' }}>Featured Mix</span>
               <button
-                className="flex-shrink-0 relative overflow-hidden text-left btn-press group/hero flex flex-col border border-white/10"
-                style={{ width: '85vw', maxWidth: '300px', height: '240px', borderRadius: '12px' }}
-                onClick={() => {
-                  usePlayerStore.getState().playContext('playlist', null, topListening.map((t: any) => ({
-                    video_id: t.video_id,
-                    title: t.title,
-                    channel: t.channel,
-                    thumbnail_url: t.thumbnail_url,
-                    duration: t.duration,
-                  })))
-                }}
-                aria-label="Play top listening"
+                className="relative overflow-hidden text-left btn-press group/hero"
+                style={{ width: '200px', height: '270px', borderRadius: '14px', boxShadow: 'var(--card-shadow)' }}
+                onClick={handlePlayFeaturedMix}
+                aria-label="Play featured mix"
               >
                 {/* Full Image Background */}
-                <div className="absolute inset-0 w-full h-full overflow-hidden">
+                <div className="absolute inset-0 w-full h-full" style={{ borderRadius: '14px', overflow: 'hidden' }}>
                   <img
-                    src={getProxyImageUrl(topListening[0]?.thumbnail_url)}
-                    alt="Top Listening"
-                    className="w-full h-full object-cover transition-transform duration-700 group-hover/hero:scale-105"
-                  />
-                </div>
-                
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
-                
-                {/* Text/Bottom Section - Blurred */}
-                <div className="absolute bottom-0 left-0 right-0 p-3.5 flex justify-between items-center backdrop-blur-xl bg-black/40 border-t border-white/10">
-                  <div className="flex flex-col min-w-0 pr-3">
-                    <span className="text-[9px] font-bold tracking-[1.5px] uppercase text-[#FF2D55] mb-1">
-                      Your Top 20
-                    </span>
-                    <h2 className="text-[15px] font-bold text-white leading-tight truncate drop-shadow-md">
-                      Top Listening
-                    </h2>
-                    <p className="text-[12px] font-medium text-white/70 truncate mt-0.5">Your most played tracks</p>
-                  </div>
-                  
-                  <div className="flex-shrink-0 flex items-center justify-center h-10 w-10 rounded-full bg-white/10 border border-white/20 text-white transition-all duration-300 group-hover/hero:bg-white/20 group-hover/hero:scale-105 shadow-sm backdrop-blur-md">
-                    <Play className="h-4 w-4 fill-current ml-0.5" />
-                  </div>
-                </div>
-              </button>
-            )}
-
-            {/* 3. The Supermix (Generated on the fly with real Recommendations) */}
-            {!topLoading && topListening.length > 0 && (
-              <button
-                className="flex-shrink-0 relative overflow-hidden text-left btn-press group/hero flex flex-col border border-white/10"
-                style={{ width: '85vw', maxWidth: '300px', height: '240px', borderRadius: '12px' }}
-                onClick={handlePlaySupermix}
-                disabled={isGeneratingMix}
-                aria-label="Play recommendations"
-              >
-                {/* Image Background seeded by top track */}
-                <div className="absolute inset-0 w-full h-full overflow-hidden flex">
-                  <img
-                    src={getProxyImageUrl(topListening[0].thumbnail_url)}
+                    src={heroThumbnail}
                     alt=""
                     className="w-full h-full object-cover transition-transform duration-700 group-hover/hero:scale-105"
                   />
                 </div>
                 
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
+                {/* ♪ MusicHub branding top-right */}
+                <div className="absolute top-3 right-3 z-10">
+                  <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ MusicHub</span>
+                </div>
                 
-                {/* Text/Bottom Section - Blurred */}
-                <div className="absolute bottom-0 left-0 right-0 p-3.5 flex justify-between items-center backdrop-blur-xl bg-black/40 border-t border-white/10">
-                  <div className="flex flex-col min-w-0 pr-3">
-                    <span className="text-[9px] font-bold tracking-[1.5px] uppercase text-[#FF2D55] mb-1 flex items-center gap-1.5">
-                      <Sparkles className="h-3 w-3" /> Recommended
-                    </span>
-                    <h2 className="text-[15px] font-bold text-white leading-tight truncate drop-shadow-md">
-                      Smart Radio
-                    </h2>
-                    <p className="text-[12px] font-medium text-white/70 truncate mt-0.5">
-                      {isGeneratingMix ? 'Generating...' : `Based on ${topListening[0].title}`}
-                    </p>
-                  </div>
-                  
-                  <div className="flex-shrink-0 flex items-center justify-center h-10 w-10 rounded-full bg-white/10 border border-white/20 text-white transition-all duration-300 group-hover/hero:bg-white/20 group-hover/hero:scale-105 shadow-sm backdrop-blur-md">
-                    {isGeneratingMix ? (
-                      <Disc3 className="h-4 w-4 animate-spin-slow text-accent" />
-                    ) : (
-                      <Play className="h-4 w-4 fill-current ml-0.5" />
-                    )}
+                <div
+                  className="absolute bottom-0 left-0 right-0 p-3.5 backdrop-blur-2xl"
+                  style={{ background: 'var(--card-panel-bg)', borderRadius: '0 0 14px 14px', borderTop: '1px solid var(--card-panel-border)' }}
+                >
+                  <h2 className="text-[15px] font-bold leading-tight truncate" style={{ color: 'var(--card-panel-title)' }}>
+                    {heroTitle}
+                  </h2>
+                  <p className="text-[11px] font-normal line-clamp-2 leading-snug mt-1" style={{ color: 'var(--card-panel-subtitle)' }}>
+                    {heroSubtitle}
+                  </p>
+                </div>
+                
+                {/* Hover Play Overlay */}
+                <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/hero:opacity-100 transition-opacity duration-300 flex items-center justify-center" style={{ borderRadius: '14px' }}>
+                  <div className="w-14 h-14 rounded-full bg-white/25 backdrop-blur-md border border-white/40 text-white flex items-center justify-center shadow-lg transform translate-y-2 group-hover/hero:translate-y-0 transition-all duration-300">
+                    <Play className="h-6 w-6 fill-current ml-0.5" />
                   </div>
                 </div>
               </button>
-            )}
+            </div>
 
-            {/* 4. User Playlists (Same Hero Design) */}
-            {userPlaylists.map((playlist: any) => (
-              <button
-                key={playlist.id}
-                className="flex-shrink-0 relative overflow-hidden text-left btn-press group/hero flex flex-col border border-white/10"
-                style={{ width: '85vw', maxWidth: '300px', height: '240px', borderRadius: '12px' }}
-                onClick={() => {
-                  if (!playlist.songs?.length) return
-                  usePlayerStore.getState().playContext('playlist', null, playlist.songs.map((t: any) => ({
-                    video_id: t.video_id,
-                    title: t.title,
-                    channel: t.channel,
-                    thumbnail_url: t.thumbnail_url,
-                    duration: t.duration,
-                  })))
-                }}
-                aria-label={`Play ${playlist.title}`}
-              >
-                {/* Full Image Background */}
-                <div className="absolute inset-0 w-full h-full overflow-hidden">
-                  {playlist.songs?.[0] ? (
+            {/* 2. Top Listening Card */}
+            {hasTopListening && (
+              <div className="flex flex-col gap-2.5 flex-shrink-0">
+                <span className="text-[12px] font-normal pl-0.5" style={{ color: 'var(--card-label)' }}>Made for You</span>
+                <button
+                  className="relative overflow-hidden text-left btn-press group/hero"
+                  style={{ width: '200px', height: '270px', borderRadius: '14px', boxShadow: 'var(--card-shadow)' }}
+                  onClick={() => {
+                    usePlayerStore.getState().playContext('playlist', null, topListening.map((t: any) => ({
+                      video_id: t.video_id,
+                      title: t.title,
+                      channel: t.channel,
+                      thumbnail_url: t.thumbnail_url,
+                      duration: t.duration,
+                    })))
+                  }}
+                  aria-label="Play top listening"
+                >
+                  <div className="absolute inset-0 w-full h-full" style={{ borderRadius: '14px', overflow: 'hidden' }}>
                     <img
-                      src={getProxyImageUrl(playlist.songs[0].thumbnail_url)}
-                      alt={playlist.title}
+                      src={getProxyImageUrl(topListening[0]?.thumbnail_url)}
+                      alt="Top Listening"
                       className="w-full h-full object-cover transition-transform duration-700 group-hover/hero:scale-105"
                     />
-                  ) : (
-                    <div className="w-full h-full bg-[#1e1e1e] flex items-center justify-center">
-                      <ListMusic className="h-10 w-10 text-white/20" />
+                  </div>
+                  <div className="absolute top-3 right-3 z-10">
+                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ MusicHub</span>
+                  </div>
+                  <div
+                    className="absolute bottom-0 left-0 right-0 p-3.5 backdrop-blur-2xl"
+                    style={{ background: 'var(--card-panel-bg)', borderRadius: '0 0 14px 14px', borderTop: '1px solid var(--card-panel-border)' }}
+                  >
+                    <h2 className="text-[15px] font-bold leading-tight truncate" style={{ color: 'var(--card-panel-title)' }}>Top Listening</h2>
+                    <p className="text-[11px] font-normal line-clamp-2 leading-snug mt-1" style={{ color: 'var(--card-panel-subtitle)' }}>Your most played tracks</p>
+                  </div>
+                  <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/hero:opacity-100 transition-opacity duration-300 flex items-center justify-center" style={{ borderRadius: '14px' }}>
+                    <div className="w-14 h-14 rounded-full bg-white/25 backdrop-blur-md border border-white/40 text-white flex items-center justify-center shadow-lg transform translate-y-2 group-hover/hero:translate-y-0 transition-all duration-300">
+                      <Play className="h-6 w-6 fill-current ml-0.5" />
                     </div>
-                  )}
-                </div>
-                
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
-                
-                {/* Text/Bottom Section - Blurred */}
-                <div className="absolute bottom-0 left-0 right-0 p-3.5 flex justify-between items-center backdrop-blur-xl bg-black/40 border-t border-white/10">
-                  <div className="flex flex-col min-w-0 pr-3">
-                    <span className="text-[9px] font-bold tracking-[1.5px] uppercase text-[#FF2D55] mb-1">
-                      Playlist
-                    </span>
-                    <h2 className="text-[15px] font-bold text-white leading-tight truncate drop-shadow-md">
-                      {playlist.title}
-                    </h2>
-                    <p className="text-[12px] font-medium text-white/70 truncate mt-0.5">
+                  </div>
+                </button>
+              </div>
+            )}
+
+            {/* 3. Smart Radio / Recommended */}
+            {!topLoading && topListening.length > 0 && (
+              <div className="flex flex-col gap-2.5 flex-shrink-0">
+                <span className="text-[12px] font-normal pl-0.5 flex items-center gap-1" style={{ color: 'var(--card-label)' }}>
+                  <Sparkles className="h-3 w-3" /> Recommended
+                </span>
+                <button
+                  className="relative overflow-hidden text-left btn-press group/hero"
+                  style={{ width: '200px', height: '270px', borderRadius: '14px', boxShadow: 'var(--card-shadow)' }}
+                  onClick={handlePlaySupermix}
+                  disabled={isGeneratingMix}
+                  aria-label="Play recommendations"
+                >
+                  <div className="absolute inset-0 w-full h-full" style={{ borderRadius: '14px', overflow: 'hidden' }}>
+                    <img
+                      src={getProxyImageUrl(topListening[0].thumbnail_url)}
+                      alt=""
+                      className="w-full h-full object-cover transition-transform duration-700 group-hover/hero:scale-105"
+                    />
+                  </div>
+                  <div className="absolute top-3 right-3 z-10">
+                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ MusicHub</span>
+                  </div>
+                  <div
+                    className="absolute bottom-0 left-0 right-0 p-3.5 backdrop-blur-2xl"
+                    style={{ background: 'var(--card-panel-bg)', borderRadius: '0 0 14px 14px', borderTop: '1px solid var(--card-panel-border)' }}
+                  >
+                    <h2 className="text-[15px] font-bold leading-tight truncate" style={{ color: 'var(--card-panel-title)' }}>Smart Radio</h2>
+                    <p className="text-[11px] font-normal line-clamp-2 leading-snug mt-1" style={{ color: 'var(--card-panel-subtitle)' }}>
+                      {isGeneratingMix ? 'Generating your mix...' : `Based on ${topListening[0].title}`}
+                    </p>
+                  </div>
+                  <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/hero:opacity-100 transition-opacity duration-300 flex items-center justify-center" style={{ borderRadius: '14px' }}>
+                    <div className="w-14 h-14 rounded-full bg-white/25 backdrop-blur-md border border-white/40 text-white flex items-center justify-center shadow-lg transform translate-y-2 group-hover/hero:translate-y-0 transition-all duration-300">
+                      {isGeneratingMix ? (
+                        <Disc3 className="h-6 w-6 animate-spin-slow text-accent" />
+                      ) : (
+                        <Play className="h-6 w-6 fill-current ml-0.5" />
+                      )}
+                    </div>
+                  </div>
+                </button>
+              </div>
+            )}
+
+            {/* 4. User Playlists */}
+            {userPlaylists.map((playlist: any) => (
+              <div key={playlist.id} className="flex flex-col gap-2.5 flex-shrink-0">
+                <span className="text-[12px] font-normal pl-0.5" style={{ color: 'var(--card-label)' }}>Playlist</span>
+                <button
+                  className="relative overflow-hidden text-left btn-press group/hero"
+                  style={{ width: '200px', height: '270px', borderRadius: '14px', boxShadow: 'var(--card-shadow)' }}
+                  onClick={() => {
+                    if (!playlist.songs?.length) return
+                    usePlayerStore.getState().playContext('playlist', null, playlist.songs.map((t: any) => ({
+                      video_id: t.video_id,
+                      title: t.title,
+                      channel: t.channel,
+                      thumbnail_url: t.thumbnail_url,
+                      duration: t.duration,
+                    })))
+                  }}
+                  aria-label={`Play ${playlist.title}`}
+                >
+                  <div className="absolute inset-0 w-full h-full" style={{ borderRadius: '14px', overflow: 'hidden' }}>
+                    {playlist.songs?.[0] ? (
+                      <img
+                        src={getProxyImageUrl(playlist.songs[0].thumbnail_url)}
+                        alt={playlist.title}
+                        className="w-full h-full object-cover transition-transform duration-700 group-hover/hero:scale-105"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center" style={{ background: 'var(--card-empty-bg)' }}>
+                        <ListMusic className="h-10 w-10" style={{ color: 'var(--card-empty-icon)' }} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="absolute top-3 right-3 z-10">
+                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ MusicHub</span>
+                  </div>
+                  <div
+                    className="absolute bottom-0 left-0 right-0 p-3.5 backdrop-blur-2xl"
+                    style={{ background: 'var(--card-panel-bg)', borderRadius: '0 0 14px 14px', borderTop: '1px solid var(--card-panel-border)' }}
+                  >
+                    <h2 className="text-[15px] font-bold leading-tight truncate" style={{ color: 'var(--card-panel-title)' }}>{playlist.title}</h2>
+                    <p className="text-[11px] font-normal line-clamp-2 leading-snug mt-1" style={{ color: 'var(--card-panel-subtitle)' }}>
                       {playlist.songs?.length || 0} track{playlist.songs?.length !== 1 ? 's' : ''}
                     </p>
                   </div>
-                  
-                  <div className="flex-shrink-0 flex items-center justify-center h-10 w-10 rounded-full bg-white/10 border border-white/20 text-white transition-all duration-300 group-hover/hero:bg-white/20 group-hover/hero:scale-105 shadow-sm backdrop-blur-md">
-                    <Play className="h-4 w-4 fill-current ml-0.5" />
+                  <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/hero:opacity-100 transition-opacity duration-300 flex items-center justify-center" style={{ borderRadius: '14px' }}>
+                    <div className="w-14 h-14 rounded-full bg-white/25 backdrop-blur-md border border-white/40 text-white flex items-center justify-center shadow-lg transform translate-y-2 group-hover/hero:translate-y-0 transition-all duration-300">
+                      <Play className="h-6 w-6 fill-current ml-0.5" />
+                    </div>
                   </div>
-                </div>
-              </button>
+                </button>
+              </div>
             ))}
 
         </div>
@@ -450,8 +454,8 @@ export function Home() {
                 >
                   {/* Card image */}
                   <div
-                    className="relative overflow-hidden"
-                    style={{ width: 140, height: 140, borderRadius: 18, background: 'rgba(255,255,255,0.04)', boxShadow: '0 4px 12px rgba(0,0,0,0.30)' }}
+                    className="relative overflow-hidden bg-white/[0.04] shadow-card"
+                    style={{ width: 140, height: 140, borderRadius: 18 }}
                   >
                     <img
                       src={getProxyImageUrl(item.thumbnail_url)}
@@ -565,8 +569,7 @@ export function Home() {
       {/* ── Empty / Welcome State ──────────────────────────────────────── */}
       {isEmpty && (
         <section
-          className="flex flex-col items-center text-center py-12 px-6 mx-4 md:mx-8 rounded-hero"
-          style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+          className="flex flex-col items-center text-center py-12 px-6 mx-4 md:mx-8 rounded-hero bg-white/[0.03] border border-glass-border"
         >
             <div
               className="flex h-16 w-16 items-center justify-center rounded-2xl mb-4"
@@ -608,8 +611,8 @@ function SongRow({ track, isCurrent, onPress }: { track: any; isCurrent: boolean
     >
       {/* Thumbnail */}
       <div
-        className="relative flex-shrink-0 overflow-hidden"
-        style={{ width: 48, height: 48, borderRadius: 8, background: 'rgba(255,255,255,0.04)', boxShadow: '0 2px 6px rgba(0,0,0,0.20)' }}
+        className="relative flex-shrink-0 overflow-hidden bg-white/[0.04] shadow-subtle"
+        style={{ width: 48, height: 48, borderRadius: 8 }}
       >
         <img
           src={getProxyImageUrl(track.thumbnail_url)}
@@ -654,7 +657,7 @@ function SongRow({ track, isCurrent, onPress }: { track: any; isCurrent: boolean
 
 function Tip({ icon, text }: { icon: React.ReactNode; text: string }) {
   return (
-    <span className="flex items-center gap-2 rounded-pill px-3.5 py-1.5 text-xs font-semibold text-text-secondary" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}>
+    <span className="flex items-center gap-2 rounded-pill px-3.5 py-1.5 text-xs font-semibold text-text-secondary bg-white/[0.06] border border-glass-border">
       {icon}
       {text}
     </span>

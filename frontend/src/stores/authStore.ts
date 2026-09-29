@@ -16,6 +16,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isInitialized: false,
   
   login: (user: User) => {
+    if (user.token) {
+      localStorage.setItem('auth_token', user.token)
+    }
     set({ user, isInitialized: true, isLoading: false })
   },
   
@@ -25,6 +28,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (e) {
       console.error('Logout error', e)
     } finally {
+      localStorage.removeItem('auth_token')
       set({ user: null })
     }
   },
@@ -46,5 +50,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
 // Handle 401 events globally to clear auth state
 window.addEventListener('auth:unauthorized', () => {
+  localStorage.removeItem('auth_token')
   useAuthStore.setState({ user: null })
 })

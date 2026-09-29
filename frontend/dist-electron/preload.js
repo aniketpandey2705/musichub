@@ -1,1 +1,24 @@
-"use strict";const{contextBridge:t,ipcRenderer:o}=require("electron");t.exposeInMainWorld("electronAPI",{getStreamUrl:e=>o.invoke("getStreamUrl",e),downloadAudio:(e,r)=>o.invoke("downloadAudio",{videoId:e,title:r}),cacheImage:(e,r)=>o.invoke("cacheImage",{videoId:e,url:r}),getCachedImage:e=>o.invoke("getCachedImage",e),clearAllLocalData:()=>o.invoke("clearAllLocalData"),onStreamProgress:e=>{const r=(n,a)=>e(a);return o.on("stream-download-progress",r),r},onStreamError:e=>{const r=(n,a)=>e(a);return o.on("stream-download-error",r),r},removeStreamListeners:()=>{o.removeAllListeners("stream-download-progress"),o.removeAllListeners("stream-download-error")}});
+"use strict";
+const { contextBridge, ipcRenderer } = require("electron");
+contextBridge.exposeInMainWorld("electronAPI", {
+  getStreamUrl: (videoId) => ipcRenderer.invoke("getStreamUrl", videoId),
+  downloadAudio: (videoId, title) => ipcRenderer.invoke("downloadAudio", { videoId, title }),
+  cacheImage: (videoId, url) => ipcRenderer.invoke("cacheImage", { videoId, url }),
+  getCachedImage: (videoId) => ipcRenderer.invoke("getCachedImage", videoId),
+  clearAllLocalData: () => ipcRenderer.invoke("clearAllLocalData"),
+  // Real-time download progress listeners
+  onStreamProgress: (callback) => {
+    const handler = (_event, data) => callback(data);
+    ipcRenderer.on("stream-download-progress", handler);
+    return handler;
+  },
+  onStreamError: (callback) => {
+    const handler = (_event, data) => callback(data);
+    ipcRenderer.on("stream-download-error", handler);
+    return handler;
+  },
+  removeStreamListeners: () => {
+    ipcRenderer.removeAllListeners("stream-download-progress");
+    ipcRenderer.removeAllListeners("stream-download-error");
+  }
+});

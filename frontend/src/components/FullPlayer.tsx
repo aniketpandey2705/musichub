@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useMemo, useCallback, memo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronDown, Disc3, Loader2, Music2, RotateCcw, Mic2, Maximize2, Minimize2 } from 'lucide-react'
-import { usePlayerStore, LOADING_MESSAGES } from '@/stores/playerStore'
+import { ChevronDown, Disc3, Loader2, Music2, RotateCcw, Mic2, Maximize2, Minimize2, Sparkles } from 'lucide-react'
+import { usePlayerStore, LOADING_MESSAGES, audio } from '@/stores/playerStore'
 import { useQuery } from '@tanstack/react-query'
 import { getLyrics } from '@/api/player'
 import { formatDuration } from '@/utils/format'
@@ -252,7 +252,7 @@ export function FullPlayer() {
       <div
         className={`absolute inset-0 pointer-events-none transition-[opacity,background-position] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${showLyrics ? 'opacity-100' : 'opacity-0'}`}
         style={{
-          background: 'linear-gradient(to left, #000000 0%, #000000 40%, rgba(0,0,0,0.7) 70%, transparent 100%)',
+          background: 'linear-gradient(to left, var(--bg-base) 0%, var(--bg-base) 40%, color-mix(in srgb, var(--bg-base) 70%, transparent) 70%, transparent 100%)',
           backgroundSize: '125% 100%',
           backgroundPosition: isQueueOpen ? '0% 50%' : '100% 50%',
         }}
@@ -628,10 +628,12 @@ const FullPlayerScrubber = memo(function FullPlayerScrubber({
   trackDuration: number
   canPlay: boolean
   seek: (t: number) => void
-  highlights?: { timestamp: number; count: number }[]
+  highlights?: { timestamp: number; count: number; is_liked_by_me?: boolean }[]
 }) {
   const currentTimeRef = useRef<HTMLSpanElement>(null)
   const durationTimeRef = useRef<HTMLSpanElement>(null)
+  const markHighlight = usePlayerStore(s => s.markHighlight)
+  const removeHighlight = usePlayerStore(s => s.removeHighlight)
 
   // RAF-driven time display
   useEffect(() => {
@@ -663,8 +665,10 @@ const FullPlayerScrubber = memo(function FullPlayerScrubber({
         disabled={!canPlay}
         useRAF={true}
         highlights={highlights}
+        onMarkHighlight={markHighlight}
+        onRemoveHighlight={removeHighlight}
       />
-      <div className="flex items-center justify-between text-xs font-medium tabular-nums text-white/50">
+      <div className="flex items-center justify-between text-xs font-medium tabular-nums text-white/50 relative mt-2">
         <span ref={currentTimeRef}>0:00</span>
         <span ref={durationTimeRef}>{formatDuration(trackDuration)}</span>
       </div>

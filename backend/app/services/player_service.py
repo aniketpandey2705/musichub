@@ -59,15 +59,19 @@ async def add_track_highlight(db: AsyncSession, user_id, track_id: str, timestam
     return False
 
 
-async def get_track_highlights(db: AsyncSession, track_id: str):
-    """Get aggregated highlights for a track."""
+async def get_track_highlights(db: AsyncSession, track_id: str, user_id: int = None):
+    """Get aggregated highlights for a track and if current user liked them."""
     from app.models.models import TrackHighlight
-    from sqlalchemy import select, func
+    from sqlalchemy import select, func, case
     
-    # We group by timestamp (maybe in 10-second intervals or exact seconds, for now exact)
+    # We group by timestamp
+    # We want count and also a boolean if the current user has liked it
+    user_like_expr = func.sum(case((TrackHighlight.user_id == user_id, 1), else_=0)) if user_id else func.sum(0)
+    
     stmt = select(
         TrackHighlight.timestamp,
-        func.count(TrackHighlight.id).label('count')
+        func.count(TrackHighlight.id).label('count'),
+        user_like_expr.label('liked_by_me')
     ).where(
         TrackHighlight.track_id == track_id
     ).group_by(
@@ -81,6 +85,21 @@ async def get_track_highlights(db: AsyncSession, track_id: str):
     for row in result.all():
         highlights.append({
             "timestamp": row.timestamp,
-            "count": row.count
+            "count": row.count,
+            "is_liked_by_me": bool(row.liked_by_me and row.liked_by_me > 0)
         })
     return highlights
+
+async def remove_track_highlight(db: AsyncSession, user_id: int, track_id: str, timestamp: int):
+    """Remove a highlight timestamp for a track."""
+    from app.models.models import TrackHighlight
+    from sqlalchemy import select, delete
+    
+    stmt = delete(TrackHighlight).where(
+        TrackHighlight.user_id == user_id,
+        TrackHighlight.track_id == track_id,
+        TrackHighlight.timestamp == timestamp
+    )
+    await db.execute(stmt)
+    await db.commit()
+    return True

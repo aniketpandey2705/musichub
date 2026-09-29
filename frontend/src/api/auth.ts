@@ -1,9 +1,10 @@
 import { apiClient } from './client'
 
 export interface User {
-  id: number
+  id: string | number
   email: string
-  created_at: string
+  created_at?: string
+  token?: string
 }
 
 export const authApi = {

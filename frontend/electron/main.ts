@@ -130,6 +130,12 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#0a0a0a',
+      symbolColor: '#ffffff',
+      height: 32,
+    },
     webPreferences: {
       preload: join(__dirname, 'preload.js'),
       contextIsolation: true,

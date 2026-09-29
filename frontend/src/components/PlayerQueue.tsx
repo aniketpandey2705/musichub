@@ -50,7 +50,7 @@ export function PlayerQueue() {
         animate={{ opacity: 1, x: 0 }}
         exit={{ opacity: 0, x: '100%' }}
         transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
-        className="fixed z-[61] top-0 right-0 flex flex-col overflow-hidden border-l border-white/[0.08] bg-[#0a0a0a] shadow-[-20px_0_60px_rgba(0,0,0,0.5)]"
+        className="fixed z-[61] top-0 right-0 flex flex-col overflow-hidden border-l border-glass-border bg-bg-sheet shadow-queue pt-8"
         style={{
           width: '100%',
           maxWidth: '380px',
@@ -59,7 +59,7 @@ export function PlayerQueue() {
         }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4 flex-none bg-[#0a0a0a]">
+        <div className="flex items-center justify-between border-b border-glass-border px-5 py-4 flex-none bg-bg-sheet">
           <div className="flex items-center gap-2.5">
             <ListMusic className="h-5 w-5 text-text-primary" />
             <p className="text-base font-bold text-text-primary tracking-tight">Next Up</p>
@@ -83,15 +83,19 @@ export function PlayerQueue() {
                 onClick={async () => {
                   try {
                     setIsLoadingRadio(true)
-                    const res = await getRecommendations(activeTrack.video_id, 20)
+                    const res = await getRecommendations(activeTrack.video_id, 11) // fetch enough to get 10 valid ones
                     if (res && res.tracks) {
-                      addTracksToQueue(res.tracks.map((t: any) => ({
-                        video_id: t.id ?? t.video_id,
-                        title: t.title,
-                        channel: t.channel ?? t.artist_name,
-                        thumbnail_url: t.thumbnail_url,
-                        duration: t.duration,
-                      })))
+                      // YTMusic watch playlist usually includes the current song itself, filter it out
+                      const nextTracks = res.tracks.filter((t: any) => (t.id ?? t.video_id) !== activeTrack.video_id).slice(0, 10)
+                      if (nextTracks.length > 0) {
+                        addTracksToQueue(nextTracks.map((t: any) => ({
+                          video_id: t.id ?? t.video_id,
+                          title: t.title,
+                          channel: t.channel ?? t.artist_name,
+                          thumbnail_url: t.thumbnail_url,
+                          duration: t.duration,
+                        })))
+                      }
                     }
                   } catch(e) {
                     console.error("Failed radio", e)

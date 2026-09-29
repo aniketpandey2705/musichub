@@ -225,7 +225,7 @@ export function SongActions({
   // Consistent size classes
   const sizeClass = iconOnly 
     ? (buttonClassName || "h-[34px] w-[34px]") 
-    : (buttonClassName || "h-[34px] w-[34px]")
+    : (buttonClassName || "h-[34px] w-auto px-3")
 
   // State base classes
   const activeBase = variant === 'ghost'
@@ -255,7 +255,7 @@ export function SongActions({
             ) : (
               <Play className={`${svgClass} fill-current`} />
             )}
-            <span className={iconOnly ? "sr-only" : "hidden sm:inline"}>{isCurrent && isPlaying ? 'Pause' : 'Play'}</span>
+            {!iconOnly && <span className="hidden sm:inline ml-1.5 text-[12px] font-medium">{isCurrent && isPlaying ? 'Pause' : 'Play'}</span>}
           </button>
         </Tooltip>
       )}
@@ -316,7 +316,7 @@ export function SongActions({
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95, y: 10 }}
                     transition={{ duration: 0.2 }}
-                    className="relative z-10 w-full h-full overflow-hidden rounded-2xl border border-white/10 bg-[#242424] shadow-[0_20px_60px_rgba(0,0,0,0.8)] flex flex-col"
+                    className="relative z-10 w-full overflow-hidden rounded-2xl border border-glass-border bg-bg-sheet shadow-float flex flex-col"
                     role="dialog"
                     onClick={stopPropagation}
                   >
@@ -420,17 +420,17 @@ export function SongActions({
       )}
 
       {showDownload && (
-        <div className="relative inline-flex items-center justify-center ml-1">
+        <div className="relative inline-flex items-center justify-center">
           <Tooltip content="Download">
             <button
               type="button"
               onMouseEnter={(e) => handleMouseEnter(e, 'download')}
               onMouseLeave={handleMouseLeave}
               aria-label={`Download ${track.title}`}
-              className="flex items-center justify-center gap-1.5 h-[32px] px-3.5 rounded-full bg-transparent border border-white/20 text-white transition-colors hover:bg-white/10 focus:outline-none text-[12px] font-medium"
+              className={`${btnBase} ${iconOnly ? (buttonClassName || "h-[34px] w-[34px]") : (buttonClassName || "h-[34px] px-3")} ${activePopover === 'download' ? activeBase : inactiveBase}`}
             >
-              <Download className="h-3.5 w-3.5" />
-              <span className={iconOnly ? "sr-only" : "hidden sm:inline"}>Download</span>
+              <Download className={svgClass} />
+              {!iconOnly && <span className="hidden sm:inline ml-1.5 text-[12px] font-medium">Download</span>}
             </button>
           </Tooltip>
           {typeof document !== 'undefined' && createPortal(
@@ -448,7 +448,7 @@ export function SongActions({
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95, y: 10 }}
                     transition={{ duration: 0.2 }}
-                    className="relative z-10 w-full overflow-hidden rounded-2xl border border-white/10 bg-[#242424] shadow-[0_20px_60px_rgba(0,0,0,0.8)] flex flex-col"
+                    className="relative z-10 w-full overflow-hidden rounded-2xl border border-glass-border bg-bg-sheet shadow-float flex flex-col"
                     role="dialog"
                     onClick={stopPropagation}
                   >
@@ -530,7 +530,7 @@ export function SongActions({
                         type="button"
                         onClick={handleDownloadSubmit}
                         disabled={isDlStarting}
-                        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-white text-black text-[14px] font-bold transition-colors hover:bg-white/90 focus:outline-none disabled:opacity-50"
+                        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-text-primary text-bg-base text-[14px] font-bold transition-colors hover:opacity-90 focus:outline-none disabled:opacity-50"
                       >
                         {isDlStarting ? (
                           <>

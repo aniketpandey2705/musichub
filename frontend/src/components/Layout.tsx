@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import {
   Disc3, Download, Heart, History, ListMusic, LogOut, Settings, Home, Search,
+  Radio, Mic2, Music2, Star, Grid, ExternalLink, ChevronDown
 } from 'lucide-react'
 import { DownloadQueue } from './DownloadQueue'
 import { DownloadModal } from './DownloadModal'
@@ -11,13 +13,13 @@ import { ServiceStatusBanner } from './ServiceStatusBanner'
 import { useDownloadStore } from '@/stores/downloadStore'
 import { useAuthStore } from '@/stores/authStore'
 import { usePlayerStore } from '@/stores/playerStore'
+import { useSidebarStore } from '@/stores/sidebarStore'
+import { getPlaylists } from '@/api/playlists'
 
-/** Bottom tab items — same 4 tabs as mobile navigation */
 const navItems = [
   { to: '/',          label: 'Home',     icon: Home,      end: true  },
   { to: '/search',    label: 'Search',   icon: Search,    end: false },
   { to: '/library',   label: 'Library',  icon: ListMusic, end: false },
-  { to: '/settings',  label: 'Settings', icon: Settings,  end: false },
 ]
 
 /** Sub-pages shown in sidebar under Library */
@@ -69,11 +71,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isFullPlayerOpen = usePlayerStore((s) => s.isFullPlayerOpen)
   const isQueueOpen = usePlayerStore((s) => s.isQueueOpen)
 
+  const { data: userPlaylists = [] } = useQuery({
+    queryKey: ['playlists'],
+    queryFn: getPlaylists,
+    staleTime: 30_000,
+  })
+
+  const pinnedPlaylistIds = useSidebarStore((s) => s.pinnedPlaylistIds)
+  const pinnedPlaylists = userPlaylists.filter((pl) => pinnedPlaylistIds.includes(pl.id))
+
   // Is any library sub-page active?
   const isLibrarySection = libraryItems.some(item => location.pathname.startsWith(item.to))
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-black text-text-primary">
+    <div className="flex h-screen flex-col overflow-hidden bg-black text-text-primary pt-8">
+      {/* ── Drag Region (for Frameless Electron Window) ────────────────── */}
+      <div 
+        className="fixed top-0 left-0 right-0 h-8 z-[9999]" 
+        style={{ WebkitAppRegion: 'drag' } as any} 
+      />
 
       {/* ── Main area: sidebar + content ─────────────────────────────────── */}
       <div 
@@ -84,110 +100,179 @@ export function Layout({ children }: { children: React.ReactNode }) {
           opacity: isFullPlayerOpen ? 0.3 : 1,
           filter: isFullPlayerOpen ? 'blur(16px)' : 'blur(0px)',
           pointerEvents: isFullPlayerOpen ? 'none' : 'auto',
-          boxShadow: isFullPlayerOpen ? '0 20px 40px rgba(0,0,0,0.5)' : 'none',
+          boxShadow: isFullPlayerOpen ? 'var(--shadow-queue)' : 'none',
         }}
       >
 
         {/* ── Sidebar (left) — professional premium redesign ─────── */}
         <aside
           className="
-            flex flex-none flex-col bg-[#0a0a0a] backdrop-blur-xl
-            border-r border-white/[0.08]
+            flex flex-none flex-col bg-transparent
+            border-r border-glass-border
             w-16 md:w-[240px]
             z-30
-            shadow-[4px_0_24px_rgba(0,0,0,0.5)]
           "
           style={{ minHeight: 0 }}
         >
-          {/* Logo */}
-          <div className="flex-none flex items-center gap-3 px-3 py-4 md:px-5 md:py-6 mb-2">
-            <img src="/images/logo-1.png" alt="Logo" className="w-8 h-8 md:w-9 md:h-9 object-cover rounded-xl drop-shadow-sm p-1 bg-black border border-white/10" />
+          {/* Logo / Drag Region */}
+          <div 
+            className="flex-none flex items-center gap-3 px-3 py-4 md:px-5 md:py-6 mb-2"
+            style={{ WebkitAppRegion: 'drag' } as any}
+          >
+            <img 
+              src="/images/logo-1.png" 
+              alt="Logo" 
+              className="w-8 h-8 md:w-9 md:h-9 object-cover rounded-xl drop-shadow-sm p-1 bg-black border border-white/10" 
+              style={{ WebkitAppRegion: 'no-drag' } as any}
+            />
             <div className="hidden md:block min-w-0">
               <span className="block text-xl font-black tracking-tight text-white drop-shadow-md">MusicHub</span>
             </div>
           </div>
 
-          {/* Navigation */}
-          <nav
-            className="flex flex-1 flex-col items-center gap-1 px-2 py-3 md:items-stretch md:px-0 md:py-4 overflow-y-auto"
-            aria-label="Main navigation"
-          >
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  `group relative flex flex-col items-center justify-center gap-0.5 rounded-2xl p-2 transition-all duration-300 btn-press
-                   md:flex-row md:gap-4 md:px-6 md:py-3.5 md:items-center md:mx-0 md:mb-0.5 md:rounded-none md:border-l-[3px]
-                   ${isActive
-                     ? 'text-white bg-white/[0.08] md:border-accent shadow-[inset_4px_0_0_0_transparent]'
-                     : 'text-text-secondary hover:text-white hover:bg-white/[0.04] md:border-transparent'
-                   }`
-                }
-              >
-                {({ isActive }) => (
+          {/* Navigation Container */}
+          <nav className="flex flex-1 flex-col overflow-y-auto" aria-label="Main navigation">
+            
+            {/* 1. Mobile-only Navigation (Bottom-tab style on left for very small screens) */}
+            <div className="flex md:hidden flex-1 flex-col items-center gap-1 px-2 py-3">
+              {navItems.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    `group relative flex flex-col items-center justify-center gap-0.5 rounded-2xl p-2 transition-all duration-300 btn-press
+                     ${isActive ? 'text-white bg-white/[0.08]' : 'text-text-secondary hover:text-white hover:bg-white/[0.04]'}`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <div className="relative flex flex-col items-center">
+                        <item.icon className={`h-5 w-5 flex-shrink-0 transition-all duration-300 ${isActive ? 'text-white' : 'text-text-tertiary'}`} />
+                        {isActive && <span className="nav-dot" />}
+                      </div>
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+
+            {/* 2. Desktop-only Navigation (Apple Music Clone) */}
+            <div className="hidden md:flex flex-col flex-1 px-3 pb-6 gap-6 mt-1">
+              
+              {/* Search Box */}
+              <div className="px-1">
+                <div 
+                  className="flex items-center gap-2 bg-white/[0.06] hover:bg-white/[0.09] rounded-[8px] px-2.5 py-1.5 border border-white/[0.04] transition-all cursor-text"
+                  onClick={() => {
+                    navigate('/search')
+                    setTimeout(() => document.getElementById('search-input')?.focus(), 50)
+                  }}
+                >
+                  <Search className="h-3.5 w-3.5 text-text-tertiary" />
+                  <span className="text-[13px] text-text-tertiary font-medium">Search</span>
+                </div>
+              </div>
+
+              {/* Main Nav */}
+              <div className="flex flex-col gap-0.5">
+                <NavLink to="/" end className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  {({ isActive }) => (<><Home className={`h-[18px] w-[18px] ${isActive ? 'text-accent' : ''}`} /><span className="text-[13px] font-medium">Home</span></>)}
+                </NavLink>
+                <NavLink to="/search" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  {({ isActive }) => (<><Grid className={`h-[18px] w-[18px] ${isActive ? 'text-accent' : ''}`} /><span className="text-[13px] font-medium">New</span></>)}
+                </NavLink>
+                <NavLink to="/library" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  {({ isActive }) => (<><Radio className={`h-[18px] w-[18px] ${isActive ? 'text-accent' : ''}`} /><span className="text-[13px] font-medium">Radio</span></>)}
+                </NavLink>
+              </div>
+
+              {/* Library Section */}
+              <div className="flex flex-col gap-0.5">
+                <h3 className="px-3 text-[11px] font-bold text-white/40 mb-1">Library</h3>
+                <NavLink to="/history" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  <History className="h-[18px] w-[18px] text-accent" />
+                  <span className="text-[13px] font-medium">Recently Added</span>
+                </NavLink>
+                <NavLink to="/top-artists" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  <Mic2 className="h-[18px] w-[18px] text-accent" />
+                  <span className="text-[13px] font-medium">Artists</span>
+                </NavLink>
+                <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press text-text-secondary hover:bg-white/[0.04] hover:text-white cursor-pointer" onClick={() => navigate('/library')}>
+                  <Disc3 className="h-[18px] w-[18px] text-accent" />
+                  <span className="text-[13px] font-medium">Albums</span>
+                </div>
+                <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press text-text-secondary hover:bg-white/[0.04] hover:text-white cursor-pointer" onClick={() => navigate('/library')}>
+                  <Music2 className="h-[18px] w-[18px] text-accent" />
+                  <span className="text-[13px] font-medium">Songs</span>
+                </div>
+                <NavLink to="/made-for-you" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  <Star className="h-[18px] w-[18px] text-accent" />
+                  <span className="text-[13px] font-medium">Made for You</span>
+                </NavLink>
+              </div>
+
+              {/* Playlists Section */}
+              <div className="flex flex-col gap-0.5">
+                <h3 className="px-3 text-[11px] font-bold text-white/40 mb-1">Playlists</h3>
+                <NavLink to="/playlists" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  <ListMusic className="h-[18px] w-[18px] text-accent" />
+                  <span className="text-[13px] font-medium">All Playlists</span>
+                </NavLink>
+                <NavLink to="/favorites" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  <Star className="h-[18px] w-[18px] text-accent" />
+                  <span className="text-[13px] font-medium">Favorite Songs</span>
+                </NavLink>
+                <NavLink to="/downloads" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  <Download className="h-[18px] w-[18px] text-accent" />
+                  <span className="text-[13px] font-medium flex-1">Downloads</span>
+                  {activeCount > 0 && (
+                    <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-black text-accent-ink">{activeCount}</span>
+                  )}
+                </NavLink>
+
+                {/* User's pinned playlists */}
+                {pinnedPlaylists.length > 0 && (
                   <>
-                    <div className="relative flex flex-col items-center">
-                      <item.icon
-                        className={`h-5 w-5 flex-shrink-0 transition-all duration-300 ${
-                          isActive ? 'text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.8)]' : 'text-text-tertiary group-hover:text-text-secondary'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      {/* Active dot for mobile only now */}
-                      {isActive && <span className="nav-dot md:hidden" />}
-                    </div>
-                    <span className={`hidden text-xs font-bold md:block flex-1 transition-colors ${isActive ? 'text-white' : ''}`}>
-                      {item.label}
-                    </span>
-                    {/* Download badge */}
-                    {item.to === '/library' && activeCount > 0 && (
-                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-black text-accent-ink shadow-accent-glow">
-                        {activeCount}
-                      </span>
-                    )}
+                    {pinnedPlaylists.map((pl) => (
+                      <NavLink
+                        key={pl.id}
+                        to={`/playlists?active=${pl.id}`}
+                        className={({ isActive }) =>
+                          `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${
+                            isActive && location.search.includes(pl.id)
+                              ? 'bg-white/[0.08] text-white'
+                              : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'
+                          }`
+                        }
+                      >
+                        <ListMusic className="h-[18px] w-[18px] text-accent flex-shrink-0" />
+                        <span className="text-[13px] font-medium truncate flex-1">{pl.title}</span>
+                      </NavLink>
+                    ))}
                   </>
                 )}
-              </NavLink>
-            ))}
-
-            {/* Library sub-items — shown when in library section, desktop only */}
-            {isLibrarySection && (
-              <div className="hidden md:flex flex-col gap-0.5 mt-1">
-                {libraryItems.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition-all duration-300 btn-press md:rounded-none md:px-12 md:py-3 md:border-l-[3px] ${
-                        isActive
-                          ? 'text-white bg-white/[0.06] md:border-accent'
-                          : 'text-text-secondary hover:text-white hover:bg-white/[0.03] md:border-transparent'
-                      }`
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-                        <item.icon className={`h-4 w-4 flex-shrink-0 transition-colors ${isActive ? 'text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.5)]' : 'text-text-tertiary'}`} />
-                        {item.label}
-                        {item.to === '/downloads' && activeCount > 0 && (
-                          <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-black text-accent-ink shadow-sm">
-                            {activeCount}
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </NavLink>
-                ))}
               </div>
-            )}
+
+              {/* Spacer */}
+              <div className="flex-1" />
+
+              {/* Bottom Actions */}
+              <div className="flex flex-col gap-0.5 pt-4 border-t border-white/[0.08]">
+                <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press text-text-tertiary hover:text-white cursor-pointer" onClick={() => window.open('https://github.com/aniketpandey2705/musichub', '_blank')}>
+                  <ExternalLink className="h-[18px] w-[18px]" />
+                  <span className="text-[13px] font-medium">Open Web Version ↗</span>
+                </div>
+              </div>
+
+            </div>
           </nav>
 
         </aside>
 
         {/* ── Main content ──────────────────────────────────────────────── */}
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg-base">
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg-base relative">
+          
           <ServiceStatusBanner />
           <div 
             className="flex-1 min-h-0 relative flex flex-col"

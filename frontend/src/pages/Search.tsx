@@ -196,7 +196,6 @@ export function Search() {
 
         {/* Old Filter Pills location - removed */}
 
-      {/* Body */}
       <div className="flex-1 overflow-y-auto px-6 pb-6 relative z-10">
 
         {/* Search history */}

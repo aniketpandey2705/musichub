@@ -5,6 +5,9 @@
 @tailwind utilities;
 
 :root {
+  --color-white: 255 255 255;
+  --color-black: 0 0 0;
+
   --accent: 255 45 85; /* Premium Red/Pink (Apple Music style) */
   --accent-ink: 255 255 255; /* White text on accent */
   --bg-base:    #000000;
@@ -16,10 +19,61 @@
   --text-tertiary:  rgba(240,240,245,0.38);
   --glass-border:       rgba(255,255,255,0.10);
   --glass-border-strong:rgba(255,255,255,0.18);
+  
+  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.45);
+  --shadow-card:  0 8px 24px rgba(0, 0, 0, 0.30);
+  --shadow-queue: -20px 0 60px rgba(0, 0, 0, 0.6);
+  --shadow-mini-player: 0 -4px 32px rgba(0, 0, 0, 0.8);
   --sidebar-width: 220px;
   --sidebar-width-sm: 64px;
   --player-height: 84px;
+  
+  --player-art-opacity: 1;
+
+  /* Floating card panel */
+  --card-panel-bg: rgba(0,0,0,0.55);
+  --card-panel-title: #ffffff;
+  --card-panel-subtitle: rgba(255,255,255,0.55);
+  --card-panel-border: rgba(255,255,255,0.10);
+  --card-empty-bg: #1c1c1e;
+  --card-empty-icon: rgba(255,255,255,0.15);
+  --card-label: rgba(255,255,255,0.40);
+  --card-shadow: 0 4px 24px rgba(0,0,0,0.35);
 }
+
+:root[data-theme='light'] {
+  --color-white: 0 0 0;
+  --color-black: 255 255 255;
+
+  --bg-base:    #FFFFFF;
+  --bg-surface: rgba(0,0,0,0.04);
+  --bg-elevated:rgba(0,0,0,0.08);
+  --bg-sheet:   #F2F2F7;
+  --text-primary:   #1C1C1E;
+  --text-secondary: rgba(28,28,30,0.65);
+  --text-tertiary:  rgba(28,28,30,0.38);
+  --glass-border:       rgba(0,0,0,0.10);
+  --glass-border-strong:rgba(0,0,0,0.18);
+  
+  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.12);
+  --shadow-card:  0 8px 24px rgba(0, 0, 0, 0.06);
+  --shadow-queue: -20px 0 60px rgba(0, 0, 0, 0.1);
+  --shadow-mini-player: 0 -4px 24px rgba(0, 0, 0, 0.06);
+  
+  --player-art-opacity: 0.15;
+
+  /* Floating card panel */
+  --card-panel-bg: rgba(255,255,255,0.82);
+  --card-panel-title: #1d1d1f;
+  --card-panel-subtitle: #6e6e73;
+  --card-panel-border: rgba(0,0,0,0.06);
+  --card-empty-bg: #e8e8ed;
+  --card-empty-icon: #86868b;
+  --card-label: rgba(0,0,0,0.40);
+  --card-shadow: 0 4px 24px rgba(0,0,0,0.10);
+}
+
+
 
 /* ── Reset & Base ───────────────────────────────────────────────────────────── */
 @layer base {
@@ -183,9 +237,9 @@
   .skeleton {
     background: linear-gradient(
       90deg,
-      rgba(255,255,255,0.04) 25%,
-      rgba(255,255,255,0.10) 50%,
-      rgba(255,255,255,0.04) 75%
+      rgba(var(--color-white), 0.04) 25%,
+      rgba(var(--color-white), 0.10) 50%,
+      rgba(var(--color-white), 0.04) 75%
     );
     background-size: 200% 100%;
     animation: shimmer 1.8s linear infinite;
@@ -233,6 +287,18 @@
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+
+  /* Horizontal scroll edge fades */
+  .h-scroll-fade {
+    -webkit-mask-image: linear-gradient(to right, transparent, black 24px, black calc(100% - 24px), transparent);
+    mask-image: linear-gradient(to right, transparent, black 24px, black calc(100% - 24px), transparent);
+  }
+  @media (min-width: 768px) {
+    .h-scroll-fade {
+      -webkit-mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent);
+      mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent);
+    }
   }
 
   /* Tab bar active indicator dot — matches mobile activeDot */

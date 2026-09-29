@@ -55,7 +55,7 @@ export function DownloadModal() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="relative z-10 w-full max-w-[380px] overflow-hidden rounded-3xl border border-white/[0.08] bg-black/50 backdrop-blur-[60px] shadow-[0_40px_80px_rgba(0,0,0,0.8),0_0_120px_rgba(255,45,85,0.15)]"
+            className="relative z-10 w-full max-w-[380px] overflow-hidden rounded-3xl border border-glass-border bg-bg-sheet/80 backdrop-blur-[60px] shadow-float"
             role="dialog"
             aria-modal="true"
             aria-label="Download song"

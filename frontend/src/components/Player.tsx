@@ -127,7 +127,7 @@ export function Player() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: '100%', opacity: 0 }}
             transition={{ type: 'spring', damping: 30, stiffness: 240, mass: 0.8 }}
-            className={`fixed bottom-0 left-0 z-50 pointer-events-none transition-[right] duration-500 ${isQueueOpen ? 'right-0 md:right-[380px]' : 'right-0'} ${!isQueueOpen ? 'translate-y-0' : 'translate-y-full md:translate-y-0'}`}
+            className={`fixed bottom-0 left-0 md:left-[240px] z-50 pointer-events-none transition-[right] duration-500 ${isQueueOpen ? 'right-0 md:right-[380px]' : 'right-0'} ${!isQueueOpen ? 'translate-y-0' : 'translate-y-full md:translate-y-0'}`}
           >
             <div 
               className="w-full flex justify-center pointer-events-auto"
@@ -138,14 +138,10 @@ export function Player() {
               
               {/* Sticky Dynamic Bottom Bar */}
               <div
-                className="relative overflow-hidden w-full flex flex-col group"
+                className="relative overflow-hidden w-full flex flex-col group border-t border-glass-border shadow-mini-player backdrop-blur-3xl"
                 style={{
                   height: 72,
-                  borderTop: '1px solid rgba(255,255,255,0.08)',
-                  boxShadow: '0 -4px 32px rgba(0,0,0,0.8)',
-                  background: 'rgba(18,18,18,0.85)',
-                  backdropFilter: 'blur(40px)',
-                  WebkitBackdropFilter: 'blur(40px)',
+                  background: 'var(--bg-sheet)',
                 }}
               >
                 {/* Dynamic Blurred Background (Darker) */}
@@ -157,6 +153,7 @@ export function Player() {
                     backgroundPosition: 'center',
                     filter: 'blur(30px) saturate(1.2) brightness(0.25)',
                     transform: 'scale(1.2)',
+                    opacity: 'var(--player-art-opacity)',
                   }}
                 />
                 
@@ -443,14 +440,6 @@ const MiniPlayerRight = memo(function MiniPlayerRight({ currentTrack, canPlay, h
         </span>
       </div>
 
-      <IconButton
-        label="Like this part"
-        onClick={() => markHighlight(Math.floor(audio.currentTime))}
-        className="!w-10 !h-10 !rounded-full text-white/70 hover:text-accent hover:bg-white/10"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
-      </IconButton>
-      
       <IconButton
         label={isQueueOpen ? 'Close queue' : 'Open queue'}
         onClick={toggleQueue}
