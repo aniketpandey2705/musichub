@@ -28,7 +28,7 @@ export function MadeForYou() {
   return (
     <div className="h-full flex flex-col bg-bg-base">
       {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div className="flex-none px-6 pt-10 pb-6">
+      <div className="flex-none px-6 pt-12 pb-6">
         <h1 className="text-3xl font-extrabold text-text-primary mb-2">Made for You</h1>
         <p className="text-sm font-medium text-text-tertiary">
           A personalized collection of your top 50 most played tracks.

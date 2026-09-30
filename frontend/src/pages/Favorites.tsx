@@ -21,7 +21,7 @@ export function Favorites() {
     <div className="h-full flex flex-col bg-bg-base">
 
       {/* ── Header — matches mobile FavoritesScreen / dark screen header ── */}
-      <div className="flex-none flex items-center gap-3 px-4 pt-5 pb-4">
+      <div className="flex-none flex items-center gap-3 px-4 pt-12 pb-4">
         {/* Back button */}
         <button
           className="circle-btn btn-press"

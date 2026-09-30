@@ -33,7 +33,7 @@ export default {
         'card':  '18px',
         'hero':  '24px',
         'sheet': '28px',
-        'pill':  '9999px',
+        'pill':  '8px',
         'nb':    '12px',
         'nb-lg': '16px',
         'nb-xl': '20px',

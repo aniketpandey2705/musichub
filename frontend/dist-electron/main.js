@@ -2051,6 +2051,7 @@ function findLocalAudio(videoId) {
 let mainWindow = null;
 function createWindow() {
   mainWindow = new electron.BrowserWindow({
+    title: "Audixel",
     width: 1200,
     height: 800,
     titleBarStyle: "hidden",
@@ -2088,6 +2089,7 @@ electron.app.whenReady().then(() => {
     }
   });
   cleanOldCache();
+  setInterval(cleanOldCache, 60 * 60 * 1e3);
   createWindow();
   electron.app.on("activate", () => {
     if (electron.BrowserWindow.getAllWindows().length === 0) {
@@ -2310,6 +2312,54 @@ electron.ipcMain.handle("getCachedImage", async (_, videoId) => {
     return `projectsong-media://local?path=${encodeURIComponent(cacheFile.replace(/\\/g, "/"))}`;
   }
   return null;
+});
+electron.ipcMain.handle("getStreamCacheStats", async () => {
+  try {
+    cleanOldCache();
+    const files = fs.readdirSync(CACHE_DIR);
+    let totalBytes = 0;
+    let audioCount = 0;
+    let imageCount = 0;
+    for (const file2 of files) {
+      try {
+        const stats = fs.statSync(require$$1.join(CACHE_DIR, file2));
+        totalBytes += stats.size;
+        if (file2.endsWith(".webm") || file2.endsWith(".m4a") || file2.endsWith(".mp3")) {
+          audioCount++;
+        } else if (file2.endsWith(".jpg") || file2.endsWith(".png") || file2.endsWith(".webp")) {
+          imageCount++;
+        }
+      } catch (e) {
+      }
+    }
+    return {
+      count: files.length,
+      audioCount,
+      imageCount,
+      sizeBytes: totalBytes
+    };
+  } catch (err) {
+    return { count: 0, audioCount: 0, imageCount: 0, sizeBytes: 0 };
+  }
+});
+electron.ipcMain.handle("clearStreamCache", async () => {
+  try {
+    const files = fs.readdirSync(CACHE_DIR);
+    let deletedCount = 0;
+    for (const file2 of files) {
+      const filePath = require$$1.join(CACHE_DIR, file2);
+      try {
+        fs.unlinkSync(filePath);
+        deletedCount++;
+      } catch (e) {
+      }
+    }
+    console.log(`🗑️ [Cache] Cleared all stream cache (${deletedCount} files deleted, permanent downloads kept safe)`);
+    return { success: true, count: deletedCount };
+  } catch (err) {
+    console.error("Failed to clear stream cache:", err);
+    return { success: false, error: err.message };
+  }
 });
 electron.ipcMain.handle("clearAllLocalData", async () => {
   try {

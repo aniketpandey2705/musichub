@@ -21,7 +21,7 @@ export function History() {
     <div className="h-full flex flex-col bg-bg-base">
 
       {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div className="flex-none flex items-center gap-3 px-4 pt-5 pb-4">
+      <div className="flex-none flex items-center gap-3 px-4 pt-12 pb-4">
         <button className="circle-btn btn-press" onClick={() => navigate(-1)} aria-label="Back">
           <ChevronLeft className="h-5 w-5 text-text-primary" />
         </button>

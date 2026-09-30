@@ -111,7 +111,7 @@ function cacheStreamInBackground(videoId: string) {
     noWarnings: true,
     quiet: true,
     noPlaylist: true,
-  }).then(() => {
+  } as any).then(() => {
     console.log(`✅ [Cache] Background cache finished for ${videoId}`)
   }).catch((err: any) => {
     console.error(`❌ [Cache] Background cache failed for ${videoId}`);
@@ -128,6 +128,7 @@ let mainWindow: BrowserWindow | null = null
 
 function createWindow() {
   mainWindow = new BrowserWindow({
+    title: 'Audixel',
     width: 1200,
     height: 800,
     titleBarStyle: 'hidden',
@@ -170,6 +171,8 @@ app.whenReady().then(() => {
   })
 
   cleanOldCache()
+  // Automatically clean cache older than 24 hours every hour
+  setInterval(cleanOldCache, 60 * 60 * 1000)
   createWindow()
 
   app.on('activate', () => {
@@ -223,7 +226,7 @@ ipcMain.handle('getStreamUrl', async (_, videoId: string) => {
         noPlaylist: true,
         newline: true,
         progressTemplate: '%(progress)j',
-      })
+      } as any)
 
       let lastPercent = 0
 
@@ -376,7 +379,7 @@ ipcMain.handle('downloadAudio', async (_, { videoId, title }: { videoId: string,
       noWarnings: true,
       quiet: true,
       noPlaylist: true,
-    })
+    } as any)
     
     console.log(`✅ [Local yt-dlp] Download finished successfully!`)
     return { success: true }
@@ -426,6 +429,54 @@ ipcMain.handle('getCachedImage', async (_, videoId: string) => {
     return `projectsong-media://local?path=${encodeURIComponent(cacheFile.replace(/\\/g, '/'))}`;
   }
   return null;
+});
+
+ipcMain.handle('getStreamCacheStats', async () => {
+  try {
+    cleanOldCache();
+    const files = fs.readdirSync(CACHE_DIR);
+    let totalBytes = 0;
+    let audioCount = 0;
+    let imageCount = 0;
+    for (const file of files) {
+      try {
+        const stats = fs.statSync(join(CACHE_DIR, file));
+        totalBytes += stats.size;
+        if (file.endsWith('.webm') || file.endsWith('.m4a') || file.endsWith('.mp3')) {
+          audioCount++;
+        } else if (file.endsWith('.jpg') || file.endsWith('.png') || file.endsWith('.webp')) {
+          imageCount++;
+        }
+      } catch (e) {}
+    }
+    return {
+      count: files.length,
+      audioCount,
+      imageCount,
+      sizeBytes: totalBytes,
+    };
+  } catch (err: any) {
+    return { count: 0, audioCount: 0, imageCount: 0, sizeBytes: 0 };
+  }
+});
+
+ipcMain.handle('clearStreamCache', async () => {
+  try {
+    const files = fs.readdirSync(CACHE_DIR);
+    let deletedCount = 0;
+    for (const file of files) {
+      const filePath = join(CACHE_DIR, file);
+      try {
+        fs.unlinkSync(filePath);
+        deletedCount++;
+      } catch (e) {}
+    }
+    console.log(`🗑️ [Cache] Cleared all stream cache (${deletedCount} files deleted, permanent downloads kept safe)`);
+    return { success: true, count: deletedCount };
+  } catch (err: any) {
+    console.error('Failed to clear stream cache:', err);
+    return { success: false, error: err.message };
+  }
 });
 
 ipcMain.handle('clearAllLocalData', async () => {

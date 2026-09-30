@@ -84,7 +84,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isLibrarySection = libraryItems.some(item => location.pathname.startsWith(item.to))
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-black text-text-primary pt-8">
+    <div className="flex h-screen flex-col overflow-hidden bg-black text-text-primary">
       {/* ── Drag Region (for Frameless Electron Window) ────────────────── */}
       <div 
         className="fixed top-0 left-0 right-0 h-8 z-[9999]" 
@@ -120,13 +120,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
             style={{ WebkitAppRegion: 'drag' } as any}
           >
             <img 
-              src="/images/logo-1.png" 
-              alt="Logo" 
-              className="w-8 h-8 md:w-9 md:h-9 object-cover rounded-xl drop-shadow-sm p-1 bg-black border border-white/10" 
+              src="/images/audixel-geometric-logo.svg" 
+              alt="Audixel" 
+              className="w-8 h-8 md:w-9 md:h-9 object-contain rounded-xl drop-shadow-sm shadow-sm" 
               style={{ WebkitAppRegion: 'no-drag' } as any}
             />
             <div className="hidden md:block min-w-0">
-              <span className="block text-xl font-black tracking-tight text-white drop-shadow-md">MusicHub</span>
+              <span className="block text-xl font-black tracking-tight text-white drop-shadow-md">Audixel</span>
             </div>
           </div>
 

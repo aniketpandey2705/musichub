@@ -125,7 +125,7 @@ export function Search() {
               {DURATION_OPTS.map(([val, label]) => (
                 <button
                   key={val}
-                  className={`px-4 py-2 rounded-full font-bold text-[12px] transition-all duration-300 whitespace-nowrap border ${
+                  className={`px-4 py-2 rounded-[8px] font-bold text-[12px] transition-all duration-300 whitespace-nowrap border ${
                     duration === val
                       ? 'bg-[#FF2D55] text-white border-[#FF2D55] shadow-[0_0_15px_rgba(255,45,85,0.3)]'
                       : 'bg-black/20 text-white/50 border-white/5 hover:bg-white/[0.05] hover:text-white/80'
@@ -139,7 +139,7 @@ export function Search() {
               {SORT_OPTS.map(([val, label]) => (
                 <button
                   key={val}
-                  className={`px-4 py-2 rounded-full font-bold text-[12px] transition-all duration-300 whitespace-nowrap border ${
+                  className={`px-4 py-2 rounded-[8px] font-bold text-[12px] transition-all duration-300 whitespace-nowrap border ${
                     sort === val
                       ? 'bg-[#FF2D55] text-white border-[#FF2D55] shadow-[0_0_15px_rgba(255,45,85,0.3)]'
                       : 'bg-black/20 text-white/50 border-white/5 hover:bg-white/[0.05] hover:text-white/80'
@@ -155,7 +155,7 @@ export function Search() {
 
         {/* Hero Search Bar */}
         <div 
-          className={`flex items-center gap-4 px-5 h-14 rounded-full transition-all duration-300 shadow-lg group ${
+          className={`flex items-center gap-4 px-5 h-14 rounded-[12px] transition-all duration-300 shadow-lg group ${
             isFocused ? 'bg-[#FF2D55]/[0.08] border border-[#FF2D55]/40 shadow-[0_0_30px_rgba(255,45,85,0.1)]' : 'bg-[#FF2D55]/[0.04] border border-[#FF2D55]/20 hover:bg-[#FF2D55]/[0.08]'
           }`}
         >

@@ -5,6 +5,10 @@ export interface User {
   email: string
   created_at?: string
   token?: string
+  name?: string
+  username?: string
+  avatar_url?: string
+  bio?: string
 }
 
 export const authApi = {

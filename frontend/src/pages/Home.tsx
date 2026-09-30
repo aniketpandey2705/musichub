@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Play, Sparkles, Music2, ChevronRight, Disc3, Download, Heart, ListMusic, Bell, Settings } from 'lucide-react'
+import { Play, Sparkles, Music2, ChevronRight, Disc3, Download, Heart, ListMusic } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { getFeaturedMix } from '@/api/search'
 import { usePlayerStore } from '@/stores/playerStore'
@@ -20,6 +20,51 @@ const FILTER_PILLS = ['All', 'Trending', 'Chill', 'Workout', 'Focus']
 const QUICK_SEARCHES = [
   'Lo-fi hip hop', 'Tame Impala', 'Jazz classics', 'Post Malone', 'Acoustic covers', 'Deep house',
 ]
+
+const HEADER_QUOTES = [
+  "Music is memory wearing a disguise.",
+  "Somewhere between two notes, I disappear.",
+  "Silence is just music holding its breath.",
+  "A song can remember what you forgot.",
+  "Music gives ghosts somewhere to dance.",
+  "Maybe we don't hear music. Maybe it hears us.",
+  "Every melody is a place I've never been.",
+  "Noise becomes meaning when the heart gets involved.",
+  "Some songs don't play. They haunt.",
+  "Music is time learning how to echo.",
+  "A rhythm is a heartbeat that escaped the body.",
+  "Perhaps sound is just silence breaking character.",
+  "We call it music when chaos finds a pattern.",
+  "Some frequencies feel suspiciously like memories.",
+  "A song ends. The room doesn't.",
+  "Music is proof that invisible things can move you.",
+  "Maybe every song is someone else's unfinished thought.",
+  "Between the beat and the breath, something lives.",
+  "Music turns seconds into somewhere.",
+  "The strangest thing about music is that it isn't there.",
+]
+
+const QUOTE_STORAGE_KEY = 'musichub_header_quote_idx'
+let sessionQuoteIndex: number | null = null
+
+function getRotatedQuoteIndex(): number {
+  if (sessionQuoteIndex !== null) {
+    return sessionQuoteIndex
+  }
+
+  try {
+    const saved = localStorage.getItem(QUOTE_STORAGE_KEY)
+    const prev = saved !== null ? parseInt(saved, 10) : -1
+    const next = isNaN(prev) || prev < 0 ? 0 : (prev + 1) % HEADER_QUOTES.length
+    localStorage.setItem(QUOTE_STORAGE_KEY, String(next))
+    sessionQuoteIndex = next
+    return next
+  } catch {
+    const next = Math.floor(Math.random() * HEADER_QUOTES.length)
+    sessionQuoteIndex = next
+    return next
+  }
+}
 
 export function Home() {
   const navigate = useNavigate()
@@ -61,21 +106,25 @@ export function Home() {
 
   const hour = new Date().getHours()
   const greetingText = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  const displayName = user?.email?.split('@')[0] ?? 'Music Lover'
+  const displayName = user?.name || user?.username || user?.email?.split('@')[0] || 'Music Lover'
 
   // Dynamic header data
   const dateOptions: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' }
   const todayStr = new Date().toLocaleDateString('en-US', dateOptions)
   
-  const quotes = [
-    "Where words fail, music speaks.",
-    "Without music, life would be a mistake.",
-    "Music gives a soul to the universe.",
-    "Music is the universal language of mankind.",
-    "One good thing about music, when it hits you, you feel no pain."
-  ]
-  const dayOfYear = Math.floor((new Date().getTime() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 1000 / 60 / 60 / 24)
-  const todaysQuote = quotes[dayOfYear % quotes.length]
+  const [quoteIndex, setQuoteIndex] = useState(() => getRotatedQuoteIndex())
+  const todaysQuote = HEADER_QUOTES[quoteIndex]
+
+  const handleNextQuote = () => {
+    setQuoteIndex((prev) => {
+      const next = (prev + 1) % HEADER_QUOTES.length
+      try {
+        localStorage.setItem(QUOTE_STORAGE_KEY, String(next))
+      } catch {}
+      sessionQuoteIndex = next
+      return next
+    })
+  }
 
   // Auto-scroll loop for hero section
   const heroScrollRef = useRef<HTMLDivElement>(null)
@@ -166,8 +215,6 @@ export function Home() {
 
   return (
     <div className="relative h-full overflow-y-auto bg-bg-base pt-8 pb-[100px] space-y-8">
-      <ProfileButton />
-
       {/* ── Top Header ───────────── */}
       <div className="flex flex-col px-4 md:px-8">
         <div className="flex items-start justify-between">
@@ -176,27 +223,17 @@ export function Home() {
               <h1 className="text-[32px] font-bold text-white leading-tight tracking-tight">
                 {greetingText}, <span className="text-white/50">{displayName}</span>
               </h1>
-              <p className="text-[13px] font-medium text-white/60 mt-1.5">
+              <p 
+                onClick={handleNextQuote}
+                className="text-[13px] font-medium text-white/60 mt-1.5 cursor-pointer select-none hover:text-white transition-colors"
+                title="Click to change quote"
+              >
                  "{todaysQuote}"
               </p>
             </div>
             
-            <div className="flex gap-3 items-center mt-1">
-              <button
-                className="relative flex items-center justify-center h-10 w-10 rounded-full bg-white/[0.03] hover:bg-white/[0.08] border border-white/5 transition-colors btn-press"
-                onClick={() => {}}
-                aria-label="Notifications"
-              >
-                <Bell className="h-5 w-5 text-white/70" strokeWidth={1.5} />
-                <span className="absolute top-[11px] right-[11px] h-[6px] w-[6px] rounded-full bg-[#FF2D55]"></span>
-              </button>
-              <button
-                className="flex items-center justify-center h-10 w-10 rounded-full bg-white/[0.03] hover:bg-white/[0.08] border border-white/5 transition-colors btn-press"
-                onClick={() => navigate('/settings')}
-                aria-label="Settings"
-              >
-                <Settings className="h-5 w-5 text-white/70" strokeWidth={1.5} />
-              </button>
+            <div className="pt-4 md:pt-5">
+              <ProfileButton />
             </div>
         </div>
       </div>
@@ -205,7 +242,7 @@ export function Home() {
       <div className="px-4 md:px-8">
         <button
           onClick={() => navigate('/search')}
-          className="w-full flex items-center gap-3 px-5 py-3.5 rounded-full bg-white/[0.03] border border-white/5 hover:bg-white/[0.06] transition-all duration-300 btn-press text-left shadow-sm group"
+          className="w-full flex items-center gap-3 px-5 py-3.5 rounded-[10px] bg-white/[0.03] border border-white/5 hover:bg-white/[0.06] transition-all duration-300 btn-press text-left shadow-sm group"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-white/40 group-hover:text-white/70 transition-colors">
             <circle cx="11" cy="11" r="8" />
@@ -241,9 +278,9 @@ export function Home() {
                   />
                 </div>
                 
-                {/* ♪ MusicHub branding top-right */}
+                {/* ♪ Audixel branding top-right */}
                 <div className="absolute top-3 right-3 z-10">
-                  <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ MusicHub</span>
+                  <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ Audixel</span>
                 </div>
                 
                 <div
@@ -293,7 +330,7 @@ export function Home() {
                     />
                   </div>
                   <div className="absolute top-3 right-3 z-10">
-                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ MusicHub</span>
+                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ Audixel</span>
                   </div>
                   <div
                     className="absolute bottom-0 left-0 right-0 p-3.5 backdrop-blur-2xl"
@@ -332,7 +369,7 @@ export function Home() {
                     />
                   </div>
                   <div className="absolute top-3 right-3 z-10">
-                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ MusicHub</span>
+                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ Audixel</span>
                   </div>
                   <div
                     className="absolute bottom-0 left-0 right-0 p-3.5 backdrop-blur-2xl"
@@ -389,7 +426,7 @@ export function Home() {
                     )}
                   </div>
                   <div className="absolute top-3 right-3 z-10">
-                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ MusicHub</span>
+                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ Audixel</span>
                   </div>
                   <div
                     className="absolute bottom-0 left-0 right-0 p-3.5 backdrop-blur-2xl"
@@ -577,7 +614,7 @@ export function Home() {
             >
               <Disc3 className="h-8 w-8 animate-spin-slow" style={{ color: '#0A0A0F' }} />
             </div>
-            <h3 className="text-lg font-bold text-text-primary mb-2">Welcome to MusicHub</h3>
+            <h3 className="text-lg font-bold text-text-primary mb-2">Welcome to Audixel</h3>
             <p className="text-sm text-text-secondary leading-relaxed mb-6 max-w-sm">
               Search &amp; play any track to generate your personalized home screen
             </p>

@@ -243,7 +243,7 @@ export function Playlists() {
   return (
     <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] bg-bg-base">
       <aside className="border-b border-glass-border md:border-b-0 md:border-r border-glass-border bg-black overflow-y-auto flex flex-col">
-        <div className="flex items-center justify-between px-5 pt-6 pb-2">
+        <div className="flex items-center justify-between px-5 pt-12 pb-2">
           <h3 className="text-xs font-bold tracking-wider text-text-tertiary uppercase">Playlists</h3>
           <div className="flex items-center gap-1 text-text-tertiary">
             <Tooltip content="Import playlist"><button onClick={() => setShowImportInput(!showImportInput)} className={`p-1 rounded transition-all ${showImportInput ? 'text-accent bg-accent/10' : 'hover:text-white hover:bg-white/10'}`}><Import className="h-4 w-4" /></button></Tooltip>
@@ -431,15 +431,15 @@ export function Playlists() {
                 )}
                 <p className="text-xs font-medium text-text-tertiary mb-4">{active.songs.length} track{active.songs.length !== 1 ? 's' : ''}</p>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <button onClick={handlePlayAll} disabled={active.songs.length === 0} className="flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-xs font-extrabold text-accent-ink shadow-accent-glow hover:scale-105 transition-all btn-press disabled:opacity-50">
+                  <button onClick={handlePlayAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-2 rounded-[8px] bg-accent px-5 text-xs font-bold text-accent-ink shadow-accent-glow hover:scale-105 transition-all btn-press disabled:opacity-50">
                     <Play className="h-4 w-4 fill-current" />
                     Play
                   </button>
-                  <button onClick={handleShuffleAll} disabled={active.songs.length === 0} className="flex h-10 items-center gap-2 rounded-full bg-white/[0.06] border border-glass-border px-4 text-xs font-semibold text-text-primary hover:bg-white/10 transition-all btn-press disabled:opacity-50">
+                  <button onClick={handleShuffleAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-2 rounded-[8px] bg-white/[0.06] border border-glass-border px-4 text-xs font-semibold text-text-primary hover:bg-white/10 transition-all btn-press disabled:opacity-50">
                     <Shuffle className="h-3.5 w-3.5" />
                     Shuffle
                   </button>
-                  <button onClick={handleDownloadAll} disabled={active.songs.length === 0} className="flex h-10 items-center gap-2 rounded-full bg-white/[0.06] border border-glass-border px-4 text-xs font-semibold text-text-primary hover:bg-white/10 transition-all btn-press disabled:opacity-50">
+                  <button onClick={handleDownloadAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-2 rounded-[8px] bg-white/[0.06] border border-glass-border px-4 text-xs font-semibold text-text-primary hover:bg-white/10 transition-all btn-press disabled:opacity-50">
                     <DownloadCloud className="h-3.5 w-3.5" />
                     Download All
                   </button>

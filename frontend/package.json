@@ -1,5 +1,5 @@
 {
-  "name": "musichub",
+  "name": "audixel",
   "private": true,
   "version": "0.1.0",
   "main": "dist-electron/main.js",
@@ -11,8 +11,8 @@
     "test": "vitest run"
   },
   "build": {
-    "appId": "com.musichub.app",
-    "productName": "MusicHub",
+    "appId": "com.audixel.app",
+    "productName": "Audixel",
     "directories": {
       "output": "release/"
     },

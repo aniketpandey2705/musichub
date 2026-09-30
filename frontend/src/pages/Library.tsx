@@ -82,7 +82,7 @@ export function Library() {
           {PILLS.map(p => (
             <button
               key={p.key}
-              className={`px-6 py-2.5 rounded-full font-bold text-sm tracking-wide transition-all duration-300 whitespace-nowrap border ${
+              className={`px-5 py-2 rounded-[8px] font-bold text-sm tracking-wide transition-all duration-300 whitespace-nowrap border ${
                 activeFilter === p.key
                   ? 'bg-accent text-accent-ink border-accent shadow-[0_0_20px_rgba(255,45,85,0.4)] scale-105'
                   : 'bg-white/[0.03] text-white/50 border-white/10 hover:bg-white/[0.08] hover:text-white hover:border-white/20'

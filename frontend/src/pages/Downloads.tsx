@@ -50,7 +50,7 @@ export function Downloads() {
   return (
     <div className="flex h-full flex-col bg-bg-base">
       {/* Mobile-style header */}
-      <div className="flex-none flex items-center gap-3 px-4 pt-5 pb-3">
+      <div className="flex-none flex items-center gap-3 px-4 pt-12 pb-3">
         <div className="w-10" />
         <h1 className="flex-1 text-center text-xl font-bold text-text-primary">Downloads</h1>
         <div className="w-10 flex justify-end">

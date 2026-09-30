@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <!-- AUDIXEL
+       Concept: digital samples forming an A.
+       No curves: only geometric blocks. The red block is the active sample. -->
+  <rect width="256" height="256" rx="48" fill="#0B0B0B"/>
+
+  <!-- Two stepped signal paths form an abstract A -->
+  <path d="M48 184H72V160H88V128H104V96H120V72H136V96H152V128H168V160H184V184H208"
+        stroke="#F5F5F5" stroke-width="16" stroke-linejoin="miter"/>
+
+  <!-- Digital active sample -->
+  <rect x="120" y="112" width="16" height="16" fill="#E53935"/>
+</svg>

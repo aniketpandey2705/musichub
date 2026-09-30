@@ -155,7 +155,7 @@
   .glass-pill {
     background-color: rgba(255,255,255,0.06);
     border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 9999px;
+    border-radius: 8px;
   }
 
   /* Interactive press */
@@ -195,10 +195,10 @@
     letter-spacing: -0.3px;
   }
 
-  /* Category/filter pills — matches mobile exactly */
+  /* Category/filter pills — matches modern slight rounded design */
   .pill {
     padding: 8px 16px;
-    border-radius: 9999px;
+    border-radius: 8px;
     background: rgba(255,255,255,0.06);
     border: 1px solid rgba(255,255,255,0.08);
     font-size: 12px;

@@ -58,13 +58,13 @@ export function Auth() {
       {/* Foreground Form Card */}
       <div className="relative z-10 w-full max-w-[420px] bg-[#121212]/95 backdrop-blur-md p-10 sm:p-14 rounded-2xl flex flex-col items-center border border-white/5 shadow-2xl">
         {/* Branding */}
-        <div className="flex items-center gap-2 mb-8">
-          <Disc className="w-8 h-8 text-white" />
-          <h1 className="text-2xl font-bold text-white tracking-tight">MusicHub</h1>
+        <div className="flex items-center gap-2.5 mb-8">
+          <img src="/images/audixel-geometric-logo.svg" alt="Audixel" className="w-9 h-9 rounded-xl shadow-sm" />
+          <h1 className="text-2xl font-bold text-white tracking-tight">Audixel</h1>
         </div>
 
         <h2 className="text-3xl font-bold text-white mb-10 w-full text-center tracking-tight">
-          {isLogin ? 'Log in to MusicHub' : 'Sign up to start listening'}
+          {isLogin ? 'Log in to Audixel' : 'Sign up to start listening'}
         </h2>
 
         <form onSubmit={handleSubmit} className="w-full space-y-5">
@@ -105,7 +105,7 @@ export function Auth() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-accent text-white hover:scale-[1.04] active:scale-95 active:blur-[2px] font-bold text-base py-3.5 rounded-full transition-all duration-300 disabled:opacity-50 disabled:hover:scale-100 disabled:active:blur-none"
+              className="w-full bg-accent text-white hover:scale-[1.02] active:scale-95 font-bold text-base py-3 rounded-[8px] transition-all duration-300 disabled:opacity-50 disabled:hover:scale-100 shadow-md"
             >
               {loading ? (isLogin ? 'Logging in...' : 'Creating account...') : (isLogin ? 'Log In' : 'Sign Up')}
             </button>
@@ -120,7 +120,7 @@ export function Auth() {
             to={isLogin ? "/signup" : "/login"} 
             className="text-white hover:text-accent underline hover:no-underline transition-colors ml-1"
           >
-            {isLogin ? "Sign up for MusicHub" : "Log in here"}
+            {isLogin ? "Sign up for Audixel" : "Log in here"}
           </Link>
         </p>
       </div>

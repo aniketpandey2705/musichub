@@ -67,7 +67,7 @@ export function ConfirmDialog({
                 type="button"
                 onClick={onCancel}
                 disabled={isLoading}
-                className="rounded-full border border-glass-border bg-white/[0.04] px-4 py-2 text-xs font-semibold text-text-secondary transition-all hover:bg-white/10 hover:text-text-primary focus:outline-none disabled:opacity-60"
+                className="rounded-[8px] border border-glass-border bg-white/[0.04] px-4 py-2 text-xs font-semibold text-text-secondary transition-all hover:bg-white/10 hover:text-text-primary focus:outline-none disabled:opacity-60 btn-press"
               >
                 {cancelText}
               </button>
@@ -75,7 +75,7 @@ export function ConfirmDialog({
                 type="button"
                 onClick={onConfirm}
                 disabled={isLoading}
-                className="flex items-center gap-2 rounded-full bg-danger px-4 py-2 text-xs font-extrabold text-white shadow-subtle hover:scale-105 transition-all btn-press disabled:opacity-60"
+                className="flex items-center gap-2 rounded-[8px] bg-danger px-4 py-2 text-xs font-bold text-white shadow-subtle hover:scale-105 transition-all btn-press disabled:opacity-60"
               >
                 {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {confirmText}
