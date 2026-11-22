@@ -9,6 +9,8 @@ import { subscribeToPlaybackTime, useLyricsSync } from '@/utils/usePlaybackTime'
 import { WaveformScrubber } from './WaveformScrubber'
 import { SongActions } from './SongActions'
 import { getProxyImageUrl } from '@/utils/image'
+import { useSongColor } from '@/utils/useSongColor'
+import { ExperienceLyrics, EdgeLightStreak, LyricsSyncTweak } from './ExperienceLyrics'
 import {
   IconButton,
   MuteIcon,
@@ -102,7 +104,34 @@ export function FullPlayer() {
   const highlights = usePlayerStore(s => s.highlights)
 
   const [showLyrics, setShowLyrics] = useState(false)
+  const [lyricsMode, setLyricsMode] = useState<'experience' | 'classic'>('experience')
   const [isTransitioning, setIsTransitioning] = useState(false)
+
+  // Per-song persistent lyrics sync offset (in seconds)
+  // Positive: delay subtitle (appear later)
+  // Negative: nudge subtitle ahead (appear earlier)
+  const [lyricsOffset, setLyricsOffset] = useState<number>(() => {
+    if (!track?.video_id) return 0
+    const saved = localStorage.getItem(`lyrics_offset_${track.video_id}`)
+    return saved ? parseFloat(saved) || 0 : 0
+  })
+
+  useEffect(() => {
+    if (!track?.video_id) return
+    const saved = localStorage.getItem(`lyrics_offset_${track.video_id}`)
+    setLyricsOffset(saved ? parseFloat(saved) || 0 : 0)
+  }, [track?.video_id])
+
+  const handleLyricsOffsetChange = useCallback((newOffset: number) => {
+    setLyricsOffset(newOffset)
+    if (track?.video_id) {
+      if (newOffset === 0) {
+        localStorage.removeItem(`lyrics_offset_${track.video_id}`)
+      } else {
+        localStorage.setItem(`lyrics_offset_${track.video_id}`, String(newOffset))
+      }
+    }
+  }, [track?.video_id])
 
   const toggleLyrics = useCallback(() => {
     setIsTransitioning(true)
@@ -132,6 +161,7 @@ export function FullPlayer() {
       if (!document.fullscreenElement) {
         await document.documentElement.requestFullscreen()
         setIsImmersive(true)
+        setShowLyrics(true)
         setShowControls(true)
         if (controlsTimeout.current) clearTimeout(controlsTimeout.current)
         controlsTimeout.current = setTimeout(() => setShowControls(false), 3000)
@@ -152,6 +182,7 @@ export function FullPlayer() {
         setShowControls(true)
       } else {
         setIsImmersive(true)
+        setShowLyrics(true)
       }
     }
     document.addEventListener('fullscreenchange', handleFsChange)
@@ -212,6 +243,9 @@ export function FullPlayer() {
     return parseLrcLyrics(lyricsData?.lyrics ?? null, track?.duration || 180)
   }, [lyricsData?.lyrics, track?.duration])
 
+  // Dynamic vibrant color extracted from song album art
+  const songPalette = useSongColor(track?.thumbnail_url, track?.title)
+
   if (!track) return null
 
   const isDownloading = streamStatus === 'downloading'
@@ -234,6 +268,13 @@ export function FullPlayer() {
       aria-modal="true"
       aria-label="Now playing full player"
     >
+      {/* Edge Light Streak ONLY in Full Screen Immersive Experience Mode — styled with song colors */}
+      <EdgeLightStreak 
+        active={isImmersive && showLyrics && lyricsMode === 'experience'} 
+        primaryColor={songPalette.primary}
+        secondaryColor={songPalette.secondary}
+      />
+
       {/* Blurred Artwork Background — reduced blur for performance */}
       <motion.div
         animate={isImmersive ? { backgroundPosition: ['0% 0%', '100% 100%', '0% 100%', '100% 0%', '0% 0%'] } : {}}
@@ -269,10 +310,10 @@ export function FullPlayer() {
           <button
             type="button"
             onClick={closeFullPlayer}
-            className="flex items-center gap-1.5 rounded-full bg-black/20 border border-white/10 px-4 py-2 text-xs font-bold text-white/70 hover:text-white hover:bg-white/10 transition-all btn-press shadow-subtle backdrop-blur-md"
+            className="flex items-center gap-1.5 rounded-full bg-black/30 border border-white/15 px-3.5 py-1.5 text-xs font-semibold text-white/70 hover:text-white hover:bg-white/10 transition-all btn-press shadow-subtle backdrop-blur-md"
             aria-label="Collapse player"
           >
-            <ChevronDown className="h-5 w-5" />
+            <ChevronDown className="h-4 w-4" />
             <span className="hidden sm:inline">Minimize</span>
           </button>
           
@@ -286,50 +327,153 @@ export function FullPlayer() {
             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white mt-0.5">Now Playing</p>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Master Unified Glass Island for Windowed Player Controls */}
+          <div className="flex items-center gap-1.5 p-1 rounded-full bg-black/40 border border-white/15 backdrop-blur-2xl shadow-xl transition-all duration-300">
+            {showLyrics && (
+              <>
+                <LyricsSyncTweak
+                  offset={lyricsOffset}
+                  onChange={handleLyricsOffsetChange}
+                />
+                <div className="w-px h-4 bg-white/15 mx-0.5" />
+              </>
+            )}
+
+            {/* Lyrics Toggle Button */}
             <button
+              type="button"
               onClick={toggleLyrics}
-              className={`hidden lg:flex items-center justify-center h-10 w-10 rounded-full bg-black/20 border transition-all btn-press shadow-subtle backdrop-blur-md ${showLyrics ? 'text-accent border-accent/40 shadow-accent-glow bg-accent/10' : 'border-white/10 text-white/70 hover:text-white hover:bg-white/10'}`}
-              title={showLyrics ? 'Hide Lyrics' : 'Show Lyrics'}
+              className={`hidden lg:flex items-center justify-center h-8 w-8 rounded-full transition-all ${
+                showLyrics 
+                  ? 'bg-accent/20 text-accent hover:bg-accent/30' 
+                  : 'text-white/70 hover:text-white hover:bg-white/10'
+              }`}
+              title={showLyrics ? 'Hide Lyrics (L)' : 'Show Lyrics (L)'}
+              aria-label="Toggle Lyrics"
             >
-              <Mic2 className="h-5 w-5" />
+              <Mic2 className="h-4 w-4" />
             </button>
+
+            {/* Full Screen Mode Button */}
             <button
-              onClick={toggleQueue}
-              className={`flex items-center justify-center h-10 w-10 rounded-full bg-black/20 border transition-all btn-press shadow-subtle backdrop-blur-md ${isQueueOpen ? 'text-accent border-accent/40 shadow-accent-glow bg-accent/10' : 'border-white/10 text-white/70 hover:text-white hover:bg-white/10'}`}
-              aria-label={isQueueOpen ? 'Close queue' : 'Open queue'}
+              type="button"
+              onClick={toggleFullscreen}
+              className="flex items-center justify-center h-8 w-8 rounded-full text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
+              title="Full Screen Experience Mode (E)"
+              aria-label="Full Screen Experience Mode"
             >
-              <QueueIcon />
+              <Maximize2 className="h-4 w-4" />
+            </button>
+
+            {/* Queue Button */}
+            <button
+              type="button"
+              onClick={toggleQueue}
+              className={`flex items-center justify-center h-8 w-8 rounded-full transition-all ${
+                isQueueOpen 
+                  ? 'bg-accent/20 text-accent hover:bg-accent/30' 
+                  : 'text-white/70 hover:text-white hover:bg-white/10'
+              }`}
+              aria-label={isQueueOpen ? 'Close queue' : 'Open queue'}
+              title={isQueueOpen ? 'Close queue' : 'Open queue'}
+            >
+              <QueueIcon className="h-4 w-4" />
             </button>
           </div>
         </div>
       )}
 
-      {/* Top Right Exit Immersive Button */}
+      {/* Top Right Controls in Immersive Mode: Master Unified Glass Island */}
       {isImmersive && (
-        <div className={`absolute top-8 right-8 z-50 transition-all duration-500 ${!showControls ? 'opacity-0 -translate-y-4 pointer-events-none' : 'opacity-100 translate-y-0'}`}>
-          <button
-            onClick={toggleFullscreen}
-            className="flex items-center justify-center h-12 w-12 rounded-full bg-black/40 border border-white/20 text-white hover:bg-white/20 hover:scale-105 transition-all btn-press shadow-2xl backdrop-blur-md"
-            title="Exit Immersive Mode (E)"
-          >
-            <Minimize2 className="h-6 w-6" />
-          </button>
+        <div 
+          className={`absolute top-6 sm:top-8 right-6 sm:right-8 z-50 flex items-center transition-all duration-500 ${
+            !showControls ? 'opacity-0 -translate-y-4 pointer-events-none' : 'opacity-100 translate-y-0 pointer-events-auto'
+          }`}
+        >
+          <div className="flex items-center gap-2 p-1.5 rounded-full bg-black/50 border border-white/15 backdrop-blur-2xl shadow-2xl">
+            {showLyrics && (
+              <>
+                {/* Subtitle Timing Calibration */}
+                <LyricsSyncTweak
+                  offset={lyricsOffset}
+                  onChange={handleLyricsOffsetChange}
+                />
+
+                {/* Mode Switcher Segmented Pill */}
+                <div className="flex items-center bg-white/[0.06] border border-white/10 rounded-full p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setLyricsMode('experience')}
+                    className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all ${
+                      lyricsMode === 'experience'
+                        ? 'bg-accent text-white shadow-sm shadow-accent/30'
+                        : 'text-white/60 hover:text-white'
+                    }`}
+                    title="Experience Mode"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>Experience</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLyricsMode('classic')}
+                    className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all ${
+                      lyricsMode === 'classic'
+                        ? 'bg-white/20 text-white shadow-sm'
+                        : 'text-white/60 hover:text-white'
+                    }`}
+                    title="Classic Mode"
+                  >
+                    <span>Classic</span>
+                  </button>
+                </div>
+
+                {/* Subtle Hairline Divider */}
+                <div className="w-px h-4 bg-white/15 mx-0.5" />
+              </>
+            )}
+
+            {/* Lyrics Toggle Button */}
+            <button
+              onClick={toggleLyrics}
+              className={`flex items-center justify-center h-8 w-8 rounded-full transition-all ${
+                showLyrics 
+                  ? 'bg-accent/20 text-accent hover:bg-accent/30' 
+                  : 'text-white/70 hover:text-white hover:bg-white/10'
+              }`}
+              title="Toggle Lyrics (L)"
+              aria-label="Toggle Lyrics"
+            >
+              <Mic2 className="h-4 w-4" />
+            </button>
+
+            {/* Exit Fullscreen Button */}
+            <button
+              onClick={toggleFullscreen}
+              className="flex items-center justify-center h-8 w-8 rounded-full text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
+              title="Exit Immersive Mode (E)"
+              aria-label="Exit Immersive Mode"
+            >
+              <Minimize2 className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       )}
 
       {/* Main Content Body */}
       <div className={`relative flex min-h-0 flex-1 flex-col lg:flex-row items-center justify-center overflow-hidden px-4 sm:px-8 py-2 sm:py-4 max-w-7xl mx-auto w-full z-10 transition-[gap] duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)] gap-8 ${showLyrics && !isImmersive ? 'lg:gap-24' : 'lg:gap-0'}`}>
         
-        {/* Left Side: Lyrics Panel */}
+        {/* Left Side: Lyrics Panel / Full Screen Canvas */}
         <div 
-          className={`hidden lg:flex flex-col justify-center overflow-hidden transition-[flex,padding,margin,width,opacity] duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
+          className={`transition-[flex,padding,margin,width,opacity] duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
             showLyrics 
-              ? (isImmersive ? 'absolute inset-0 z-0' : 'relative h-full flex-1 py-4 lg:pl-4 lg:pr-16 xl:pl-8 xl:pr-28') 
-              : (isImmersive ? 'absolute inset-0 opacity-0 pointer-events-none' : 'relative h-full flex-[0_0_0%] m-0 p-0')
+              ? (isImmersive ? 'absolute inset-0 z-10 pointer-events-auto flex flex-col justify-center overflow-hidden' : 'hidden lg:flex relative h-full flex-1 py-4 lg:pl-4 lg:pr-16 xl:pl-8 xl:pr-28 flex-col justify-center overflow-hidden') 
+              : (isImmersive ? 'absolute inset-0 opacity-0 pointer-events-none' : 'hidden lg:flex relative h-full flex-[0_0_0%] m-0 p-0 flex-col justify-center overflow-hidden')
           }`}
         >
-          <div className={`flex flex-col h-full justify-center w-full transition-[opacity,transform,filter] ${isImmersive ? 'max-w-4xl mx-auto items-center text-center' : 'min-w-[500px] max-w-5xl origin-left'} -mt-16 ${
+          <div className={`flex flex-col h-full justify-center w-full transition-[opacity,transform,filter] ${
+            isImmersive ? 'w-full h-full relative' : 'min-w-[500px] max-w-5xl origin-left -mt-16'
+          } ${
             showLyrics 
               ? 'duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)] opacity-100 translate-x-0 scale-100 blur-0' 
               : `duration-[400ms] ease-out opacity-0 ${isImmersive ? 'scale-95 blur-[8px]' : '-translate-x-16 scale-95 blur-[8px]'}`
@@ -340,11 +484,23 @@ export function FullPlayer() {
               <span className="text-sm font-bold">Loading lyrics...</span>
             </div>
           ) : syncedLines.length > 0 ? (
-            <SyncedLyricsPanel
-              syncedLines={syncedLines}
-              seek={seek}
-              isImmersive={isImmersive}
-            />
+            isImmersive && lyricsMode === 'experience' ? (
+              <ExperienceLyrics
+                syncedLines={syncedLines}
+                seek={seek}
+                isImmersive={isImmersive}
+                songColor={songPalette.primary}
+                songSecondaryColor={songPalette.secondary}
+                lyricsOffset={lyricsOffset}
+              />
+            ) : (
+              <SyncedLyricsPanel
+                syncedLines={syncedLines}
+                seek={seek}
+                isImmersive={isImmersive}
+                lyricsOffset={lyricsOffset}
+              />
+            )
           ) : lyricsData?.lyrics ? (
             <div 
               className="flex-1 overflow-y-auto py-8 pr-4 max-h-[60vh] lg:max-h-[520px]"
@@ -375,7 +531,6 @@ export function FullPlayer() {
           <div className={`transition-all duration-[800ms] flex-1 w-full min-h-0 flex flex-col justify-center items-center ${showLyrics && isImmersive ? 'opacity-0 translate-y-16 scale-95 blur-xl pointer-events-none' : 'opacity-100 translate-y-0 scale-100 blur-0'}`}>
             <FullPlayerArtwork
               track={track}
-              isLoading={isLoading}
               isStreamError={isStreamError}
               showLyrics={showLyrics}
               isTransitioning={isTransitioning}
@@ -505,16 +660,18 @@ const SyncedLyricsPanel = memo(function SyncedLyricsPanel({
   syncedLines,
   seek,
   isImmersive,
+  lyricsOffset = 0,
 }: {
   syncedLines: SyncedLine[]
   seek: (t: number) => void
   isImmersive?: boolean
+  lyricsOffset?: number
 }) {
   const lyricsContainerRef = useRef<HTMLDivElement>(null)
   const [activeLineIndex, setActiveLineIndex] = useState(-1)
 
   // RAF-driven lyrics sync — never causes parent re-render
-  useLyricsSync(syncedLines, setActiveLineIndex)
+  useLyricsSync(syncedLines, setActiveLineIndex, lyricsOffset)
 
   // Auto-scroll to active line
   useEffect(() => {
@@ -565,7 +722,7 @@ const SyncedLyricsPanel = memo(function SyncedLyricsPanel({
 
 /** Album artwork — only re-renders on track/loading change */
 const FullPlayerArtwork = memo(function FullPlayerArtwork({
-  track, isLoading, isStreamError, showLyrics, isTransitioning, isImmersive
+  track, isStreamError, showLyrics, isTransitioning, isImmersive
 }: any) {
   const retryStream = usePlayerStore(s => s.retryStream)
 
@@ -593,7 +750,7 @@ const FullPlayerArtwork = memo(function FullPlayerArtwork({
           }}
         />
         <AnimatePresence>
-          {isLoading && (
+          {isStreamError && (
             <motion.div 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -601,18 +758,13 @@ const FullPlayerArtwork = memo(function FullPlayerArtwork({
               transition={{ duration: 0.5, ease: 'easeInOut' }}
               className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm gap-3"
             >
-              <Loader2 className="h-10 w-10 animate-spin text-accent" />
-              {isStreamError && (
-                <>
-                  <p className="text-sm font-bold text-danger text-center px-4">Download failed</p>
-                  <button
-                    onClick={retryStream}
-                    className="flex items-center gap-1.5 text-sm font-bold text-accent hover:text-white transition-colors"
-                  >
-                    <RotateCcw className="h-4 w-4" /> Retry
-                  </button>
-                </>
-              )}
+              <p className="text-sm font-bold text-danger text-center px-4">Download failed</p>
+              <button
+                onClick={retryStream}
+                className="flex items-center gap-1.5 text-sm font-bold text-accent hover:text-white transition-colors"
+              >
+                <RotateCcw className="h-4 w-4" /> Retry
+              </button>
             </motion.div>
           )}
         </AnimatePresence>

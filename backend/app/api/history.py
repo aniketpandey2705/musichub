@@ -49,16 +49,6 @@ async def clear_downloads(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     count = await clear_download_history(db, user.id)
-    
-    try:
-        for item in DOWNLOADS_PATH.glob("*"):
-            if item.is_file():
-                item.unlink(missing_ok=True)
-            elif item.is_dir():
-                shutil.rmtree(item)
-    except Exception as e:
-        logger.error(f"[HISTORY] Error wiping downloaded files: {e}")
-        
     return {"cleared": count}
 
 

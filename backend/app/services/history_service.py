@@ -161,5 +161,10 @@ async def get_top_artists(
 
 async def clear_play_history(db: AsyncSession, user_id: int) -> int:
     result = await db.execute(delete(PlayEvent).where(PlayEvent.user_id == user_id))
+    await db.execute(
+        update(UserTrackInteraction)
+        .where(UserTrackInteraction.user_id == user_id)
+        .values(last_played_at=None)
+    )
     await db.commit()
     return result.rowcount

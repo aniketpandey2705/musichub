@@ -69,10 +69,7 @@ export async function importPlaylist(
 ): Promise<void> {
   // We need to make a raw fetch to handle SSE streaming
   const baseUrl = apiClient.defaults.baseURL || ''
-  const token = document.cookie
-    .split('; ')
-    .find(row => row.startsWith('session_token='))
-    ?.split('=')[1]
+  const token = localStorage.getItem('auth_token') || ''
 
   const response = await fetch(`${baseUrl}/playlists/import`, {
     method: 'POST',

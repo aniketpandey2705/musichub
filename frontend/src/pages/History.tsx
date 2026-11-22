@@ -14,7 +14,10 @@ export function History() {
 
   const clearMut = useMutation({
     mutationFn: clearPlayHistory,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['play-history'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['play-history'] })
+      qc.invalidateQueries({ queryKey: ['recentPlays'] })
+    },
   })
 
   return (

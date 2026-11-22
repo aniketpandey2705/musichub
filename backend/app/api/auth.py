@@ -1,9 +1,15 @@
 import asyncio
-import shutil
 from fastapi import APIRouter, Depends, HTTPException, status, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, Field
 from supabase import create_client, Client
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import delete
+
 from app.config import settings, DOWNLOADS_PATH
+from app.utils.logger import logger
+from app.utils.rate_limit import rate_limit
+from app.api.deps import get_current_user, get_db
+from app.models.models import User, UserTrackInteraction, PlayEvent, Playlist, SearchHistory, TrackHighlight
 
 router = APIRouter()
 
@@ -23,17 +29,15 @@ def _set_session_cookie(response: Response, token: str) -> None:
     )
 
 class UserAuthRequest(BaseModel):
-    email: str
-    password: str
+    email: EmailStr
+    password: str = Field(..., min_length=6, max_length=128)
 
 class UserResponseWithToken(BaseModel):
     id: str
     email: str
     token: str
 
-from app.utils.logger import logger
-
-@router.post("/signup", response_model=UserResponseWithToken)
+@router.post("/signup", response_model=UserResponseWithToken, dependencies=[Depends(rate_limit("auth_signup", limit=10, window_seconds=60))])
 async def signup(user_in: UserAuthRequest, response: Response):
     logger.info(f"[AUTH] Signup attempt for email: {user_in.email}")
     supabase = get_supabase()
@@ -66,10 +70,10 @@ async def signup(user_in: UserAuthRequest, response: Response):
     token = res.session.access_token
     _set_session_cookie(response, token)
     logger.info(f"[AUTH] Signup successful for {user_in.email}")
-    return UserResponseWithToken(id=res.user.id, email=res.user.email, token=token)
+    return UserResponseWithToken(id=res.user.id, email=res.user.email or user_in.email, token=token)
 
 
-@router.post("/login", response_model=UserResponseWithToken)
+@router.post("/login", response_model=UserResponseWithToken, dependencies=[Depends(rate_limit("auth_login", limit=20, window_seconds=60))])
 async def login(user_in: UserAuthRequest, response: Response):
     logger.info(f"[AUTH] Login attempt for email: {user_in.email}")
     supabase = get_supabase()
@@ -94,8 +98,7 @@ async def login(user_in: UserAuthRequest, response: Response):
     token = res.session.access_token
     _set_session_cookie(response, token)
     logger.info(f"[AUTH] Login successful for {user_in.email}")
-    return UserResponseWithToken(id=res.user.id, email=res.user.email, token=token)
-
+    return UserResponseWithToken(id=res.user.id, email=res.user.email or user_in.email, token=token)
 
 
 @router.post("/logout")
@@ -103,24 +106,20 @@ async def logout(response: Response):
     response.delete_cookie("session_token", secure=True, samesite="none")
     return {"message": "Logged out successfully"}
 
-from app.api.deps import get_current_user
-from app.models.models import User
 
 @router.get("/me")
 async def get_me(user: User = Depends(get_current_user)):
     return {"id": str(user.id), "email": "user@supabase"}
 
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import delete
-from app.api.deps import get_db
-from app.models.models import UserTrackInteraction, PlayEvent, Playlist, SearchHistory
 
 @router.delete("/me/data")
 async def reset_user_data(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     try:
         await db.execute(delete(UserTrackInteraction).where(UserTrackInteraction.user_id == user.id))
+        await db.execute(delete(PlayEvent).where(PlayEvent.user_id == user.id))
         await db.execute(delete(Playlist).where(Playlist.user_id == user.id))
         await db.execute(delete(SearchHistory).where(SearchHistory.user_id == user.id))
+        await db.execute(delete(TrackHighlight).where(TrackHighlight.user_id == user.id))
         await db.commit()
         return {"message": "All user data reset successfully"}
     except Exception as e:
@@ -128,23 +127,33 @@ async def reset_user_data(user: User = Depends(get_current_user), db: AsyncSessi
         logger.error(f"[AUTH] Failed to reset data for user {user.id}: {e}")
         raise HTTPException(status_code=500, detail="Failed to reset user data")
 
+
 @router.delete("/me")
-async def delete_account(response: Response, user: User = Depends(get_current_user)):
+async def delete_account(
+    response: Response,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    # 1. Clean up user data from local database
     try:
-        if settings.SUPABASE_SERVICE_ROLE_KEY:
+        await db.execute(delete(UserTrackInteraction).where(UserTrackInteraction.user_id == user.id))
+        await db.execute(delete(PlayEvent).where(PlayEvent.user_id == user.id))
+        await db.execute(delete(Playlist).where(Playlist.user_id == user.id))
+        await db.execute(delete(SearchHistory).where(SearchHistory.user_id == user.id))
+        await db.execute(delete(TrackHighlight).where(TrackHighlight.user_id == user.id))
+        await db.commit()
+    except Exception as e:
+        await db.rollback()
+        logger.error(f"[AUTH] Error cleaning up user DB data on account delete: {e}")
+
+    # 2. Delete user from Supabase if admin key configured
+    try:
+        if settings.SUPABASE_SERVICE_ROLE_KEY and settings.SUPABASE_URL:
             admin_client = create_client(settings.SUPABASE_URL, settings.SUPABASE_SERVICE_ROLE_KEY)
             admin_client.auth.admin.delete_user(str(user.id))
     except Exception as e:
         logger.error(f"[AUTH] Failed to delete user from Supabase: {e}")
-        
-    try:
-        for item in DOWNLOADS_PATH.glob("*"):
-            if item.is_file():
-                item.unlink(missing_ok=True)
-            elif item.is_dir():
-                shutil.rmtree(item)
-    except Exception as e:
-        logger.error(f"[AUTH] Error wiping downloaded files: {e}")
-        
+
+    # 3. Clear session cookie
     response.delete_cookie("session_token", secure=True, samesite="none")
     return {"message": "Account deleted successfully"}

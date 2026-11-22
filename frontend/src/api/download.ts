@@ -20,9 +20,13 @@ export async function cancelDownload(id: string): Promise<void> {
 }
 
 export function getFileUrl(id: string): string {
-  return `${baseURL}/download/${id}/file`
+  const token = localStorage.getItem('auth_token')
+  const query = token ? `?token=${encodeURIComponent(token)}` : ''
+  return `${baseURL}/download/${id}/file${query}`
 }
 
 export function getDownloadStreamUrl(id: string): string {
-  return `${baseURL}/download/${id}/stream`
+  const token = localStorage.getItem('auth_token')
+  const query = token ? `?token=${encodeURIComponent(token)}` : ''
+  return `${baseURL}/download/${id}/stream${query}`
 }

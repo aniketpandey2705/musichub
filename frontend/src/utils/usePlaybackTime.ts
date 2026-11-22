@@ -135,9 +135,13 @@ export function usePlaybackProgress(
 export function useLyricsSync(
   syncedLines: { time: number; text: string }[],
   onActiveLineChange: (index: number) => void,
+  offsetSeconds: number = 0,
 ) {
   const linesRef = useRef(syncedLines)
   linesRef.current = syncedLines
+
+  const offsetRef = useRef(offsetSeconds)
+  offsetRef.current = offsetSeconds
 
   const prevIndexRef = useRef(-1)
   const callbackRef = useRef(onActiveLineChange)
@@ -150,9 +154,11 @@ export function useLyricsSync(
       const lines = linesRef.current
       if (lines.length === 0) return
 
+      const effectiveTime = currentTime - offsetRef.current
+
       let active = 0
       for (let i = 0; i < lines.length; i++) {
-        if (currentTime >= lines[i].time) {
+        if (effectiveTime >= lines[i].time) {
           active = i
         } else {
           break
@@ -171,6 +177,28 @@ export function useLyricsSync(
       prevIndexRef.current = -1
     }
   }, [syncedLines])
+
+  // Immediate evaluation when offset changes (useful when paused or stepping)
+  useEffect(() => {
+    if (syncedLines.length === 0) return
+    const lines = linesRef.current
+    if (lines.length === 0) return
+
+    const effectiveTime = playbackTimeRef.current - offsetSeconds
+    let active = 0
+    for (let i = 0; i < lines.length; i++) {
+      if (effectiveTime >= lines[i].time) {
+        active = i
+      } else {
+        break
+      }
+    }
+
+    if (active !== prevIndexRef.current) {
+      prevIndexRef.current = active
+      callbackRef.current(active)
+    }
+  }, [offsetSeconds, syncedLines])
 }
 
 /** Fast duration formatter — avoids allocations from formatDuration */

@@ -115,7 +115,7 @@ function streamDownload(
   id: string,
   set: (fn: (s: DownloadStore) => Partial<DownloadStore>) => void
 ): void {
-  const source = new EventSource(getDownloadStreamUrl(id))
+  const source = new EventSource(getDownloadStreamUrl(id), { withCredentials: true })
   source.onmessage = (event) => {
     try {
       const status = JSON.parse(event.data) as Download

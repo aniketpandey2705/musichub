@@ -14,6 +14,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useToastStore } from '@/stores/toastStore'
 import { getQuotaStatus, checkYtdlpHealth } from '@/api/system'
 import { useThemeStore } from '@/stores/themeStore'
+import { YouTubeIframeTester } from '@/components/YouTubeIframeTester'
 
 const APP_VERSION = '0.1.0'
 
@@ -42,6 +43,7 @@ export function Settings() {
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || AVATAR_PRESETS[1].url)
   const [isCopied, setIsCopied] = useState(false)
   const [isSavingProfile, setIsSavingProfile] = useState(false)
+  const [isIframeLabOpen, setIsIframeLabOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Sync state with user store
@@ -559,6 +561,32 @@ export function Settings() {
               )}
             </div>
           </SettingRow>
+        </Section>
+
+        {/* ── Experimental Labs / IFrame Player ─────────────────── */}
+        <Section title="Experimental Labs" icon={<Sparkles className="w-4 h-4 text-accent" />}>
+          <SettingRow
+            title="YouTube IFrame Player Lab"
+            description="Test client-side edge streaming via hidden 1px IFrame"
+          >
+            <button
+              onClick={() => setIsIframeLabOpen(!isIframeLabOpen)}
+              className={`flex h-8 items-center rounded-[8px] px-4 text-xs font-bold transition-all btn-press ${
+                isIframeLabOpen
+                  ? 'bg-red-500/20 text-red-400 border border-red-500/30'
+                  : isLight
+                  ? 'bg-neutral-100 hover:bg-neutral-200 text-neutral-800'
+                  : 'bg-white/10 hover:bg-white/20 text-[#ffffff]'
+              }`}
+            >
+              {isIframeLabOpen ? 'Close Lab' : 'Open Lab'}
+            </button>
+          </SettingRow>
+          {isIframeLabOpen && (
+            <div className="p-4 bg-black/40 border-t border-white/5">
+              <YouTubeIframeTester />
+            </div>
+          )}
         </Section>
 
         {/* ── Danger Zone ────────────────────────────────────────── */}

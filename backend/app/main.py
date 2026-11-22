@@ -4,8 +4,17 @@ import asyncio
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.router import api_router
+from app.api.contract import (
+    APIError,
+    api_error_handler,
+    http_error_handler,
+    validation_error_handler,
+    unhandled_error_handler,
+)
 from app.config import settings
 from app.database import init_db, engine
 from sqlalchemy import text
@@ -38,8 +47,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as e:
         logger.warning(f"YTMusic startup check skipped due to network: {e}")
 
-
-
     await reconcile_stale_downloads()
     await start_worker()
 
@@ -61,9 +68,19 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+# Standardize error responses to project API contract
+app.add_exception_handler(APIError, api_error_handler)
+app.add_exception_handler(StarletteHTTPException, http_error_handler)
+app.add_exception_handler(RequestValidationError, validation_error_handler)
+app.add_exception_handler(Exception, unhandled_error_handler)
+
+# CORS configuration: Allow configured origins and local development hosts
+cors_origins = list(settings.CORS_ORIGINS) if settings.CORS_ORIGINS else ["http://localhost:5173", "http://localhost:3000"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r".*",
+    allow_origins=cors_origins,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

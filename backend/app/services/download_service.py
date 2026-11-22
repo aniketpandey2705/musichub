@@ -1,12 +1,12 @@
 import asyncio
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional, Dict
+from typing import Optional, Dict, Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
+from app.config import settings, DOWNLOADS_PATH
 from app.downloader.progress_tracker import DownloadProgress, get_progress, set_progress
 from app.downloader.ytdlp_client import download_audio
 from app.models.models import UserTrackInteraction, Track
@@ -18,8 +18,8 @@ from app.services.track_service import upsert_track, upsert_user_track_interacti
 
 # We use video_id as the queue key. To handle multi-user downloads of the same video
 # seamlessly, we map queue entries to tuples of (user_id, video_id, request_data)
-_download_queue: asyncio.Queue[tuple[int, str, dict]] = asyncio.Queue()
-_cancel_tokens: dict[tuple[int, str], bool] = {}
+_download_queue: asyncio.Queue[tuple[Any, str, dict]] = asyncio.Queue()
+_cancel_tokens: dict[tuple[Any, str], bool] = {}
 _worker_started: bool = False
 
 def _format_speed(speed: float) -> str:
@@ -51,7 +51,7 @@ async def _download_worker() -> None:
         finally:
             _download_queue.task_done()
 
-async def _process_download(user_id: int, video_id: str, req_data: dict) -> None:
+async def _process_download(user_id: Any, video_id: str, req_data: dict) -> None:
     from app.database import AsyncSessionLocal
 
     cancel_key = (user_id, video_id)
@@ -139,7 +139,7 @@ async def _process_download(user_id: int, video_id: str, req_data: dict) -> None
         set_progress(video_id, progress)
         logger.error(f"Download error [{video_id}]: {err_msg}")
 
-async def enqueue_download(request: DownloadRequest, db: AsyncSession, user_id: int) -> str:
+async def enqueue_download(request: DownloadRequest, db: AsyncSession, user_id: Any) -> str:
     await upsert_track(db, request)
     await db.commit()
     
@@ -152,7 +152,7 @@ async def enqueue_download(request: DownloadRequest, db: AsyncSession, user_id: 
     logger.info(f"Enqueued download: {request.title} as {request.format}")
     return request.video_id
 
-async def get_download_status(download_id: str, db: AsyncSession, user_id: int) -> Optional[DownloadStatus]:
+async def get_download_status(download_id: str, db: AsyncSession, user_id: Any) -> Optional[DownloadStatus]:
     # Check interaction first to see if it's completely done
     result = await db.execute(
         select(UserTrackInteraction, Track)
@@ -211,7 +211,7 @@ async def get_download_status(download_id: str, db: AsyncSession, user_id: int) 
         
     return None
 
-async def cancel_download(download_id: str, db: AsyncSession, user_id: int) -> bool:
+async def cancel_download(download_id: str, db: AsyncSession, user_id: Any) -> bool:
     _cancel_tokens[(user_id, download_id)] = True
     prog = get_progress(download_id)
     if prog and prog.status in ("pending", "downloading"):
@@ -221,27 +221,38 @@ async def cancel_download(download_id: str, db: AsyncSession, user_id: int) -> b
         return True
     return False
 
-async def get_file_path(download_id: str, db: AsyncSession, user_id: int) -> Optional[Path]:
+async def get_file_path(download_id: str, db: AsyncSession, user_id: Any) -> Optional[Path]:
     result = await db.execute(
-        select(UserTrackInteraction)
+        select(UserTrackInteraction, Track)
+        .outerjoin(Track, UserTrackInteraction.track_id == Track.id)
         .where(UserTrackInteraction.user_id == user_id, UserTrackInteraction.track_id == download_id)
     )
-    inter = result.scalar_one_or_none()
+    row = result.first()
+    if not row:
+        return None
+    inter, track = row[0], row[1]
     
     if not inter or not inter.is_downloaded:
         return None
         
-    # We must scan downloads directory to find the file matching safe_title.
-    # We don't persist file_path in DB anymore.
-    # In a real app we might persist it, but for simplicity let's just find the file.
-    
-    # Check if we can find it via progress tracker (which holds it in memory for a while)
+    # Check if we can find it via in-memory progress tracker
     prog = get_progress(download_id)
     if prog and prog.file_path:
         p = Path(prog.file_path)
         if p.exists():
             return p
             
-    # As a fallback, we'd need to search the directory for the video_id or title.
-    # We omit the complex scan here.
+    # Fallback scan: look for files containing the video_id or safe track title
+    for ext in ("mp3", "m4a", "webm", "opus", "ogg"):
+        # Match by video_id
+        for candidate in DOWNLOADS_PATH.glob(f"*{download_id}*.{ext}"):
+            if candidate.exists() and candidate.is_file():
+                return candidate
+        # Match by track title
+        if track and track.title:
+            safe_title = safe_filename(track.title)
+            for candidate in DOWNLOADS_PATH.glob(f"*{safe_title}*.{ext}"):
+                if candidate.exists() and candidate.is_file():
+                    return candidate
+
     return None
