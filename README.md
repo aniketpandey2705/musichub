@@ -1,16 +1,20 @@
 <div align="center">
-  <img src="frontend/public/images/audixel-geometric-logo.svg" alt="Audixel Logo" width="120" height="120" style="border-radius: 24px;" />
-  <br />
+  <img src="frontend/public/images/audixel-geometric-logo.svg" alt="Audixel Logo" width="96" height="96" />
   <h1>Audixel</h1>
-  <p><strong>A modern, open-source music player with a stunning UI and studio-grade playback experience.</strong></p>
+  <p><strong>An open-source, experience-driven music player and personal listening analytics platform.</strong></p>
 
   <p>
-    <a href="#features">Features</a> •
-    <a href="#ui--aesthetic-design">Design Philosophy</a> •
+    <a href="#overview">Overview</a> •
     <a href="#architecture">Architecture</a> •
     <a href="#quick-start">Quick Start</a> •
-    <a href="#configuration">Configuration</a> •
-    <a href="#license">License</a>
+    <a href="#contributing">Contributing</a> •
+    <a href="#license--legal-notice">License</a>
+  </p>
+
+  <p>
+    <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" />
+    <img src="https://img.shields.io/badge/Frontend-React%20%7C%20TypeScript%20%7C%20Electron-61DAFB" alt="Frontend Stack" />
+    <img src="https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.11%2B-009688" alt="Backend Stack" />
   </p>
 </div>
 
@@ -18,211 +22,180 @@
 
 ## Overview
 
-**Audixel** is an open-source, high-fidelity music streaming and desktop player crafted for audiophiles and design enthusiasts. Built with inspiration from modern, cutting-edge UI concepts across the internet, Audixel pairs a stunning, fluid visual aesthetic with a robust audio streaming and caching pipeline.
+**Audixel** is an open-source desktop and web music player built around immersive playback experiences and personal listening analytics. Rather than acting as a media host or catalog, Audixel provides a customizable interface for playback, synchronized kinetic lyrics, visual themes, and personal listening insights — powered exclusively by open-source tools.
 
-Whether you're listening offline, building personalized playlists, singing along with synced live lyrics, or enjoying continuous smart mixes, Audixel delivers a distraction-free, ad-free music listening experience.
+### Core Capabilities
 
----
-
-## ✨ Features
-
-- **🎨 Immersive & Stunning Interface**
-  - Fluid, modern design crafted with inspiration from sleek web UI concepts, featuring dual **Light** and **Dark** themes.
-  - Glassmorphic panels, dynamic gradient ambient backdrops, and fluid micro-animations.
-  - Tailored typography featuring *Plus Jakarta Sans* and *Montserrat*.
-  - Clean, compact navigation with responsive desktop and mini-player layouts.
-
-- **🎵 Studio-Grade Audio Playback**
-  - High-bitrate audio streaming pipeline with instant playback response.
-  - Real-time stream buffer tracking with responsive progress scrubbers.
-  - Comprehensive player controls: shuffle, repeat modes, keyboard shortcuts, volume normalization.
-  - Audio formats: High-fidelity MP3 (320kbps) and M4A (AAC).
-
-- **📜 Synchronized Live Lyrics**
-  - Interactive, real-time scrolling lyrics synchronized with playback.
-  - Jump directly to any stanza or verse with a single click.
-
-- **💾 Smart Audio Caching & Offline Storage**
-  - Automatic intelligent stream caching for instant, zero-buffering replays.
-  - Automated 24-hour cleanup for temporary stream caches to protect your storage.
-  - Permanent offline library: download songs directly to your system storage for forever offline listening.
-
-- **📻 Discovery & Smart Mixes**
-  - **Weekly Featured Mixes**: Curated tracks refreshed automatically.
-  - **Smart Radio**: Instant playlist generation seeded from your favorite tracks.
-  - **Listening Insights**: Track listening history, frequent artists, and top played tracks.
-
-- **👤 Personalized Profile & Avatars**
-  - Curated collection of avatar styles and custom photo upload support.
-  - Rotational poetic music quotes on your home feed with every app launch.
-
-- **🖥️ Native Desktop Integration**
-  - Dedicated Electron desktop application featuring frameless window styling.
-  - Native window title bar controls and offline filesystem access.
+- **Experience Mode & Synchronized Lyrics**
+  - **Multiple Lyric Arrangements**: *Random Lines*, *Chatbox* (3-bubble alternating conversation), and *Kinetic Words* (word-by-word spatial reveal with rack-focus blur).
+  - **Live Customization**: Retractable controls for text color, arrangement switching, and per-track timing sync (`±0.2s` steps).
+  - **Dual Theme System**: Obsidian dark theme and elevated light theme with ambient album-palette backdrops.
+- **Audio Pipeline & Offline Caching**
+  - High-bitrate streaming with real-time progress scrubbers, waveform highlights, and automatic 24-hour stream cache cleanup.
+  - Persistent local downloads (`Music/ProjectSong`) for offline playback.
+- **Personal Listening Analytics**
+  - Tracks play history, top artists, weekly mixes, and personalized recommendations strictly for your own account insights.
+- **Persistent Authentication**
+  - Supabase-backed session management with automatic token refresh, profile metadata (`name`, `username`, `bio`), and built-in Terms & Privacy views (`/legal`).
 
 ---
 
-## 🎨 UI & Aesthetic Design
+## Architecture
 
-Audixel is built on modern visual design principles:
+Audixel is organized as a monorepo with decoupled frontend, backend, and mobile clients:
 
-| Element | Description |
+```text
+projectsong/
+├── frontend/
+│   ├── electron/                 # Electron main & preload processes (frameless window, media protocol)
+│   └── src/
+│       ├── api/                  # Axios client with single-flight token refresh & endpoint wrappers
+│       ├── components/
+│       │   ├── experience/       # Modular Experience Mode views (Single, Chatbox, Scatter, Ambient, Sync)
+│       │   ├── player-ui/        # Modular FullPlayer subcomponents (Header, Customizer, Artwork, Scrubber, Transport)
+│       │   └── ...
+│       ├── pages/                # Route views (Home, Search, Library, Playlists, Settings, Auth, Legal)
+│       └── stores/               # Zustand state stores (Auth, Player, Library, Theme, Toast)
+├── backend/
+│   └── app/
+│       ├── api/                  # FastAPI routers (auth, player, search, playlists, history, system)
+│       ├── models/               # SQLAlchemy async ORM models
+│       └── utils/                # Logging, rate limiting, and stream utilities
+└── mobile/                       # Expo / React Native client
+```
+
+### Open-Source Stack
+
+| Layer | Technologies |
 | :--- | :--- |
-| **Theme Adaptivity** | True dual-theme support. Dark mode features deep `#121214` obsidian tones, while Light mode delivers a crisp, elevated card interface. |
-| **Glassmorphism** | Layered backdrop blurs (`backdrop-blur-md`, `backdrop-blur-2xl`) create depth across floating cards and playback panels. |
-| **Active Accent** | Iconic electric pink/red (`#FF2D55`) signature accent for active buttons, sliders, and playback highlights. |
-| **Micro-Interactions** | Button press scaling (`btn-press`), smooth card hovers, and animated vinyl disc indicators. |
+| **Frontend & Desktop** | React 18, TypeScript, Vite, Electron, Tailwind CSS, Framer Motion, Zustand, TanStack Query v5, Lucide React |
+| **Backend** | FastAPI, Python 3.11+, SQLAlchemy 2.0 (Async), Pydantic, SQLite / PostgreSQL |
+| **Media & Auth Tooling** | FFmpeg, `yt-dlp`, Supabase Auth |
 
 ---
 
-## 🏗️ Architecture
-
-Audixel is designed as a modern distributed audio client with decoupled components:
-
-```
-audixel/
-├── frontend/       # React 18, TypeScript, Tailwind CSS, Vite, Electron Desktop
-├── backend/        # FastAPI, Python 3.11+, SQLAlchemy Async, SQLite/PostgreSQL
-└── mobile/         # React Native, Expo (iOS & Android)
-```
-
-### Technology Stack
-
-- **Frontend & Desktop App**:
-  - **Framework**: React 18, TypeScript, Vite
-  - **Desktop Shell**: Electron (Frameless Window, IPC Streaming Protocol)
-  - **Styling**: Tailwind CSS, CSS Custom Properties, Vanilla CSS animations
-  - **State Management**: Zustand (Player, Library, Theme, Auth, Toast Stores)
-  - **Data Fetching & Cache**: TanStack Query v5
-  - **Icons & Motion**: Lucide React, Framer Motion
-
-- **Backend Core**:
-  - **Framework**: FastAPI (Async Python 3.11+)
-  - **Database & ORM**: SQLAlchemy 2.0 Async, SQLite (PostgreSQL compatible)
-  - **Audio Pipeline**: Stream processing, multi-format conversion, caching engine
-
----
-
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 
-- **Node.js**: v18.0.0 or later
-- **Python**: v3.11 or later
-- **FFmpeg**: Configured in system `PATH`
-  - Windows: `winget install Gyan.FFmpeg`
-  - macOS: `brew install ffmpeg`
-  - Linux: `sudo apt install ffmpeg`
+- **Node.js** `>= 18.0.0`
+- **Python** `>= 3.11`
+- **FFmpeg** available in system `PATH`:
+  - **Windows**: `winget install Gyan.FFmpeg`
+  - **macOS**: `brew install ffmpeg`
+  - **Linux**: `sudo apt install ffmpeg`
 
----
-
-### 1. Launch Backend Service
+### 1. Start the Backend
 
 ```bash
 cd backend
-
-# Create and activate virtual environment
 python -m venv venv
 
-# Windows (PowerShell)
+# Activate virtual environment
+# Windows (PowerShell):
 .\venv\Scripts\Activate.ps1
-# macOS / Linux
+# macOS / Linux:
 source venv/bin/activate
 
-# Install dependencies
 pip install -r requirements.txt
+cp .env.example .env   # On Windows PowerShell: copy .env.example .env
 
-# Setup environment configuration
-copy .env.example .env   # On macOS/Linux use: cp .env.example .env
-
-# Run FastAPI server
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-- API Base: `http://localhost:8000`
-- Interactive API Docs: `http://localhost:8000/docs`
+- API Base URL: `http://localhost:8000`
+- OpenAPI Docs: `http://localhost:8000/docs`
 
----
-
-### 2. Launch Audixel Desktop / Web App
+### 2. Start the Frontend & Electron Desktop App
 
 ```bash
 cd frontend
-
-# Install dependencies
 npm install
-
-# Run Desktop Electron development environment
 npm run dev
 ```
 
-- Web Client URL: `http://localhost:5173`
-- The Vite development server automatically launches the Electron desktop shell with hot-reloading enabled.
+- Web Dev Server: `http://localhost:5173`
+- Launches the Electron desktop shell with hot-reloading.
 
----
-
-### 3. Launch Mobile Client (Optional)
+### 3. Start the Mobile Client (Optional)
 
 ```bash
 cd mobile
-
 npm install
-copy .env.example .env   # On macOS/Linux use: cp .env.example .env
-
-# Launch Expo
+cp .env.example .env   # On Windows PowerShell: copy .env.example .env
 npx expo start
 ```
 
-Press `a` for Android Emulator or `i` for iOS Simulator.
-
 ---
 
-## 🛠️ Configuration & Storage
+## Configuration & API Overview
 
-### Storage Directories (Desktop)
-- **Permanent Downloads**: Saved to your user's system `Music/ProjectSong` folder.
-- **Stream Cache**: Automatically maintained under the application's secure data directory (`StreamCache/`). Files older than 24 hours are safely cleaned up.
-
-### Environment Variables (`backend/.env`)
+### Key Environment Variables (`backend/.env`)
 
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
-| `DATABASE_URL` | `sqlite+aiosqlite:///./musichub.db` | Primary database connection string |
-| `DOWNLOADS_DIR` | `./downloads` | Server-side download storage directory |
-| `MAX_CONCURRENT_DOWNLOADS` | `3` | Maximum concurrent background audio conversions |
-| `CORS_ORIGINS` | `["http://localhost:5173"]` | Authorized client origins |
+| `DATABASE_URL` | `sqlite+aiosqlite:///./musichub.db` | Async database connection string |
+| `DOWNLOADS_DIR` | `./downloads` | Server-side download storage path |
+| `MAX_CONCURRENT_DOWNLOADS` | `3` | Maximum concurrent audio conversions |
+| `CORS_ORIGINS` | `["http://localhost:5173"]` | Allowed client origins |
 
----
+### Core API Endpoints (`/api/v1`)
 
-## 📡 API Overview
-
-| Method | Endpoint | Description |
+| Method | Endpoint | Purpose |
 | :--- | :--- | :--- |
-| `POST` | `/api/v1/auth/signup` | Register user account |
-| `POST` | `/api/v1/auth/login` | Authenticate and obtain JWT access token |
-| `GET` | `/api/v1/search?q=<query>` | Query tracks, artists, and albums |
-| `POST` | `/api/v1/download` | Queue track for offline download |
-| `GET` | `/api/v1/download/{id}/status` | Check audio download and conversion status |
-| `GET` | `/api/v1/download/{id}/stream` | Real-time Server-Sent Events (SSE) download progress |
-| `GET` | `/api/v1/download/{id}/file` | High-fidelity audio file delivery |
-| `GET` | `/api/v1/playlists` | Manage custom playlists and collections |
-| `GET` | `/api/v1/favorites` | Retrieve user favorites |
+| `POST` | `/auth/signup` | Register user account with profile metadata (`name`, `username`) |
+| `POST` | `/auth/login` | Authenticate and issue access + refresh tokens |
+| `POST` | `/auth/refresh` | Exchange refresh token for a fresh session |
+| `GET` / `PATCH` | `/auth/me` / `/auth/me/profile` | Retrieve or update user profile metadata |
+| `GET` | `/search?q=<query>` | Search tracks, artists, and albums |
+| `POST` / `GET` | `/download`, `/download/{id}/stream` | Queue downloads and stream SSE progress |
+| `GET` | `/playlists`, `/favorites`, `/history` | Manage library collections and listening analytics |
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
-Contributions, feedback, and feature suggestions are welcome!
-1. Fork the Project.
-2. Create your Feature Branch (`git checkout -b feature/NewFeature`).
-3. Commit your Changes (`git commit -m 'Add NewFeature'`).
-4. Push to the Branch (`git push origin feature/NewFeature`).
-5. Open a Pull Request.
+Contributions from developers, designers, and audio enthusiasts are welcome. Please follow these guidelines to keep the codebase clean and maintainable.
+
+### Development Workflow
+
+1. **Fork & Clone** the repository.
+2. **Create a focused branch** using a clear prefix:
+   - `feat/<short-name>` for new features
+   - `fix/<short-name>` for bug fixes
+   - `refactor/<short-name>` for structural improvements
+   - `docs/<short-name>` for documentation updates
+3. **Follow Module Boundaries**:
+   - Keep `FullPlayer.tsx` and `ExperienceLyrics.tsx` as lightweight orchestrators — place new Experience Mode layouts under `frontend/src/components/experience/` and player controls under `frontend/src/components/player-ui/`.
+   - Keep playback time subscriptions RAF-driven (`subscribeToPlaybackTime`) to avoid parent component re-renders at 60fps.
+   - Ensure new UI elements respect Electron's 32px `titleBarOverlay` safe zone (`pt-10` / `WebkitAppRegion: 'no-drag'`).
+4. **Verify Before Opening a PR**:
+   ```bash
+   # Frontend type-check & production build
+   cd frontend
+   npx tsc --noEmit
+   npm run build
+
+   # Backend syntax check
+   cd ../backend
+   python -m py_compile app/main.py app/api/auth.py
+   ```
+5. **Open a Pull Request** describing what changed, why it was needed, and how it was tested (include screenshots/recordings for UI changes).
+
+### Good Areas to Contribute
+
+- New **Experience Mode** lyric arrangements or ambient visualizers
+- **Listening Analytics** charts and insights (genre breakdowns, listening streaks)
+- **Mobile (`mobile/`)** feature parity with the desktop player
+- Unit and integration tests (`vitest` for frontend, `pytest` for backend)
 
 ---
 
-## 📄 License
+## License & Legal Notice
 
-Audixel is distributed under the **MIT License**. See `LICENSE` for details.
+Audixel is open-source software distributed under the **[MIT License](./LICENSE)**.
 
-Developed with ❤️ by **Aniket Pandey**.
+- **No Copyright Infringement**: Audixel does not host, distribute, sell, or sponsor any illegal copyright infringement or piracy. Users are solely responsible for ensuring they have the right to access any media played through the client.
+- **Purely Experience & Analytics**: Built solely as an experience-based music player and personal listening analytics tool using open-source software only.
+
+Maintained by **Aniket Pandey**.

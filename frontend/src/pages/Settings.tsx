@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { 
   User as UserIcon, Camera, Upload, Trash2, Check, Copy, Sparkles, 
@@ -636,6 +637,21 @@ export function Settings() {
         {/* Footer info */}
         <div className="mt-16 text-center pb-8">
           <p className={`text-[10px] font-black uppercase tracking-[0.2em] mb-3 ${isLight ? 'text-neutral-400' : 'text-white/20'}`}>Audixel Desktop · v{APP_VERSION}</p>
+          <div className="flex items-center justify-center gap-3 mb-4 text-xs font-semibold">
+            <Link
+              to="/legal?tab=terms"
+              className={`hover:underline transition-colors ${isLight ? 'text-neutral-600 hover:text-neutral-900' : 'text-white/60 hover:text-white'}`}
+            >
+              Terms &amp; Conditions
+            </Link>
+            <span className={isLight ? 'text-neutral-300' : 'text-white/20'}>•</span>
+            <Link
+              to="/legal?tab=privacy"
+              className={`hover:underline transition-colors ${isLight ? 'text-neutral-600 hover:text-neutral-900' : 'text-white/60 hover:text-white'}`}
+            >
+              Privacy &amp; Open-Source Policy
+            </Link>
+          </div>
           <div className="flex flex-wrap justify-center gap-1.5 opacity-70">
             {['FastAPI', 'React', 'Zustand', 'yt-dlp', 'Supabase'].map((tech) => (
               <span key={tech} className={`rounded-[6px] px-3 py-1 text-[9px] font-bold uppercase tracking-wider border ${

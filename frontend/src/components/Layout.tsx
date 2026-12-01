@@ -15,6 +15,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useSidebarStore } from '@/stores/sidebarStore'
 import { getPlaylists } from '@/api/playlists'
+import audixelLogo from '@/assets/audixel-geometric-logo.svg'
 
 const navItems = [
   { to: '/',          label: 'Home',     icon: Home,      end: true  },
@@ -87,7 +88,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen flex-col overflow-hidden bg-black text-text-primary">
       {/* ── Drag Region (for Frameless Electron Window) ────────────────── */}
       <div 
-        className="fixed top-0 left-0 right-0 h-8 z-[9999]" 
+        className="fixed top-0 left-0 right-0 h-8 z-20" 
         style={{ WebkitAppRegion: 'drag' } as any} 
       />
 
@@ -120,7 +121,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             style={{ WebkitAppRegion: 'drag' } as any}
           >
             <img 
-              src="/images/audixel-geometric-logo.svg" 
+              src={audixelLogo} 
               alt="Audixel" 
               className="w-8 h-8 md:w-9 md:h-9 object-contain rounded-xl drop-shadow-sm shadow-sm" 
               style={{ WebkitAppRegion: 'no-drag' } as any}

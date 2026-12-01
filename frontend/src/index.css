@@ -376,4 +376,82 @@
     animation: streak-loop 6s linear infinite;
     will-change: stroke-dashoffset;
   }
+
+  /* Fluid moving aurora orbs for Experience Mode background */
+  @keyframes aurora-float-1 {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    }
+    33% {
+      transform: translate3d(14%, 18%, 0) scale(1.15) rotate(120deg);
+    }
+    66% {
+      transform: translate3d(-12%, 8%, 0) scale(0.92) rotate(240deg);
+    }
+    100% {
+      transform: translate3d(0, 0, 0) scale(1) rotate(360deg);
+    }
+  }
+
+  @keyframes aurora-float-2 {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    }
+    33% {
+      transform: translate3d(-18%, -15%, 0) scale(0.9) rotate(-120deg);
+    }
+    66% {
+      transform: translate3d(12%, -20%, 0) scale(1.18) rotate(-240deg);
+    }
+    100% {
+      transform: translate3d(0, 0, 0) scale(1) rotate(-360deg);
+    }
+  }
+
+  @keyframes aurora-float-3 {
+    0% {
+      transform: translate3d(0, 0, 0) scale(0.95);
+      opacity: 0.55;
+    }
+    50% {
+      transform: translate3d(-8%, 14%, 0) scale(1.22);
+      opacity: 0.85;
+    }
+    100% {
+      transform: translate3d(0, 0, 0) scale(0.95);
+      opacity: 0.55;
+    }
+  }
+
+  @keyframes aurora-float-4 {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1.05);
+    }
+    50% {
+      transform: translate3d(18%, -16%, 0) scale(0.88);
+    }
+    100% {
+      transform: translate3d(0, 0, 0) scale(1.05);
+    }
+  }
+
+  .aurora-orb-1 {
+    animation: aurora-float-1 20s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: transform;
+  }
+
+  .aurora-orb-2 {
+    animation: aurora-float-2 24s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: transform;
+  }
+
+  .aurora-orb-3 {
+    animation: aurora-float-3 16s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+
+  .aurora-orb-4 {
+    animation: aurora-float-4 22s ease-in-out infinite;
+    will-change: transform;
+  }
 }

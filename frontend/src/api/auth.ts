@@ -5,6 +5,7 @@ export interface User {
   email: string
   created_at?: string
   token?: string
+  refresh_token?: string
   name?: string
   username?: string
   avatar_url?: string
@@ -12,13 +13,25 @@ export interface User {
 }
 
 export const authApi = {
-  async signup(email: string, password: string): Promise<User> {
-    const { data } = await apiClient.post<User>('/auth/signup', { email, password })
+  async signup(email: string, password: string, name?: string, username?: string): Promise<User> {
+    const { data } = await apiClient.post<User>('/auth/signup', {
+      email,
+      password,
+      ...(name ? { name } : {}),
+      ...(username ? { username } : {}),
+    })
     return data
   },
   
   async login(email: string, password: string): Promise<User> {
     const { data } = await apiClient.post<User>('/auth/login', { email, password })
+    return data
+  },
+
+  async refresh(refreshToken?: string): Promise<User> {
+    const { data } = await apiClient.post<User>('/auth/refresh', {
+      refresh_token: refreshToken ?? localStorage.getItem('refresh_token') ?? undefined,
+    })
     return data
   },
   
@@ -28,6 +41,11 @@ export const authApi = {
   
   async getMe(): Promise<User> {
     const { data } = await apiClient.get<User>('/auth/me')
+    return data
+  },
+
+  async updateProfile(profile: { name?: string; username?: string; bio?: string }): Promise<User> {
+    const { data } = await apiClient.patch<User>('/auth/me/profile', profile)
     return data
   },
   

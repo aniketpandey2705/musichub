@@ -131,9 +131,10 @@ function createWindow() {
     title: 'Audixel',
     width: 1200,
     height: 800,
+    icon: join(__dirname, '../dist/images/audixel-geometric-logo.svg'),
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: '#0a0a0a',
+      color: '#00000000',
       symbolColor: '#ffffff',
       height: 32,
     },
@@ -145,6 +146,45 @@ function createWindow() {
       sandbox: false,
     },
   })
+
+  // In production, handle root-relative public asset requests (e.g. /images/*)
+  // so that even if a component references an asset via /images/... or public path,
+  // Electron resolves it directly from the dist folder instead of failing at file:///C:/...
+  if (!isDev) {
+    const distDir = join(__dirname, '../dist')
+    mainWindow.webContents.session.webRequest.onBeforeRequest(
+      { urls: ['file:///*'] },
+      (details, callback) => {
+        try {
+          const urlStr = details.url
+          // If the request is already properly resolved inside dist, allow it
+          if (urlStr.includes('/dist/')) {
+            return callback({})
+          }
+
+          let pathname = ''
+          try {
+            const parsed = new URL(urlStr)
+            pathname = decodeURIComponent(parsed.pathname)
+          } catch {
+            return callback({})
+          }
+
+          // Strip Windows drive letter (e.g. /C:/images/... -> images/...) and leading slashes
+          const cleanPath = pathname.replace(/^\/?[a-zA-Z]:\//, '').replace(/^\/+/, '')
+          if (cleanPath && !cleanPath.endsWith('.html')) {
+            const candidate = join(distDir, cleanPath)
+            if (fs.existsSync(candidate)) {
+              return callback({ redirectURL: `file:///${candidate.replace(/\\/g, '/')}` })
+            }
+          }
+        } catch (err) {
+          console.error('Error redirecting public asset:', err)
+        }
+        callback({})
+      }
+    )
+  }
 
   if (isDev) {
     mainWindow.loadURL('http://localhost:5173')

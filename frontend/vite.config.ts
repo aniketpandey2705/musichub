@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config'
 import electron from 'vite-plugin-electron'
 
 export default defineConfig({
+  base: './',
   plugins: [
     react(),
     electron([

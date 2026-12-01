@@ -9,6 +9,7 @@ import { Playlists } from '@/pages/Playlists'
 import { Downloads } from '@/pages/Downloads'
 import { Settings } from '@/pages/Settings'
 import { Auth } from '@/pages/Auth'
+import { Legal } from '@/pages/Legal'
 import { TopArtists } from '@/pages/TopArtists'
 import { MadeForYou } from '@/pages/MadeForYou'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
@@ -35,8 +36,11 @@ export default function App() {
   return (
     <HashRouter>
       <Routes>
-        <Route path="/login"  element={<Auth />} />
-        <Route path="/signup" element={<Auth />} />
+        <Route path="/login"   element={<Auth />} />
+        <Route path="/signup"  element={<Auth />} />
+        <Route path="/legal"   element={<Legal />} />
+        <Route path="/terms"   element={<Legal />} />
+        <Route path="/privacy" element={<Legal />} />
 
         <Route path="/*" element={
           <ProtectedRoute>
