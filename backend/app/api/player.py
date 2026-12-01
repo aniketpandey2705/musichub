@@ -11,6 +11,7 @@ from app.downloader.ytdlp_client import get_stream_url
 from app.api.deps import get_current_user
 from app.models.models import User
 from app.utils.logger import logger
+from app.utils.rate_limit import rate_limit
 from app.http_client import get_http_client
 import time
 
@@ -40,7 +41,7 @@ async def play(
     )
 
 
-@router.get("/stream/{video_id}")
+@router.get("/stream/{video_id}", dependencies=[Depends(rate_limit("player_stream", limit=120, window_seconds=60))])
 async def stream_audio(
     video_id: str,
     request: Request,

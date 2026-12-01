@@ -160,7 +160,7 @@ async def login(user_in: UserAuthRequest, response: Response):
     )
 
 
-@router.post("/refresh", response_model=UserResponseWithToken)
+@router.post("/refresh", response_model=UserResponseWithToken, dependencies=[Depends(rate_limit("auth_refresh", limit=30, window_seconds=60))])
 async def refresh_session(
     request: Request,
     response: Response,

@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     YTMUSIC_CLIENT_ID: str | None = None
     YTMUSIC_CLIENT_SECRET: str | None = None
 
+    # Security & DoS Hardening
+    TRUST_PROXY_HEADERS: bool = False
+    GLOBAL_RATE_LIMIT_PER_MINUTE: int = 300
+    MAX_REQUEST_BODY_BYTES: int = 2 * 1024 * 1024
+    ENABLE_API_DOCS: bool = True
+
 
     class Config:
         env_file = ".env"

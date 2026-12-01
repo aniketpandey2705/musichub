@@ -16,11 +16,12 @@ from app.services.download_service import (
 )
 from app.api.deps import get_current_user
 from app.models.models import User
+from app.utils.rate_limit import rate_limit
 
 router = APIRouter(prefix="/download", tags=["download"])
 
 
-@router.post("", response_model=DownloadStatus)
+@router.post("", response_model=DownloadStatus, dependencies=[Depends(rate_limit("download_start", limit=30, window_seconds=60))])
 async def start_download(
     request: DownloadRequest,
     user: User = Depends(get_current_user),
