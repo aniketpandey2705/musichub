@@ -93,7 +93,7 @@ export function DownloadsScreen() {
               {formatFileSize(totalSize)} used
             </Text>
           </View>
-        ) : null
+        ) : undefined
       }
       renderItem={({ item }) => (
         <DownloadRow

@@ -9,20 +9,28 @@ interface AuthState {
   login: (user: User) => void
   logout: () => Promise<void>
   checkSession: () => Promise<void>
-  updateProfile: (profile: Partial<Pick<User, 'name' | 'username' | 'avatar_url' | 'bio'>>) => void
+  updateProfile: (profile: Partial<Pick<User, 'name' | 'username' | 'avatar_url' | 'bio' | 'profile_song'>>) => Promise<void>
 }
 
 function loadSavedProfile(user: User): User {
+  const sanitized: User = {
+    ...user,
+    name: user.name ?? undefined,
+    username: user.username ?? undefined,
+    bio: user.bio ?? undefined,
+    avatar_url: user.avatar_url ?? undefined,
+    profile_song: user.profile_song ?? undefined,
+  }
   try {
     const saved = localStorage.getItem('user_profile')
     if (saved) {
       const parsed = JSON.parse(saved)
-      return { ...user, ...parsed }
+      return { ...sanitized, ...parsed }
     }
   } catch (e) {
     console.error('Failed to load saved profile', e)
   }
-  return user
+  return sanitized
 }
 
 function saveCachedAuthUser(user: User) {
@@ -44,22 +52,44 @@ function loadCachedAuthUser(): User | null {
   return null
 }
 
-// Keep session alive proactively (every 45 minutes) while app is open
+// Keep session alive proactively (every 30 minutes) and on wake/focus
 let refreshIntervalId: ReturnType<typeof setInterval> | null = null
+let wakeListenerAttached = false
+
+function trySilentRefresh() {
+  if (localStorage.getItem('refresh_token')) {
+    refreshAccessToken().catch(() => {})
+  }
+}
+
+function handleWakeOrOnline() {
+  if (document.visibilityState === 'visible') {
+    trySilentRefresh()
+  }
+}
 
 function startSessionKeepAlive() {
-  if (refreshIntervalId) return
-  refreshIntervalId = setInterval(() => {
-    if (localStorage.getItem('refresh_token')) {
-      refreshAccessToken()
-    }
-  }, 45 * 60 * 1000)
+  if (!refreshIntervalId) {
+    refreshIntervalId = setInterval(trySilentRefresh, 30 * 60 * 1000)
+  }
+  if (!wakeListenerAttached) {
+    wakeListenerAttached = true
+    window.addEventListener('focus', trySilentRefresh)
+    window.addEventListener('online', trySilentRefresh)
+    document.addEventListener('visibilitychange', handleWakeOrOnline)
+  }
 }
 
 function stopSessionKeepAlive() {
   if (refreshIntervalId) {
     clearInterval(refreshIntervalId)
     refreshIntervalId = null
+  }
+  if (wakeListenerAttached) {
+    wakeListenerAttached = false
+    window.removeEventListener('focus', trySilentRefresh)
+    window.removeEventListener('online', trySilentRefresh)
+    document.removeEventListener('visibilitychange', handleWakeOrOnline)
   }
 }
 
@@ -127,21 +157,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const fullUser = loadSavedProfile(user)
       set({ user: fullUser, isInitialized: true, isLoading: false })
     } catch {
-      // If tokens are still present (e.g. offline/backend restart), keep user signed in
-      const hasTokens = Boolean(localStorage.getItem('auth_token') || localStorage.getItem('refresh_token'))
-      if (hasTokens) {
-        const cached = loadCachedAuthUser()
-        if (cached) {
-          startSessionKeepAlive()
-          set({ user: loadSavedProfile(cached), isInitialized: true, isLoading: false })
-          return
-        }
+      // Keep user signed in across offline/sleep/expired-token states until explicit logout
+      const cached = loadCachedAuthUser()
+      const hasSession = Boolean(
+        cached || localStorage.getItem('auth_token') || localStorage.getItem('refresh_token')
+      )
+      if (hasSession) {
+        const fallbackUser: User = cached || { id: 'local_user', email: 'user@audixel.app' }
+        startSessionKeepAlive()
+        trySilentRefresh()
+        set({ user: loadSavedProfile(fallbackUser), isInitialized: true, isLoading: false })
+        return
       }
       set({ user: null, isInitialized: true, isLoading: false })
     }
   },
 
-  updateProfile: (profile) => {
+  updateProfile: async (profile) => {
+    const currentUser = get().user
     set((state) => {
       const baseUser: User = state.user || {
         id: 'local_user',
@@ -154,6 +187,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           username: updatedUser.username,
           avatar_url: updatedUser.avatar_url,
           bio: updatedUser.bio,
+          profile_song: updatedUser.profile_song,
         }))
       } catch (e) {
         console.error('Failed to save profile to localStorage', e)
@@ -161,18 +195,36 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return { user: updatedUser }
     })
 
-    // Sync name, username, and bio to Supabase user_metadata via backend
+    // Sync name, username, and bio to backend via PATCH /auth/me/profile
+    const isAuthenticated = Boolean(localStorage.getItem('auth_token')) || Boolean(currentUser && currentUser.id !== 'local_user')
     if (
-      (profile.name !== undefined || profile.username !== undefined || profile.bio !== undefined) &&
-      localStorage.getItem('auth_token')
+      isAuthenticated &&
+      (profile.name !== undefined || profile.username !== undefined || profile.bio !== undefined)
     ) {
-      authApi
-        .updateProfile({
-          ...(profile.name !== undefined ? { name: profile.name } : {}),
-          ...(profile.username !== undefined ? { username: profile.username } : {}),
-          ...(profile.bio !== undefined ? { bio: profile.bio } : {}),
-        })
-        .catch((err) => console.debug('Profile remote sync skipped/failed:', err))
+      const remoteUser = await authApi.updateProfile({
+        ...(profile.name !== undefined ? { name: profile.name } : {}),
+        ...(profile.username !== undefined ? { username: profile.username } : {}),
+        ...(profile.bio !== undefined ? { bio: profile.bio } : {}),
+      })
+      set((state) => {
+        if (!state.user) return {}
+        const merged: User = {
+          ...state.user,
+          ...(remoteUser.name !== undefined ? { name: remoteUser.name } : {}),
+          ...(remoteUser.username !== undefined ? { username: remoteUser.username } : {}),
+          ...(remoteUser.bio !== undefined ? { bio: remoteUser.bio } : {}),
+        }
+        try {
+          localStorage.setItem('user_profile', JSON.stringify({
+            name: merged.name,
+            username: merged.username,
+            avatar_url: merged.avatar_url,
+            bio: merged.bio,
+            profile_song: merged.profile_song,
+          }))
+        } catch {}
+        return { user: merged }
+      })
     }
   }
 }))

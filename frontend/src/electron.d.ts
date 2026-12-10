@@ -10,6 +10,22 @@ interface StreamErrorData {
   error: string
 }
 
+interface MiniWidgetTrackState {
+  video_id: string
+  title: string
+  channel: string
+  thumbnail_url: string
+  duration: number
+  isPlaying: boolean
+  currentTime: number
+  isFavorite: boolean
+}
+
+interface MiniWidgetCommand {
+  type: 'toggle' | 'next' | 'prev' | 'seek' | 'toggleLike' | 'restore'
+  value?: number
+}
+
 interface Window {
   electronAPI: {
     getStreamUrl: (videoId: string) => Promise<string | null>
@@ -19,8 +35,17 @@ interface Window {
     getStreamCacheStats: () => Promise<{ count: number; audioCount: number; imageCount: number; sizeBytes: number }>
     clearStreamCache: () => Promise<{ success: boolean; count?: number; error?: string }>
     clearAllLocalData: () => Promise<{ success: boolean; error?: string }>
+    saveImageFile?: (dataUrl: string, defaultName: string) => Promise<{ success: boolean; canceled?: boolean; filePath?: string; error?: string }>
+    copyImageToClipboard?: (dataUrl: string) => Promise<{ success: boolean; error?: string }>
     onStreamProgress: (callback: (data: StreamProgressData) => void) => any
     onStreamError: (callback: (data: StreamErrorData) => void) => any
     removeStreamListeners: () => void
+    sendWidgetState?: (state: MiniWidgetTrackState | null) => void
+    onWidgetState?: (callback: (state: MiniWidgetTrackState | null) => void) => () => void
+    sendWidgetCommand?: (cmd: MiniWidgetCommand) => void
+    onWidgetCommand?: (callback: (cmd: MiniWidgetCommand) => void) => () => void
+    resizeMiniWidget?: (expanded: boolean) => void
+    moveMiniWidget?: (dx: number, dy: number) => void
+    restoreMainWindow?: () => void
   }
 }

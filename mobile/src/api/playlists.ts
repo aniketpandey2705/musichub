@@ -30,4 +30,7 @@ export const playlistsApi = {
     apiClient
       .put(`/playlists/${playlistId}/songs/reorder`, { song_ids })
       .then((r) => r.data),
+
+  importPlaylist: (url: string) =>
+    apiClient.post('/playlists/import', { url }).then((r) => r.data),
 }

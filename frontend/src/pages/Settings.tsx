@@ -2,32 +2,28 @@ import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { 
-  User as UserIcon, Camera, Upload, Trash2, Check, Copy, Sparkles, 
-  ShieldCheck, RefreshCw, Palette, Sliders, HardDrive, AlertTriangle, 
-  LogOut, Mail
+  Check, Copy, Sparkles, ShieldCheck, RefreshCw, Palette, Sliders, HardDrive, AlertTriangle, 
+  LogOut, Mail, Play, Pause, Search, X
 } from 'lucide-react'
-import { clearDownloadHistory } from '@/api/history'
-import { authApi } from '@/api/auth'
+import { clearDownloadHistory, getTopListening, getTopArtists } from '@/api/history'
+import { authApi, type ProfileSong } from '@/api/auth'
+import { favoritesApi } from '@/api/favorites'
+import { getPlaylists } from '@/api/playlists'
+import { searchYouTube } from '@/api/search'
 import { getAudioCacheStats, clearAudioCache } from '@/utils/audioCache'
+import { getProxyImageUrl } from '@/utils/image'
+import { useSongColor } from '@/utils/useSongColor'
 import type { DownloadFormat } from '@/types'
 import { useLibraryStore } from '@/stores/libraryStore'
 import { useAuthStore } from '@/stores/authStore'
+import { usePlayerStore } from '@/stores/playerStore'
 import { useToastStore } from '@/stores/toastStore'
-import { getQuotaStatus, checkYtdlpHealth } from '@/api/system'
+import { getQuotaStatus } from '@/api/system'
 import { useThemeStore } from '@/stores/themeStore'
 import { YouTubeIframeTester } from '@/components/YouTubeIframeTester'
+import { ShareProfileCardModal } from '@/components/ShareProfileCardModal'
 
 const APP_VERSION = '0.1.0'
-
-// 6 presets matching user's exact design
-const AVATAR_PRESETS = [
-  { name: 'Vintage Mic', url: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=200&auto=format&fit=crop&q=80' },
-  { name: 'Cosmic Pulse', url: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=200&auto=format&fit=crop&q=80' },
-  { name: 'Vinyl Groove', url: 'https://images.unsplash.com/photo-1539375665275-f9de415ef9ac?w=200&auto=format&fit=crop&q=80' },
-  { name: 'Ocean Waves', url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=200&auto=format&fit=crop&q=80' },
-  { name: 'Sound Waves', url: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=200&auto=format&fit=crop&q=80' },
-  { name: 'Concert Crowd', url: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=200&auto=format&fit=crop&q=80' },
-]
 
 export function Settings() {
   const qc = useQueryClient()
@@ -41,43 +37,114 @@ export function Settings() {
   const [name, setName] = useState(user?.name || '')
   const [username, setUsername] = useState(user?.username || '')
   const [bio, setBio] = useState(user?.bio || '')
-  const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || AVATAR_PRESETS[1].url)
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || '')
+  const [profileSong, setProfileSong] = useState<ProfileSong | null>(user?.profile_song ?? null)
+  const [isSongPickerOpen, setIsSongPickerOpen] = useState(false)
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false)
+  const [songQuery, setSongQuery] = useState('')
+  const [songSearchResults, setSongSearchResults] = useState<ProfileSong[]>([])
+  const [isSearchingSongs, setIsSearchingSongs] = useState(false)
   const [isCopied, setIsCopied] = useState(false)
   const [isSavingProfile, setIsSavingProfile] = useState(false)
   const [isIframeLabOpen, setIsIframeLabOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  const activeTrack = usePlayerStore((s) => s.activeTrack)
+  const isPlaying = usePlayerStore((s) => s.isPlaying)
+  const playTrack = usePlayerStore((s) => s.playTrack)
+  const togglePlayPause = usePlayerStore((s) => s.togglePlayPause)
+
+  // Song Profile queries (favorites, top tracks, top artists, playlists)
+  const { data: favorites = [] } = useQuery({
+    queryKey: ['favorites'],
+    queryFn: favoritesApi.getFavorites,
+    staleTime: 60_000,
+  })
+  const { data: topTracks = [] } = useQuery({
+    queryKey: ['top-listening', 100],
+    queryFn: () => getTopListening(100),
+    staleTime: 60_000,
+  })
+  const { data: topArtists = [] } = useQuery({
+    queryKey: ['top-artists', 4],
+    queryFn: () => getTopArtists(4),
+    staleTime: 60_000,
+  })
+  const { data: playlists = [] } = useQuery({
+    queryKey: ['playlists'],
+    queryFn: getPlaylists,
+    staleTime: 60_000,
+  })
+
   // Sync state with user store
   useEffect(() => {
     if (user) {
-      if (user.name !== undefined) setName(user.name)
-      if (user.username !== undefined) setUsername(user.username)
-      if (user.bio !== undefined) setBio(user.bio)
-      if (user.avatar_url !== undefined) setAvatarUrl(user.avatar_url || AVATAR_PRESETS[1].url)
+      if (user.name !== undefined) setName(user.name ?? '')
+      if (user.username !== undefined) setUsername(user.username ?? '')
+      if (user.bio !== undefined) setBio(user.bio ?? '')
+      if (user.avatar_url !== undefined) setAvatarUrl(user.avatar_url || '')
+      if (user.profile_song !== undefined) setProfileSong(user.profile_song ?? null)
     }
   }, [user])
 
-  const handleSaveProfile = (e?: React.FormEvent) => {
+  // Search songs for Profile Song picker
+  useEffect(() => {
+    if (!isSongPickerOpen) return
+    const q = songQuery.trim()
+    if (!q) {
+      setSongSearchResults([])
+      return
+    }
+    const t = setTimeout(async () => {
+      setIsSearchingSongs(true)
+      try {
+        const res = await searchYouTube(q, 8)
+        setSongSearchResults(
+          (res?.results || []).map((r) => ({
+            video_id: r.video_id,
+            title: r.title,
+            channel: r.channel,
+            thumbnail_url: r.thumbnail_url,
+            duration: r.duration,
+          }))
+        )
+      } catch {
+        setSongSearchResults([])
+      } finally {
+        setIsSearchingSongs(false)
+      }
+    }, 320)
+    return () => clearTimeout(t)
+  }, [songQuery, isSongPickerOpen])
+
+  const handleSaveProfile = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
     setIsSavingProfile(true)
-    const cleanUsername = username.trim().replace(/^@/, '')
-    updateProfile({
-      name: name.trim(),
-      username: cleanUsername,
-      bio: bio.trim(),
-      avatar_url: avatarUrl,
-    })
-    setTimeout(() => {
-      setIsSavingProfile(false)
+    try {
+      const cleanUsername = username.trim().replace(/^@/, '')
+      await updateProfile({
+        name: name.trim(),
+        username: cleanUsername,
+        bio: bio.trim(),
+        avatar_url: avatarUrl,
+        profile_song: profileSong,
+      })
       pushToast('success', 'Profile updated successfully!')
-    }, 200)
+    } catch (err: any) {
+      const msg = err?.response?.data?.detail || err?.message || 'Failed to update profile.'
+      pushToast('error', msg)
+    } finally {
+      setIsSavingProfile(false)
+    }
   }
 
   const handleCancelProfile = () => {
     setName(user?.name || '')
     setUsername(user?.username || '')
     setBio(user?.bio || '')
-    setAvatarUrl(user?.avatar_url || AVATAR_PRESETS[1].url)
+    setAvatarUrl(user?.avatar_url || '')
+    setProfileSong(user?.profile_song ?? null)
+    setIsSongPickerOpen(false)
     pushToast('info', 'Changes reverted.')
   }
 
@@ -103,8 +170,18 @@ export function Settings() {
     reader.readAsDataURL(file)
   }
 
-  const handleSelectPreset = (url: string) => {
-    setAvatarUrl(url)
+  const handleSelectProfileSong = (song: ProfileSong) => {
+    setProfileSong(song)
+    updateProfile({ profile_song: song })
+    setIsSongPickerOpen(false)
+    setSongQuery('')
+    pushToast('success', `Profile song set to "${song.title}"`)
+  }
+
+  const handleClearProfileSong = () => {
+    setProfileSong(null)
+    updateProfile({ profile_song: null })
+    pushToast('info', 'Profile song cleared.')
   }
 
   const handleRemovePhoto = () => {
@@ -130,12 +207,9 @@ export function Settings() {
     onError: () => pushToast('error', 'Failed to clear history.'),
   })
 
-  const { data: health, isLoading: isCheckingHealth, refetch: retestConnection, isError: healthError } = useQuery({
-    queryKey: ['systemHealth'],
-    queryFn: checkYtdlpHealth,
-    retry: 1,
-    refetchOnWindowFocus: false,
-  })
+  const streamStatus = usePlayerStore((s) => s.streamStatus)
+  const retryStream = usePlayerStore((s) => s.retryStream)
+  const hasElectronYtdlp = typeof window !== 'undefined' && Boolean((window as unknown as { electronAPI?: { getStreamUrl?: unknown } }).electronAPI?.getStreamUrl)
 
   const { data: quota, isLoading: isCheckingQuota } = useQuery({
     queryKey: ['systemQuota'],
@@ -143,7 +217,7 @@ export function Settings() {
     refetchInterval: 30000,
   })
 
-  const isConnected = !healthError && health?.status === 'ok'
+  const isConnected = hasElectronYtdlp && streamStatus !== 'error'
   const [cacheStats, setCacheStats] = useState({ count: 0, audioCount: 0, imageCount: 0, sizeBytes: 0 })
   const [isClearingCache, setIsClearingCache] = useState(false)
 
@@ -168,182 +242,500 @@ export function Settings() {
     }
   }
 
-  const userInitial = name?.charAt(0) || username?.charAt(0) || user?.email?.charAt(0)?.toUpperCase() || 'U'
+  const userInitial = (name || user?.name || username || user?.username || user?.email || 'U').charAt(0).toUpperCase()
+  const displayPreviewName = name?.trim() || user?.name?.trim() || user?.email?.split('@')[0] || 'User'
+  const displayPreviewUsername = username?.replace(/^@/, '').trim() || user?.username?.replace(/^@/, '').trim() || user?.email?.split('@')[0] || 'user'
+
+  const fallbackTopSong: ProfileSong | null = topTracks[0]
+    ? {
+        video_id: topTracks[0].video_id,
+        title: topTracks[0].title,
+        channel: topTracks[0].channel,
+        thumbnail_url: topTracks[0].thumbnail_url,
+        duration: topTracks[0].duration,
+      }
+    : null
+  const activeProfileSong = profileSong || fallbackTopSong
+  const songTheme = useSongColor(activeProfileSong?.thumbnail_url, activeProfileSong?.video_id)
+  const isProfileSongPlaying = Boolean(activeProfileSong && activeTrack?.video_id === activeProfileSong.video_id && isPlaying)
+
+  const totalPlays = topTracks.reduce((sum, item) => {
+    const plays = (item as { play_count?: number }).play_count ?? 1
+    return sum + plays
+  }, 0)
+  const totalListenSeconds = topTracks.reduce((sum, item) => {
+    const plays = (item as { play_count?: number }).play_count ?? 1
+    return sum + (item.duration || 0) * plays
+  }, 0)
+  const totalMinutes = Math.floor(totalListenSeconds / 60)
+  const listenTimeLabel = `${totalMinutes.toLocaleString()} min`
+
+  const handleToggleProfileSongPlay = () => {
+    if (!activeProfileSong) return
+    if (activeTrack?.video_id === activeProfileSong.video_id) {
+      togglePlayPause()
+    } else {
+      playTrack({
+        video_id: activeProfileSong.video_id,
+        title: activeProfileSong.title,
+        channel: activeProfileSong.channel,
+        thumbnail_url: activeProfileSong.thumbnail_url,
+        duration: activeProfileSong.duration ?? 0,
+      })
+    }
+  }
+
+  const quickSongChoices: ProfileSong[] = (() => {
+    const seen = new Set<string>()
+    const combined: ProfileSong[] = []
+    for (const item of [...favorites, ...topTracks]) {
+      const vid = item.video_id
+      if (!vid || seen.has(vid)) continue
+      seen.add(vid)
+      combined.push({
+        video_id: vid,
+        title: item.title,
+        channel: item.channel,
+        thumbnail_url: item.thumbnail_url,
+        duration: item.duration,
+      })
+      if (combined.length >= 12) break
+    }
+    return combined
+  })()
 
   return (
     <div className={`h-full overflow-y-auto pb-[120px] transition-colors ${isLight ? 'bg-[#F2F2F7]' : 'bg-bg-base'}`}>
       <div className="mx-auto max-w-4xl px-6 md:px-8 pt-10 pb-6 space-y-8">
         
-        {/* ── Profile Section (Exact Match to User UI Reference) ───────── */}
-        <section className={`rounded-[16px] p-6 md:p-8 transition-all ${
-          isLight 
-            ? 'bg-[#ffffff] border border-neutral-200/80 shadow-[0_4px_24px_rgba(0,0,0,0.04)]' 
-            : 'bg-[#121214] border border-white/[0.08] shadow-2xl'
-        }`}>
-          {/* Header */}
-          <div className="mb-6">
-            <h2 className={`text-2xl font-bold tracking-tight ${isLight ? 'text-neutral-900' : 'text-[#ffffff]'}`}>Profile</h2>
-            <p className={`text-xs mt-1 ${isLight ? 'text-neutral-500' : 'text-white/50'}`}>Manage your public profile and avatar.</p>
-          </div>
+        {/* ── Premium Editorial Profile Card ───────── */}
+        <section
+          className={`relative overflow-hidden rounded-[20px] transition-colors ${
+            isLight
+              ? 'bg-[#ffffff] border border-neutral-200/90 shadow-[0_8px_30px_rgba(0,0,0,0.04)]'
+              : 'bg-[#000000] border border-white/[0.08] shadow-2xl'
+          }`}
+        >
 
-          <div className="flex flex-col md:flex-row gap-8 items-start">
-            {/* Left Column: Avatar + Change photo + Remove */}
-            <div className="flex flex-col items-center gap-2.5 w-full md:w-32 flex-shrink-0">
-              <div className={`relative w-28 h-28 rounded-full overflow-hidden flex items-center justify-center shadow-md border ${
-                isLight ? 'border-neutral-200 bg-neutral-100' : 'border-white/10 bg-black'
-              }`}>
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-                ) : (
-                  <span className={`text-3xl font-bold uppercase select-none ${isLight ? 'text-neutral-700' : 'text-[#ffffff]'}`}>{userInitial}</span>
-                )}
+          <div className="relative z-10 p-6 md:p-8 space-y-7">
+            {/* Hidden file input */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+
+            {/* 1. Identity Hero + Song Profile Summary */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div className="flex items-center gap-5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`group relative w-20 h-20 md:w-24 md:h-24 rounded-full overflow-hidden flex items-center justify-center flex-shrink-0 border transition-transform duration-200 hover:scale-[1.02] ${
+                    isLight
+                      ? 'bg-neutral-100 border-neutral-200 shadow-sm'
+                      : 'bg-[#1a1a1e] border-white/15 shadow-lg'
+                  }`}
+                  title="Change profile photo"
+                >
+                  {avatarUrl ? (
+                    <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                  ) : (
+                    <span className={`text-2xl md:text-3xl font-bold uppercase select-none ${isLight ? 'text-neutral-700' : 'text-[#ffffff]'}`}>
+                      {userInitial}
+                    </span>
+                  )}
+                  <span className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[11px] font-semibold tracking-wide uppercase text-[#ffffff]">
+                    Edit
+                  </span>
+                </button>
+
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h2 className={`text-xl md:text-2xl font-bold tracking-tight truncate ${isLight ? 'text-neutral-900' : 'text-[#ffffff]'}`}>
+                      {displayPreviewName}
+                    </h2>
+                    <span className={`text-xs font-medium ${isLight ? 'text-neutral-500' : 'text-white/45'}`}>
+                      @{displayPreviewUsername}
+                    </span>
+                  </div>
+                  {bio?.trim() && (
+                    <p className={`text-xs md:text-[13px] line-clamp-1 ${isLight ? 'text-neutral-600' : 'text-white/60'}`}>
+                      {bio.trim()}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className={`text-xs font-semibold transition-colors ${
+                        isLight ? 'text-neutral-700 hover:text-neutral-950' : 'text-white/75 hover:text-[#ffffff]'
+                      }`}
+                    >
+                      Change photo
+                    </button>
+                    {avatarUrl && (
+                      <>
+                        <span className={isLight ? 'text-neutral-300' : 'text-white/20'}>·</span>
+                        <button
+                          type="button"
+                          onClick={handleRemovePhoto}
+                          className="text-xs font-semibold text-[#FF2D55] hover:opacity-80 transition-opacity"
+                        >
+                          Remove
+                        </button>
+                      </>
+                    )}
+                    <span className={isLight ? 'text-neutral-300' : 'text-white/20'}>·</span>
+                    <button
+                      type="button"
+                      onClick={() => setIsShareModalOpen(true)}
+                      className={`text-xs font-semibold transition-colors ${
+                        isLight ? 'text-neutral-700 hover:text-neutral-950' : 'text-white/80 hover:text-[#ffffff]'
+                      }`}
+                    >
+                      Share
+                    </button>
+                  </div>
+                </div>
               </div>
 
-              {/* Hidden file input */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleFileUpload}
-                className="hidden"
-              />
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className={`w-full py-2 px-3 rounded-[8px] text-xs font-semibold transition-all btn-press text-center mt-1 border ${
-                  isLight
-                    ? 'bg-[#ffffff] hover:bg-neutral-50 border-neutral-200 text-neutral-800 shadow-sm'
-                    : 'bg-white/[0.06] hover:bg-white/[0.10] border-white/10 text-[#ffffff]'
-                }`}
-              >
-                Change photo
-              </button>
-
-              <button
-                type="button"
-                onClick={handleRemovePhoto}
-                className={`w-full py-2 px-3 rounded-[8px] text-xs font-semibold transition-all btn-press text-center border ${
-                  isLight
-                    ? 'bg-[#ffffff] hover:bg-red-50/60 border-neutral-200 text-[#FF2D55] shadow-sm'
-                    : 'bg-transparent hover:bg-red-500/10 border-red-500/25 text-[#FF2D55]'
-                }`}
-              >
-                Remove
-              </button>
+              {/* Song Profile Metrics (Pure Typography) */}
+              <div className={`flex items-center gap-5 md:gap-7 flex-shrink-0 pt-2 md:pt-0 border-t md:border-t-0 flex-wrap ${
+                isLight ? 'border-neutral-200/70' : 'border-white/[0.06]'
+              }`}>
+                <div>
+                  <p className={`text-lg font-bold tabular-nums leading-none ${isLight ? 'text-neutral-900' : 'text-[#ffffff]'}`}>
+                    {listenTimeLabel}
+                  </p>
+                  <p className={`text-[11px] font-medium mt-1 ${isLight ? 'text-neutral-500' : 'text-white/45'}`}>
+                    Listen time
+                  </p>
+                </div>
+                <div>
+                  <p className={`text-lg font-bold tabular-nums leading-none ${isLight ? 'text-neutral-900' : 'text-[#ffffff]'}`}>
+                    {favorites.length}
+                  </p>
+                  <p className={`text-[11px] font-medium mt-1 ${isLight ? 'text-neutral-500' : 'text-white/45'}`}>
+                    Liked songs
+                  </p>
+                </div>
+                <div>
+                  <p className={`text-lg font-bold tabular-nums leading-none ${isLight ? 'text-neutral-900' : 'text-[#ffffff]'}`}>
+                    {playlists.length}
+                  </p>
+                  <p className={`text-[11px] font-medium mt-1 ${isLight ? 'text-neutral-500' : 'text-white/45'}`}>
+                    Playlists
+                  </p>
+                </div>
+                <div>
+                  <p className={`text-lg font-bold tabular-nums leading-none ${isLight ? 'text-neutral-900' : 'text-[#ffffff]'}`}>
+                    {totalPlays.toLocaleString()}
+                  </p>
+                  <p className={`text-[11px] font-medium mt-1 ${isLight ? 'text-neutral-500' : 'text-white/45'}`}>
+                    Songs played
+                  </p>
+                </div>
+              </div>
             </div>
 
-            {/* Vertical Divider Line */}
-            <div className={`hidden md:block w-px self-stretch ${isLight ? 'bg-neutral-200/80' : 'bg-white/[0.08]'}`} />
+            {/* 2. Chosen Profile Song (flush, no highlighted box or anthem label) */}
+            <div className="py-1">
+              <div className="flex items-center justify-between gap-4">
+                {activeProfileSong ? (
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={handleToggleProfileSongPlay}
+                      className="group relative w-12 h-12 rounded-[10px] overflow-hidden flex-shrink-0 border border-white/10 shadow-sm"
+                      title={isProfileSongPlaying ? 'Pause' : 'Play profile song'}
+                    >
+                      <img
+                        src={getProxyImageUrl(activeProfileSong.thumbnail_url)}
+                        alt={activeProfileSong.title}
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[#ffffff]">
+                        {isProfileSongPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+                      </span>
+                    </button>
 
-            {/* Right Column: Form Inputs & Preset Selection */}
-            <div className="flex-1 w-full space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Display name */}
-                <div className="space-y-1.5">
-                  <label className={`text-xs font-semibold ${isLight ? 'text-neutral-700' : 'text-white/70'}`}>Display name</label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Aniket Pandey"
-                    className={`w-full px-3.5 py-2 rounded-[8px] text-sm transition-colors outline-none border ${
-                      isLight
-                        ? 'bg-[#ffffff] border-neutral-200 focus:border-neutral-400 text-neutral-900 placeholder:text-neutral-400'
-                        : 'bg-[#161618] border-white/10 focus:border-white/30 text-[#ffffff] placeholder-white/30'
-                    }`}
-                  />
-                </div>
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-sm font-semibold truncate ${isLight ? 'text-neutral-900' : 'text-[#ffffff]'}`}>
+                        {activeProfileSong.title}
+                      </p>
+                      <p className={`text-xs truncate mt-0.5 ${isLight ? 'text-neutral-500' : 'text-white/50'}`}>
+                        {activeProfileSong.channel}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="min-w-0 flex-1">
+                    <p className={`text-xs font-medium ${isLight ? 'text-neutral-500' : 'text-white/45'}`}>
+                      No song selected
+                    </p>
+                  </div>
+                )}
 
-                {/* Username */}
-                <div className="space-y-1.5">
-                  <label className={`text-xs font-semibold ${isLight ? 'text-neutral-700' : 'text-white/70'}`}>Username</label>
-                  <input
-                    type="text"
-                    value={username.startsWith('@') ? username : username ? `@${username}` : ''}
-                    onChange={(e) => setUsername(e.target.value.replace(/^@/, ''))}
-                    placeholder="@idontknow"
-                    className={`w-full px-3.5 py-2 rounded-[8px] text-sm transition-colors outline-none border ${
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  {profileSong && (
+                    <button
+                      type="button"
+                      onClick={handleClearProfileSong}
+                      className={`px-2.5 py-1.5 rounded-[8px] text-xs font-medium transition-colors ${
+                        isLight ? 'text-neutral-500 hover:text-neutral-800 hover:bg-neutral-200/60' : 'text-white/45 hover:text-[#ffffff] hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      Reset
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsSongPickerOpen((v) => !v)}
+                    className={`px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all btn-press border ${
                       isLight
-                        ? 'bg-[#ffffff] border-neutral-200 focus:border-neutral-400 text-neutral-900 placeholder:text-neutral-400'
-                        : 'bg-[#161618] border-white/10 focus:border-white/30 text-[#ffffff] placeholder-white/30'
+                        ? 'bg-[#ffffff] hover:bg-neutral-50 border-neutral-200 text-neutral-800 shadow-sm'
+                        : 'bg-white/[0.06] hover:bg-white/[0.10] border-white/10 text-[#ffffff]'
                     }`}
-                  />
+                  >
+                    {isSongPickerOpen ? 'Close' : activeProfileSong ? 'Change song' : 'Choose song'}
+                  </button>
                 </div>
               </div>
 
-              {/* Bio */}
+              {/* Inline Song Picker */}
+              {isSongPickerOpen && (
+                <div className={`mt-4 pt-3.5 border-t space-y-2.5 ${
+                  isLight ? 'border-neutral-200/70' : 'border-white/[0.07]'
+                }`}>
+                  <div className="relative flex items-center">
+                    <Search className={`absolute left-3 w-3.5 h-3.5 ${isLight ? 'text-neutral-400' : 'text-white/40'}`} />
+                    <input
+                      type="text"
+                      value={songQuery}
+                      onChange={(e) => setSongQuery(e.target.value)}
+                      placeholder="Search any song for your profile..."
+                      className={`w-full pl-8 pr-8 py-2 rounded-[8px] text-xs outline-none border ${
+                        isLight
+                          ? 'bg-[#ffffff] border-neutral-200 text-neutral-900 placeholder:text-neutral-400'
+                          : 'bg-black/35 border-white/10 text-[#ffffff] placeholder:text-white/35'
+                      }`}
+                    />
+                    {songQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSongQuery('')}
+                        className={`absolute right-2.5 ${isLight ? 'text-neutral-400 hover:text-neutral-700' : 'text-white/40 hover:text-[#ffffff]'}`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
+                    {isSearchingSongs ? (
+                      <p className={`text-xs py-3 text-center ${isLight ? 'text-neutral-500' : 'text-white/45'}`}>
+                        Searching...
+                      </p>
+                    ) : (
+                      (songQuery.trim() ? songSearchResults : quickSongChoices).map((song) => {
+                        const isChosen = activeProfileSong?.video_id === song.video_id
+                        return (
+                          <button
+                            key={song.video_id}
+                            type="button"
+                            onClick={() => handleSelectProfileSong(song)}
+                            className={`w-full flex items-center gap-3 p-2 rounded-[8px] text-left transition-colors ${
+                              isChosen
+                                ? isLight
+                                  ? 'bg-neutral-200/70'
+                                  : 'bg-white/10'
+                                : isLight
+                                  ? 'hover:bg-neutral-200/50'
+                                  : 'hover:bg-white/[0.06]'
+                            }`}
+                          >
+                            <img
+                              src={getProxyImageUrl(song.thumbnail_url)}
+                              alt={song.title}
+                              className="w-9 h-9 rounded-[6px] object-cover flex-shrink-0"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className={`text-xs font-semibold truncate ${isLight ? 'text-neutral-900' : 'text-[#ffffff]'}`}>
+                                {song.title}
+                              </p>
+                              <p className={`text-[11px] truncate ${isLight ? 'text-neutral-500' : 'text-white/50'}`}>
+                                {song.channel}
+                              </p>
+                            </div>
+                            {isChosen && <Check className="w-3.5 h-3.5 flex-shrink-0" style={{ color: songTheme.primary }} />}
+                          </button>
+                        )
+                      })
+                    )}
+                    {!isSearchingSongs && songQuery.trim() && songSearchResults.length === 0 && (
+                      <p className={`text-xs py-3 text-center ${isLight ? 'text-neutral-500' : 'text-white/45'}`}>
+                        No songs found.
+                      </p>
+                    )}
+                    {!songQuery.trim() && quickSongChoices.length === 0 && (
+                      <p className={`text-xs py-3 text-center ${isLight ? 'text-neutral-500' : 'text-white/45'}`}>
+                        Type above to search for a song.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Top Artists Strip (Song Profile) */}
+            {topArtists.length > 0 && (
+              <div className="space-y-2.5">
+                <p className={`text-[11px] font-bold uppercase tracking-wider ${
+                  isLight ? 'text-neutral-500' : 'text-white/45'
+                }`}>
+                  Top Artists
+                </p>
+                <div className="flex items-center gap-5 overflow-x-auto pb-1 no-scrollbar">
+                  {topArtists.slice(0, 4).map((artist) => (
+                    <div key={artist.artist} className="flex items-center gap-2.5 flex-shrink-0">
+                      {artist.thumbnail_url ? (
+                        <img
+                          src={getProxyImageUrl(artist.thumbnail_url)}
+                          alt={artist.artist}
+                          className="w-8 h-8 rounded-full object-cover border border-white/10"
+                        />
+                      ) : (
+                        <span className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${
+                          isLight ? 'bg-neutral-200 text-neutral-700' : 'bg-white/10 text-[#ffffff]'
+                        }`}>
+                          {artist.artist.charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                      <span className={`text-xs font-semibold truncate max-w-[120px] ${
+                        isLight ? 'text-neutral-800' : 'text-white/85'
+                      }`}>
+                        {artist.artist}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 4. Editable Profile Fields */}
+            <div className={`pt-6 border-t space-y-4 ${
+              isLight ? 'border-neutral-200/80' : 'border-white/[0.07]'
+            }`}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className={`text-xs font-semibold ${isLight ? 'text-neutral-700' : 'text-white/70'}`}>
+                    Display name
+                  </label>
+                  <input
+                    type="text"
+                    value={name || ''}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Enter your name"
+                    className={`w-full px-3.5 py-2.5 rounded-[10px] text-sm transition-colors outline-none border ${
+                      isLight
+                        ? 'bg-[#ffffff] border-neutral-200 focus:border-neutral-400 text-neutral-900 placeholder:text-neutral-400'
+                        : 'bg-[#161618] border-white/10 focus:border-white/25 text-[#ffffff] placeholder:text-white/30'
+                    }`}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className={`text-xs font-semibold ${isLight ? 'text-neutral-700' : 'text-white/70'}`}>
+                    Username
+                  </label>
+                  <div className="relative flex items-center">
+                    <span className={`absolute left-3.5 text-sm font-medium select-none ${isLight ? 'text-neutral-400' : 'text-white/35'}`}>
+                      @
+                    </span>
+                    <input
+                      type="text"
+                      value={(username || '').replace(/^@/, '')}
+                      onChange={(e) => setUsername(e.target.value.replace(/^@/, ''))}
+                      placeholder="username"
+                      className={`w-full pl-8 pr-3.5 py-2.5 rounded-[10px] text-sm transition-colors outline-none border ${
+                        isLight
+                          ? 'bg-[#ffffff] border-neutral-200 focus:border-neutral-400 text-neutral-900 placeholder:text-neutral-400'
+                          : 'bg-[#161618] border-white/10 focus:border-white/25 text-[#ffffff] placeholder:text-white/30'
+                      }`}
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="space-y-1.5">
-                <label className={`text-xs font-semibold ${isLight ? 'text-neutral-700' : 'text-white/70'}`}>Bio</label>
+                <div className="flex items-center justify-between">
+                  <label className={`text-xs font-semibold ${isLight ? 'text-neutral-700' : 'text-white/70'}`}>
+                    Bio
+                  </label>
+                  <span className={`text-[11px] tabular-nums ${isLight ? 'text-neutral-400' : 'text-white/35'}`}>
+                    {(bio || '').length}/160
+                  </span>
+                </div>
                 <input
                   type="text"
-                  value={bio}
+                  maxLength={160}
+                  value={bio || ''}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="original"
-                  className={`w-full px-3.5 py-2 rounded-[8px] text-sm transition-colors outline-none border ${
+                  placeholder="Write a short bio..."
+                  className={`w-full px-3.5 py-2.5 rounded-[10px] text-sm transition-colors outline-none border ${
                     isLight
                       ? 'bg-[#ffffff] border-neutral-200 focus:border-neutral-400 text-neutral-900 placeholder:text-neutral-400'
-                      : 'bg-[#161618] border-white/10 focus:border-white/30 text-[#ffffff] placeholder-white/30'
+                      : 'bg-[#161618] border-white/10 focus:border-white/25 text-[#ffffff] placeholder:text-white/30'
                   }`}
                 />
               </div>
 
-              {/* Avatar style */}
-              <div className="pt-2">
-                <label className={`text-xs font-semibold block ${isLight ? 'text-neutral-800' : 'text-white/80'}`}>Avatar style</label>
-                <p className={`text-xs mb-3 ${isLight ? 'text-neutral-400' : 'text-white/40'}`}>Choose a preset or upload your own photo.</p>
-                
-                <div className="flex items-center gap-3.5 overflow-x-auto pb-1 no-scrollbar">
-                  {AVATAR_PRESETS.map((preset) => {
-                    const isSelected = avatarUrl === preset.url
-                    return (
-                      <button
-                        key={preset.name}
-                        type="button"
-                        onClick={() => handleSelectPreset(preset.url)}
-                        className={`relative w-12 h-12 rounded-full overflow-hidden transition-all flex-shrink-0 btn-press ${
-                          isSelected
-                            ? `ring-2 ring-[#FF2D55] ring-offset-2 ${isLight ? 'ring-offset-white' : 'ring-offset-[#121214]'} scale-105 shadow-sm`
-                            : isLight
-                              ? 'opacity-80 hover:opacity-100 hover:scale-105 border border-neutral-200'
-                              : 'opacity-70 hover:opacity-100 hover:scale-105 border border-white/10'
-                        }`}
-                        title={preset.name}
-                      >
-                        <img src={preset.url} alt={preset.name} className="w-full h-full object-cover" />
-                      </button>
-                    )
-                  })}
-                </div>
+              <div className="pt-2 flex justify-end items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleCancelProfile}
+                  className={`px-4 py-2 rounded-[10px] text-xs font-semibold transition-all btn-press border ${
+                    isLight
+                      ? 'bg-[#ffffff] hover:bg-neutral-50 border-neutral-200 text-neutral-700'
+                      : 'bg-transparent hover:bg-white/[0.06] border-white/10 text-white/75 hover:text-[#ffffff]'
+                  }`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveProfile()}
+                  disabled={isSavingProfile}
+                  className="px-5 py-2 rounded-[10px] bg-[#FF2D55] hover:bg-[#FF2D55]/90 text-xs font-bold text-[#ffffff] transition-all btn-press disabled:opacity-50"
+                >
+                  {isSavingProfile ? 'Saving...' : 'Save changes'}
+                </button>
               </div>
             </div>
           </div>
-
-          {/* Footer Actions (Cancel & Save changes with slight round edge) */}
-          <div className={`mt-8 pt-6 border-t flex justify-end items-center gap-3 ${
-            isLight ? 'border-neutral-100' : 'border-white/[0.08]'
-          }`}>
-            <button
-              type="button"
-              onClick={handleCancelProfile}
-              className={`px-5 py-2 rounded-[8px] text-xs font-semibold transition-all btn-press border ${
-                isLight
-                  ? 'bg-[#ffffff] hover:bg-neutral-50 border-neutral-200 text-neutral-700 shadow-sm'
-                  : 'bg-transparent hover:bg-white/5 border-white/10 text-white/80'
-              }`}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSaveProfile()}
-              disabled={isSavingProfile}
-              className="px-6 py-2 rounded-[8px] bg-[#FF2D55] hover:bg-[#FF2D55]/90 text-xs font-bold text-[#ffffff] transition-all shadow-sm btn-press disabled:opacity-50"
-            >
-              {isSavingProfile ? 'Saving...' : 'Save changes'}
-            </button>
-          </div>
         </section>
+
+        <ShareProfileCardModal
+          isOpen={isShareModalOpen}
+          onClose={() => setIsShareModalOpen(false)}
+          name={displayPreviewName}
+          username={displayPreviewUsername}
+          bio={bio || ''}
+          avatarUrl={avatarUrl}
+          userInitial={userInitial}
+          profileSong={activeProfileSong}
+          songTheme={songTheme}
+          stats={{
+            listenTimeLabel,
+            likedCount: favorites.length,
+            playlistsCount: playlists.length,
+            songsPlayedCount: totalPlays,
+          }}
+          topArtists={topArtists}
+        />
 
         {/* ── Account Details ─────────────────────────────────────── */}
         <Section title="Account & Identity" icon={<ShieldCheck className="w-4 h-4 text-accent" />}>
@@ -525,27 +917,26 @@ export function Settings() {
             </span>
           </SettingRow>
 
-          <SettingRow title="Extractor Engine" description="yt-dlp stream pipeline & bypass">
+          <SettingRow title="Extractor Engine" description="Frontend Electron yt-dlp stream pipeline">
             <div className="flex items-center gap-3">
               <span className={`flex items-center gap-1.5 text-xs font-bold ${
-                isCheckingHealth 
-                  ? isLight ? 'text-neutral-400' : 'text-white/50' 
-                  : isConnected ? 'text-green-500' : 'text-accent'
+                isConnected ? 'text-green-500' : 'text-accent'
               }`}>
                 <span className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500 animate-pulse' : 'bg-accent'}`} />
-                {isCheckingHealth ? 'Checking...' : isConnected ? 'Operational' : 'Degraded'}
+                {!hasElectronYtdlp ? 'Desktop Required' : isConnected ? 'Operational' : 'Error'}
               </span>
-              <button
-                onClick={() => retestConnection()}
-                disabled={isCheckingHealth}
-                className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-[8px] border transition-colors btn-press ${
-                  isLight 
-                    ? 'text-neutral-600 hover:text-neutral-900 bg-neutral-100 hover:bg-neutral-200 border-neutral-200/60' 
-                    : 'text-white/40 hover:text-white bg-white/5 border-white/5'
-                }`}
-              >
-                Retest
-              </button>
+              {streamStatus === 'error' && (
+                <button
+                  onClick={() => retryStream()}
+                  className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-[8px] border transition-colors btn-press ${
+                    isLight 
+                      ? 'text-neutral-600 hover:text-neutral-900 bg-neutral-100 hover:bg-neutral-200 border-neutral-200/60' 
+                      : 'text-white/40 hover:text-white bg-white/5 border-white/5'
+                  }`}
+                >
+                  Retry
+                </button>
+              )}
             </div>
           </SettingRow>
 

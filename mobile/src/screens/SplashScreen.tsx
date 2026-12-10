@@ -27,7 +27,7 @@ export function SplashScreen() {
         <View style={styles.glowRing} />
         <MaterialIcons name="album" size={64} color={Colors.accent} />
         <Text style={styles.brand} weight="extrabold">
-          MusicHub
+          Audixel
         </Text>
         <Text variant="tertiary" size="sm">
           Loading…
@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: 'rgba(198,241,53,0.08)',
+    backgroundColor: Colors.accentMuted,
     top: -28,
   },
   brand: {

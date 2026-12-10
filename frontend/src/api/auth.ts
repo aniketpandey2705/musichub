@@ -1,5 +1,13 @@
 import { apiClient } from './client'
 
+export interface ProfileSong {
+  video_id: string
+  title: string
+  channel: string
+  thumbnail_url: string
+  duration?: number
+}
+
 export interface User {
   id: string | number
   email: string
@@ -10,6 +18,7 @@ export interface User {
   username?: string
   avatar_url?: string
   bio?: string
+  profile_song?: ProfileSong | null
 }
 
 export const authApi = {

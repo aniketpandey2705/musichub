@@ -23,6 +23,63 @@ export interface SearchResponse {
   total: number
 }
 
+export type SearchCategory = 'all' | 'songs' | 'artists' | 'albums'
+
+export interface ArtistSearchResult {
+  browse_id: string
+  name: string
+  subscribers?: string | null
+  rank?: string | null
+  trend?: string | null
+  thumbnail_url: string
+}
+
+export interface AlbumSearchResult {
+  browse_id: string
+  title: string
+  artist: string
+  year?: string | null
+  type: string
+  thumbnail_url: string
+}
+
+export interface MusicSearchResponse {
+  query: string
+  songs: SearchResult[]
+  artists: ArtistSearchResult[]
+  albums: AlbumSearchResult[]
+}
+
+export interface ArtistDetailResponse {
+  channel_id: string
+  name: string
+  description?: string | null
+  subscribers?: string | null
+  views?: string | null
+  thumbnail_url: string
+  songs: SearchResult[]
+  albums: AlbumSearchResult[]
+  singles: AlbumSearchResult[]
+}
+
+export interface AlbumDetailResponse {
+  browse_id: string
+  title: string
+  type: string
+  artist: string
+  year?: string | null
+  track_count: number
+  duration?: string | null
+  thumbnail_url: string
+  tracks: SearchResult[]
+}
+
+export interface ChartsResponse {
+  country: string
+  songs: SearchResult[]
+  artists: ArtistSearchResult[]
+}
+
 export type DownloadFormat = 'mp3' | 'm4a'
 
 export type DownloadStatus =

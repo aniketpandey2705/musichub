@@ -7,12 +7,16 @@ import { getLyrics } from '@/api/player'
 import { SongActions } from './SongActions'
 import { getProxyImageUrl } from '@/utils/image'
 import { useSongColor } from '@/utils/useSongColor'
+import { resumeAudioAnalyser } from '@/utils/audioAnalyser'
 import {
   ExperienceLyrics,
   EdgeLightStreak,
+  EdgeSoundAura,
+  ArtBlurDotBackground,
   ExperienceAmbientBackground,
   LyricsSyncTweak,
   type LyricsArrangement,
+  type ExperienceVisualMode,
 } from './experience'
 import {
   parseLrcLyrics,
@@ -39,7 +43,7 @@ export function FullPlayer() {
   const highlights = usePlayerStore(s => s.highlights)
 
   const [showLyrics, setShowLyrics] = useState(false)
-  const [lyricsMode, setLyricsMode] = useState<'experience' | 'classic'>('experience')
+  const [lyricsMode, setLyricsMode] = useState<'experience' | 'aura' | 'depth' | 'classic'>('experience')
   const [isTransitioning, setIsTransitioning] = useState(false)
 
   // Experience Mode Lyrics Arrangement & Customization
@@ -54,6 +58,11 @@ export function FullPlayer() {
       : 'random'
   })
 
+  const [experienceVisualMode, setExperienceVisualMode] = useState<ExperienceVisualMode>(() => {
+    const saved = localStorage.getItem('experience_visual_mode')
+    return saved === 'aura' ? 'aura' : 'streak'
+  })
+
   const handleTextColorChange = useCallback((color: string) => {
     setLyricsTextColor(color)
     localStorage.setItem('experience_lyrics_text_color', color)
@@ -62,6 +71,12 @@ export function FullPlayer() {
   const handleArrangementChange = useCallback((arr: LyricsArrangement) => {
     setLyricsArrangement(arr)
     localStorage.setItem('experience_lyrics_arrangement', arr)
+  }, [])
+
+  const handleVisualModeChange = useCallback((mode: ExperienceVisualMode) => {
+    resumeAudioAnalyser()
+    setExperienceVisualMode(mode)
+    localStorage.setItem('experience_visual_mode', mode)
   }, [])
 
   // Per-song persistent lyrics sync offset (in seconds)
@@ -115,6 +130,7 @@ export function FullPlayer() {
 
   const toggleFullscreen = useCallback(async () => {
     try {
+      resumeAudioAnalyser()
       if (!document.fullscreenElement) {
         await document.documentElement.requestFullscreen()
         setIsImmersive(true)
@@ -220,21 +236,45 @@ export function FullPlayer() {
         if (!isImmersive && e.deltaY > 10) closeFullPlayer()
       }}
       onMouseMove={handleMouseMove}
-      className={`fixed inset-0 z-50 flex flex-col overflow-hidden bg-black/60 backdrop-blur-2xl text-text-primary font-player select-none transition-[padding] duration-500 ${isQueueOpen ? 'md:pr-[380px]' : ''} ${isImmersive && !showControls ? 'cursor-none' : 'cursor-auto'}`}
+      className={`fixed inset-0 z-50 flex flex-col overflow-hidden bg-black/60 backdrop-blur-2xl text-text-primary font-player select-none ${isImmersive && !showControls ? 'cursor-none' : 'cursor-auto'}`}
       role="dialog"
       aria-modal="true"
       aria-label="Now playing full player"
     >
-      {/* Moving Ambient Fluid Aurora Background ONLY in Experience Mode */}
+      {/* Moving Ambient Fluid Aurora Background ONLY in Experience Streak Mode */}
       <ExperienceAmbientBackground
-        active={isImmersive && showLyrics && lyricsMode === 'experience'}
+        active={isImmersive && showLyrics && lyricsMode === 'experience' && experienceVisualMode === 'streak'}
         primaryColor={songPalette.primary}
         secondaryColor={songPalette.secondary}
       />
 
-      {/* Edge Light Streak ONLY in Full Screen Immersive Experience Mode */}
-      <EdgeLightStreak 
-        active={isImmersive && showLyrics && lyricsMode === 'experience'} 
+      {/* Edge Light Streak in Experience Streak Mode (steady) AND Depth Mode (audio-reactive) */}
+      <EdgeLightStreak
+        active={
+          isImmersive &&
+          showLyrics &&
+          (lyricsMode === 'depth' || (lyricsMode === 'experience' && experienceVisualMode === 'streak'))
+        }
+        audioReactive={lyricsMode === 'depth'}
+        primaryColor={songPalette.primary}
+        secondaryColor={songPalette.secondary}
+      />
+
+      {/* Blurred Artcover + Music-Reactive Flowing Dot Gradients in Depth Mode */}
+      <ArtBlurDotBackground
+        active={isImmersive && showLyrics && lyricsMode === 'depth'}
+        thumbnailUrl={track.thumbnail_url}
+        primaryColor={songPalette.primary}
+        secondaryColor={songPalette.secondary}
+      />
+
+      {/* Sound-Reactive Plasma Edge Aura in Aura Mode or Experience Aura Edge Mode */}
+      <EdgeSoundAura
+        active={
+          isImmersive &&
+          showLyrics &&
+          (lyricsMode === 'aura' || (lyricsMode === 'experience' && experienceVisualMode === 'aura'))
+        }
         primaryColor={songPalette.primary}
         secondaryColor={songPalette.secondary}
       />
@@ -244,7 +284,15 @@ export function FullPlayer() {
         animate={isImmersive ? { backgroundPosition: ['0% 0%', '100% 100%', '0% 100%', '100% 0%', '0% 0%'] } : {}}
         transition={isImmersive ? { duration: 120, ease: "linear", repeat: Infinity } : {}}
         className={`absolute inset-0 pointer-events-none transition-[background-position,opacity] duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
-          isImmersive && showLyrics && lyricsMode === 'experience' ? 'opacity-25' : 'opacity-70'
+          isImmersive &&
+          showLyrics &&
+          (lyricsMode === 'aura' ||
+            lyricsMode === 'depth' ||
+            (lyricsMode === 'experience' && experienceVisualMode === 'aura'))
+            ? 'opacity-0'
+            : isImmersive && showLyrics && lyricsMode === 'experience'
+              ? 'opacity-25'
+              : 'opacity-70'
         }`}
         style={{
           backgroundImage: `url(${getProxyImageUrl(track.thumbnail_url)})`,
@@ -255,9 +303,11 @@ export function FullPlayer() {
         }}
       />
 
-      {/* Black Gradient Overlay from Right to Left */}
+      {/* Black Gradient Overlay from Right to Left (hidden in Depth mode so artcover fills 100% of screen) */}
       <div
-        className={`absolute inset-0 pointer-events-none transition-[opacity,background-position] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${showLyrics ? 'opacity-100' : 'opacity-0'}`}
+        className={`absolute inset-0 pointer-events-none transition-[opacity,background-position] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
+          showLyrics && !(isImmersive && lyricsMode === 'depth') ? 'opacity-100' : 'opacity-0'
+        }`}
         style={{
           background: 'linear-gradient(to left, var(--bg-base) 0%, var(--bg-base) 40%, color-mix(in srgb, var(--bg-base) 70%, transparent) 70%, transparent 100%)',
           backgroundSize: '125% 100%',
@@ -282,7 +332,7 @@ export function FullPlayer() {
             <button
               type="button"
               onClick={closeFullPlayer}
-              className="flex items-center gap-1.5 rounded-full bg-black/30 border border-white/15 px-3.5 py-1.5 text-xs font-semibold text-white/70 hover:text-white hover:bg-white/10 transition-all btn-press shadow-subtle backdrop-blur-md"
+              className="flex items-center gap-1.5 rounded-full bg-transparent px-3.5 py-1.5 text-xs font-semibold text-white/70 hover:text-white hover:bg-white/10 transition-all btn-press"
               style={{ WebkitAppRegion: 'no-drag' } as any}
               aria-label="Collapse player"
             >
@@ -302,7 +352,7 @@ export function FullPlayer() {
 
             {/* Master Unified Glass Island for Windowed Player */}
             <div
-              className="flex items-center gap-1.5 p-1 rounded-full bg-black/40 border border-white/15 backdrop-blur-2xl shadow-xl transition-all duration-300"
+              className="flex items-center gap-1.5 p-1 rounded-full bg-transparent transition-all duration-300"
               style={{ WebkitAppRegion: 'no-drag' } as any}
             >
               {showLyrics && (
@@ -362,9 +412,9 @@ export function FullPlayer() {
 
       {/* Top Header: Immersive Fullscreen Mode */}
       {isImmersive && (
-        <div 
-          className={`absolute top-6 sm:top-8 right-6 sm:right-8 z-50 flex items-center transition-all duration-500 ${
-            !showControls ? 'opacity-0 -translate-y-4 pointer-events-none' : 'opacity-100 translate-y-0 pointer-events-auto'
+        <div
+          className={`absolute top-5 sm:top-7 left-6 sm:left-8 right-6 sm:right-8 z-50 transition-all duration-500 ${
+            !showControls ? 'opacity-0 -translate-y-4 pointer-events-none' : 'opacity-100 translate-y-0 pointer-events-none'
           }`}
         >
           <FullPlayerHeader
@@ -379,13 +429,19 @@ export function FullPlayer() {
             handleTextColorChange={handleTextColorChange}
             lyricsOffset={lyricsOffset}
             handleLyricsOffsetChange={handleLyricsOffsetChange}
+            experienceVisualMode={experienceVisualMode}
+            handleVisualModeChange={handleVisualModeChange}
             primaryColor={songPalette.primary}
           />
         </div>
       )}
 
       {/* Main Content Body */}
-      <div className={`relative flex min-h-0 flex-1 flex-col lg:flex-row items-center justify-center overflow-hidden px-4 sm:px-8 py-2 sm:py-4 max-w-7xl mx-auto w-full z-10 transition-[gap] duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)] gap-8 ${showLyrics && !isImmersive ? 'lg:gap-24' : 'lg:gap-0'}`}>
+      <div className={`relative flex min-h-0 flex-1 flex-col lg:flex-row items-center justify-center w-full z-10 transition-[gap] duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)] gap-6 ${
+        isImmersive
+          ? 'overflow-hidden max-w-none px-0 py-0'
+          : `overflow-y-auto overflow-x-hidden px-4 sm:px-8 py-2 sm:py-4 max-w-7xl mx-auto ${showLyrics ? 'lg:gap-24' : 'lg:gap-0'}`
+      }`}>
         
         {/* Left Side: Lyrics Canvas */}
         <div 
@@ -408,7 +464,7 @@ export function FullPlayer() {
               <span className="text-sm font-bold">Loading lyrics...</span>
             </div>
           ) : syncedLines.length > 0 ? (
-            isImmersive && lyricsMode === 'experience' ? (
+            isImmersive && (lyricsMode === 'experience' || lyricsMode === 'aura' || lyricsMode === 'depth') ? (
               <ExperienceLyrics
                 syncedLines={syncedLines}
                 seek={seek}
@@ -416,7 +472,13 @@ export function FullPlayer() {
                 songColor={songPalette.primary}
                 songSecondaryColor={songPalette.secondary}
                 lyricsOffset={lyricsOffset}
-                arrangement={lyricsArrangement}
+                arrangement={
+                  lyricsMode === 'aura'
+                    ? 'center'
+                    : lyricsMode === 'depth'
+                      ? 'depth'
+                      : lyricsArrangement
+                }
                 textColor={lyricsTextColor}
                 trackTitle={track.title}
                 trackArtist={track.channel}

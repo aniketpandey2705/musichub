@@ -18,7 +18,7 @@ export const useToastStore = create<ToastStore>((set) => ({
   toasts: [],
   pushToast: (kind, message) => {
     const id = crypto.randomUUID()
-    set((s) => ({ toasts: [...s.toasts, { id, kind, message }] }))
+    set((s) => ({ toasts: [{ id, kind, message }, ...s.toasts] }))
     window.setTimeout(() => {
       set((s) => ({ toasts: s.toasts.filter((toast) => toast.id !== id) }))
     }, 4200)

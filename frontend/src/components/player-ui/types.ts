@@ -1,5 +1,5 @@
 import type { Track } from '@/stores/playerStore'
-import type { LyricsArrangement } from '../experience/types'
+import type { LyricsArrangement, ExperienceVisualMode } from '../experience/types'
 
 export interface SyncedLine {
   time: number
@@ -8,8 +8,8 @@ export interface SyncedLine {
 
 export interface FullPlayerHeaderProps {
   showLyrics: boolean
-  lyricsMode: 'experience' | 'classic'
-  setLyricsMode: (mode: 'experience' | 'classic') => void
+  lyricsMode: 'experience' | 'aura' | 'depth' | 'classic'
+  setLyricsMode: (mode: 'experience' | 'aura' | 'depth' | 'classic') => void
   toggleLyrics: () => void
   toggleFullscreen: () => void
   lyricsArrangement: LyricsArrangement
@@ -18,16 +18,21 @@ export interface FullPlayerHeaderProps {
   handleTextColorChange: (color: string) => void
   lyricsOffset: number
   handleLyricsOffsetChange: (offset: number) => void
+  experienceVisualMode: ExperienceVisualMode
+  handleVisualModeChange: (mode: ExperienceVisualMode) => void
   primaryColor?: string
 }
 
 export interface LyricsCustomizerProps {
+  lyricsMode?: 'experience' | 'aura' | 'depth' | 'classic'
   lyricsArrangement: LyricsArrangement
   onArrangementChange: (arr: LyricsArrangement) => void
   textColor: string
   onTextColorChange: (color: string) => void
   lyricsOffset: number
   onLyricsOffsetChange: (offset: number) => void
+  experienceVisualMode?: ExperienceVisualMode
+  onVisualModeChange?: (mode: ExperienceVisualMode) => void
   primaryColor?: string
 }
 

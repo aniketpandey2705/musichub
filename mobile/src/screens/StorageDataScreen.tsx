@@ -132,7 +132,7 @@ export function StorageDataScreen({ navigation }: Props) {
 
       {/* Info */}
       <Text variant="tertiary" size="xs" style={styles.footer}>
-        MusicHub caches stream URLs and thumbnails on device. Clearing history
+        Audixel caches stream URLs and thumbnails on device. Clearing history
         does not delete downloaded audio files.
       </Text>
 

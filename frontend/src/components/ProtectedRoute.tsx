@@ -15,7 +15,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (!isInitialized || isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center">
+      <div className="min-h-screen w-full flex items-center justify-center bg-bg-base">
         <div className="w-8 h-8 border-4 border-accent border-t-transparent rounded-full animate-spin"></div>
       </div>
     )

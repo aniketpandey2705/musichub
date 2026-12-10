@@ -181,7 +181,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
 
       {/* Hero Header Backing Blur */}
       {heroThumb && (
-        <View style={StyleSheet.absoluteFillObject}>
+        <View style={StyleSheet.absoluteFill}>
           <Image source={{ uri: heroThumb }} style={StyleSheet.absoluteFill} blurRadius={35} />
           <LinearGradient
             colors={['rgba(0,0,0,0.30)', 'rgba(0,0,0,0.70)', '#000000']}

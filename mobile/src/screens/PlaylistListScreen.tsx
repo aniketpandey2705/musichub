@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     width: 56,    // matches SongRow thumbnail size
     height: 56,
     borderRadius: Radii.base,   // was Radii.base already — unchanged
-    backgroundColor: 'rgba(198,241,53,0.10)',
+    backgroundColor: Colors.accentMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -291,11 +291,11 @@ const styles = StyleSheet.create({
 
 const modalStyles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: Colors.bgOverlay,
   },
   centeredBox: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     padding: Spacing.xl,

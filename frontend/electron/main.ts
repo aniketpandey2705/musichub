@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, protocol } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, protocol, screen } from 'electron'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'projectsong-media', privileges: { bypassCSP: true, stream: true, supportFetchAPI: true, corsEnabled: true } }
@@ -125,12 +125,83 @@ function cacheStreamInBackground(videoId: string) {
 }
 
 let mainWindow: BrowserWindow | null = null
+let miniWidgetWindow: BrowserWindow | null = null
+let lastWidgetState: any = null
+let miniWidgetExpanded = false
+
+function createMiniWidgetWindow() {
+  if (miniWidgetWindow && !miniWidgetWindow.isDestroyed()) return miniWidgetWindow
+
+  const { workArea } = screen.getPrimaryDisplay()
+  const width = 232
+  const height = 56
+  const x = Math.round(workArea.x + (workArea.width - width) / 2)
+  const y = Math.round(workArea.y + 14)
+
+  miniWidgetWindow = new BrowserWindow({
+    title: 'Audixel Mini',
+    width,
+    height,
+    x,
+    y,
+    frame: false,
+    transparent: false,
+    backgroundColor: '#00000000',
+    backgroundMaterial: 'acrylic',
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: false,
+    hasShadow: true,
+    roundedCorners: true,
+    show: false,
+    webPreferences: {
+      preload: join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      webSecurity: false,
+      sandbox: false,
+    },
+  })
+
+  miniWidgetWindow.setAlwaysOnTop(true, 'floating')
+
+  if (isDev) {
+    miniWidgetWindow.loadURL('http://localhost:5173/?miniWidget=1#/mini-widget')
+  } else {
+    miniWidgetWindow.loadFile(join(__dirname, '../dist/index.html'), {
+      search: 'miniWidget=1',
+      hash: '/mini-widget',
+    })
+  }
+
+  miniWidgetWindow.webContents.on('did-finish-load', () => {
+    if (lastWidgetState && miniWidgetWindow && !miniWidgetWindow.isDestroyed()) {
+      miniWidgetWindow.webContents.send('mini-widget-state', lastWidgetState)
+    }
+  })
+
+  miniWidgetWindow.on('closed', () => {
+    miniWidgetWindow = null
+  })
+
+  return miniWidgetWindow
+}
 
 function createWindow() {
+  const { x: waX, y: waY, width: waW, height: waH } = screen.getPrimaryDisplay().workArea
+  const winWidth = Math.min(1200, Math.max(640, waW - 32))
+  const winHeight = Math.min(800, Math.max(480, waH - 32))
+  const winX = Math.round(waX + (waW - winWidth) / 2)
+  const winY = Math.round(waY + (waH - winHeight) / 2)
+
   mainWindow = new BrowserWindow({
     title: 'Audixel',
-    width: 1200,
-    height: 800,
+    x: winX,
+    y: winY,
+    width: winWidth,
+    height: winHeight,
+    minWidth: Math.min(760, waW - 32),
+    minHeight: Math.min(520, waH - 32),
     icon: join(__dirname, '../dist/images/audixel-geometric-logo.svg'),
     titleBarStyle: 'hidden',
     titleBarOverlay: {
@@ -192,6 +263,34 @@ function createWindow() {
   } else {
     mainWindow.loadFile(join(__dirname, '../dist/index.html'))
   }
+
+  mainWindow.on('minimize', () => {
+    const widget = createMiniWidgetWindow()
+    if (lastWidgetState) {
+      widget.webContents.send('mini-widget-state', lastWidgetState)
+    }
+    widget.showInactive()
+  })
+
+  mainWindow.on('restore', () => {
+    if (miniWidgetWindow && !miniWidgetWindow.isDestroyed()) {
+      miniWidgetWindow.hide()
+    }
+  })
+
+  mainWindow.on('show', () => {
+    if (miniWidgetWindow && !miniWidgetWindow.isDestroyed()) {
+      miniWidgetWindow.hide()
+    }
+  })
+
+  mainWindow.on('closed', () => {
+    if (miniWidgetWindow && !miniWidgetWindow.isDestroyed()) {
+      miniWidgetWindow.close()
+    }
+    miniWidgetWindow = null
+    mainWindow = null
+  })
 }
 
 app.whenReady().then(() => {
@@ -228,135 +327,157 @@ app.on('window-all-closed', () => {
   }
 })
 
+const inFlightStreams = new Map<string, Promise<string | null>>()
+
 // IPC Handlers
 ipcMain.handle('getStreamUrl', async (_, videoId: string) => {
   // 1. Check if we already have the audio locally (downloads or cache)
   const localUrl = findLocalAudio(videoId)
   if (localUrl) {
     console.log(`⚡ [Cache] Found local audio for ${videoId}`)
-    // Signal instant completion for cached files
     mainWindow?.webContents.send('stream-download-progress', {
       videoId, percent: 100, downloadedBytes: 0, totalBytes: 0
     })
     return localUrl
   }
 
-  // 2. Download audio to cache first, then return local path
-  //    (YouTube CDN URLs die after a few seconds when played directly)
-  const url = `https://www.youtube.com/watch?v=${videoId}`
-  const cacheFile = join(CACHE_DIR, `${videoId}.webm`)
-  
-  console.log(`\n🎵 [Local yt-dlp] Downloading audio for ${videoId} to cache...`)
-  
-  const maxRetries = 3;
-  const retryIntervalMs = 2000;
-
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    let stderrLog = ''
-    try {
-      // Use .exec() to get the ChildProcess and stream real progress
-      const subprocess = youtubedl.exec(url, {
-        format: 'bestaudio/best',
-        extractorArgs: 'youtube:player_client=android',
-        socketTimeout: 10,
-        retries: 3,
-        fragmentRetries: 3,
-        output: cacheFile,
-        noWarnings: true,
-        noPlaylist: true,
-        newline: true,
-        progressTemplate: '%(progress)j',
-      } as any)
-
-      let lastPercent = 0
-
-      subprocess.stderr?.on('data', (data: Buffer) => {
-        stderrLog += data.toString()
-      })
-
-      // Parse real-time progress from yt-dlp stdout
-      subprocess.stdout?.on('data', (data: Buffer) => {
-        const lines = data.toString().split('\n').filter((l: string) => l.trim())
-        for (const line of lines) {
-          try {
-            const progress = JSON.parse(line)
-            // yt-dlp progress object has _percent_str, downloaded_bytes, total_bytes, etc.
-            let percent = 0
-            if (progress._percent_str) {
-              percent = parseFloat(progress._percent_str.replace('%', '').trim())
-            } else if (progress.downloaded_bytes && progress.total_bytes) {
-              percent = (progress.downloaded_bytes / progress.total_bytes) * 100
-            }
-            // Ensure percent never goes backward
-            if (percent > lastPercent) {
-              lastPercent = percent
-            }
-            mainWindow?.webContents.send('stream-download-progress', {
-              videoId,
-              percent: Math.min(lastPercent, 99.9), // Cap at 99.9 until truly done
-              downloadedBytes: progress.downloaded_bytes || 0,
-              totalBytes: progress.total_bytes || progress.total_bytes_estimate || 0,
-            })
-          } catch {
-            // Not a JSON line (e.g. post-processing status), skip
-          }
-        }
-      })
-
-      // Wait for the entire process to complete so the browser gets the full Content-Length
-      await subprocess
-      
-      console.log(`✅ [Local yt-dlp] Cached successfully for ${videoId}`)
-      
-      // Send final 100% completion
-      mainWindow?.webContents.send('stream-download-progress', {
-        videoId, percent: 100, downloadedBytes: 0, totalBytes: 0
-      })
-      
-      return `projectsong-media://local?path=${encodeURIComponent(cacheFile.replace(/\\\\/g, '/'))}`
-    } catch (error: any) {
-      console.error(`❌ [Local yt-dlp] Download failed for ${videoId} (Attempt ${attempt}/${maxRetries})`);
-      console.error(`[yt-dlp Exit Code]: ${error.exitCode ?? error.code ?? 'unknown'}`);
-      
-      const actualStderr = stderrLog || error.stderr || '';
-      if (actualStderr) {
-        console.error(`[yt-dlp STDERR]:\n${actualStderr.trim()}`);
-      }
-      if (error.stdout) {
-        console.error(`[yt-dlp STDOUT]:\n${error.stdout.trim()}`);
-      }
-      if (error.message && !actualStderr.includes(error.message)) {
-        console.error(`[execa MESSAGE]:\n${error.message}`);
-      }
-
-      // Identify common youtube-dl/yt-dlp errors for the frontend
-      let userFriendlyError = "Song didn't load after 3 attempts. Please try again.";
-      if (actualStderr.includes('Video unavailable') || actualStderr.includes('Private video')) {
-         userFriendlyError = "This video is unavailable (it might be private or deleted).";
-      } else if (actualStderr.includes('HTTP Error 403')) {
-         userFriendlyError = "YouTube blocked the request (HTTP 403). A PO Token or authentication might be required.";
-      } else if (actualStderr.includes('Sign in to confirm your age')) {
-         userFriendlyError = "This video is age-restricted and requires authentication.";
-      }
-
-      // Clean up partial file (yt-dlp creates .part or .ytdl files too)
-      if (fs.existsSync(cacheFile)) fs.unlinkSync(cacheFile);
-      if (fs.existsSync(`${cacheFile}.part`)) fs.unlinkSync(`${cacheFile}.part`);
-      if (fs.existsSync(`${cacheFile}.ytdl`)) fs.unlinkSync(`${cacheFile}.ytdl`);
-      
-      if (attempt === maxRetries) {
-        // Notify renderer of error on final attempt
-        mainWindow?.webContents.send('stream-download-error', {
-          videoId,
-          error: userFriendlyError
-        })
-        return null;
-      }
-      
-      console.log(`⏳ Waiting ${retryIntervalMs}ms before retrying...`);
-      await new Promise(resolve => setTimeout(resolve, retryIntervalMs));
-    }
+  // Deduplicate concurrent requests for the same videoId (e.g. preload + play)
+  const existing = inFlightStreams.get(videoId)
+  if (existing) {
+    return existing
   }
+
+  const downloadPromise = (async (): Promise<string | null> => {
+    const url = `https://www.youtube.com/watch?v=${videoId}`
+    const cacheFile = join(CACHE_DIR, `${videoId}.webm`)
+
+    console.log(`\n🎵 [Local yt-dlp] Downloading audio for ${videoId} to cache...`)
+
+    const maxRetries = 2
+    const retryIntervalMs = 1500
+    const attemptTimeoutMs = 45_000
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      let stderrLog = ''
+      let subprocess: any = null
+      let timeoutId: ReturnType<typeof setTimeout> | null = null
+      try {
+        subprocess = youtubedl.exec(url, {
+          format: 'bestaudio/best',
+          extractorArgs: 'youtube:player_client=android',
+          socketTimeout: 10,
+          retries: 2,
+          fragmentRetries: 2,
+          output: cacheFile,
+          noWarnings: true,
+          noPlaylist: true,
+          newline: true,
+          progressTemplate: '%(progress)j',
+        } as any)
+
+        let lastPercent = 0
+
+        subprocess.stderr?.on('data', (data: Buffer) => {
+          stderrLog += data.toString()
+        })
+
+        subprocess.stdout?.on('data', (data: Buffer) => {
+          const lines = data.toString().split('\n').filter((l: string) => l.trim())
+          for (const line of lines) {
+            try {
+              const progress = JSON.parse(line)
+              let percent = 0
+              if (progress._percent_str) {
+                percent = parseFloat(progress._percent_str.replace('%', '').trim())
+              } else if (progress.downloaded_bytes && progress.total_bytes) {
+                percent = (progress.downloaded_bytes / progress.total_bytes) * 100
+              }
+              if (percent > lastPercent) {
+                lastPercent = percent
+              }
+              mainWindow?.webContents.send('stream-download-progress', {
+                videoId,
+                percent: Math.min(lastPercent, 99.9),
+                downloadedBytes: progress.downloaded_bytes || 0,
+                totalBytes: progress.total_bytes || progress.total_bytes_estimate || 0,
+              })
+            } catch {
+              // Not a JSON line, skip
+            }
+          }
+        })
+
+        await Promise.race([
+          subprocess,
+          new Promise((_, reject) => {
+            timeoutId = setTimeout(() => {
+              try {
+                subprocess?.kill('SIGTERM')
+              } catch {}
+              reject(new Error(`yt-dlp timed out after ${attemptTimeoutMs / 1000}s`))
+            }, attemptTimeoutMs)
+          }),
+        ])
+        if (timeoutId) clearTimeout(timeoutId)
+
+        console.log(`✅ [Local yt-dlp] Cached successfully for ${videoId}`)
+
+        mainWindow?.webContents.send('stream-download-progress', {
+          videoId, percent: 100, downloadedBytes: 0, totalBytes: 0
+        })
+
+        return `projectsong-media://local?path=${encodeURIComponent(cacheFile.replace(/\\/g, '/'))}`
+      } catch (error: any) {
+        if (timeoutId) clearTimeout(timeoutId)
+        try { subprocess?.kill('SIGTERM') } catch {}
+
+        console.error(`❌ [Local yt-dlp] Download failed for ${videoId} (Attempt ${attempt}/${maxRetries})`)
+        console.error(`[yt-dlp Exit Code]: ${error.exitCode ?? error.code ?? 'unknown'}`)
+
+        const actualStderr = stderrLog || error.stderr || ''
+        if (actualStderr) {
+          console.error(`[yt-dlp STDERR]:\n${actualStderr.trim()}`)
+        }
+        if (error.message && !actualStderr.includes(error.message)) {
+          console.error(`[execa MESSAGE]:\n${error.message}`)
+        }
+
+        let userFriendlyError = "Song didn't load. Please try again."
+        if (actualStderr.includes('Video unavailable') || actualStderr.includes('Private video')) {
+          userFriendlyError = 'This video is unavailable (it might be private or deleted).'
+        } else if (actualStderr.includes('HTTP Error 403')) {
+          userFriendlyError = 'YouTube blocked the request (HTTP 403).'
+        } else if (actualStderr.includes('Sign in to confirm your age')) {
+          userFriendlyError = 'This video is age-restricted and requires authentication.'
+        } else if (error.message?.includes('timed out')) {
+          userFriendlyError = 'Stream timed out while loading.'
+        }
+
+        for (const p of [cacheFile, `${cacheFile}.part`, `${cacheFile}.ytdl`]) {
+          try {
+            if (fs.existsSync(p)) fs.unlinkSync(p)
+          } catch {}
+        }
+
+        if (attempt === maxRetries) {
+          mainWindow?.webContents.send('stream-download-error', {
+            videoId,
+            error: userFriendlyError
+          })
+          return null
+        }
+
+        console.log(`⏳ Waiting ${retryIntervalMs}ms before retrying...`)
+        await new Promise(resolve => setTimeout(resolve, retryIntervalMs))
+      }
+    }
+    return null
+  })().finally(() => {
+    inFlightStreams.delete(videoId)
+  })
+
+  inFlightStreams.set(videoId, downloadPromise)
+  return downloadPromise
 })
 
 ipcMain.handle('downloadAudio', async (_, { videoId, title }: { videoId: string, title: string }) => {
@@ -529,3 +650,90 @@ ipcMain.handle('clearAllLocalData', async () => {
     return { success: false, error: err.message };
   }
 });
+
+ipcMain.handle('saveImageFile', async (_, { dataUrl, defaultName }: { dataUrl: string; defaultName: string }) => {
+  try {
+    const win = mainWindow ?? BrowserWindow.getFocusedWindow() ?? undefined
+    const defaultDir = app.getPath('pictures') || app.getPath('downloads')
+    const result = await dialog.showSaveDialog(win as BrowserWindow, {
+      title: 'Save Profile Card',
+      defaultPath: join(defaultDir, defaultName || 'audixel-profile.png'),
+      filters: [{ name: 'PNG Image', extensions: ['png'] }],
+    })
+    if (result.canceled || !result.filePath) {
+      return { success: false, canceled: true }
+    }
+    const base64Data = dataUrl.replace(/^data:image\/\w+;base64,/, '')
+    await fs.writeFile(result.filePath, Buffer.from(base64Data, 'base64'))
+    return { success: true, filePath: result.filePath }
+  } catch (err: any) {
+    console.error('Failed to save image file:', err)
+    return { success: false, error: err?.message || 'Failed to save file' }
+  }
+})
+
+ipcMain.handle('copyImageToClipboard', async (_, { dataUrl }: { dataUrl: string }) => {
+  try {
+    const image = nativeImage.createFromDataURL(dataUrl)
+    if (image.isEmpty()) {
+      return { success: false, error: 'Empty image' }
+    }
+    clipboard.writeImage(image)
+    return { success: true }
+  } catch (err: any) {
+    console.error('Failed to copy image to clipboard:', err)
+    return { success: false, error: err?.message || 'Failed to copy image' }
+  }
+})
+
+// ── Floating Mini Widget IPC ───────────────────────────────────────────────
+ipcMain.on('mini-widget-state', (_event, state) => {
+  lastWidgetState = state
+  if (miniWidgetWindow && !miniWidgetWindow.isDestroyed()) {
+    miniWidgetWindow.webContents.send('mini-widget-state', state)
+  }
+})
+
+ipcMain.on('mini-widget-command', (_event, cmd) => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('mini-widget-command', cmd)
+  }
+})
+
+ipcMain.on('mini-widget-move', (_event, { dx, dy }: { dx: number; dy: number }) => {
+  if (!miniWidgetWindow || miniWidgetWindow.isDestroyed()) return
+  const bounds = miniWidgetWindow.getBounds()
+  const lockedW = miniWidgetExpanded ? 360 : 232
+  const lockedH = miniWidgetExpanded ? 184 : 56
+  miniWidgetWindow.setBounds({
+    x: Math.round(bounds.x + dx),
+    y: Math.round(bounds.y + dy),
+    width: lockedW,
+    height: lockedH,
+  })
+})
+
+ipcMain.on('mini-widget-resize', (_event, { expanded }: { expanded: boolean }) => {
+  miniWidgetExpanded = expanded
+  if (!miniWidgetWindow || miniWidgetWindow.isDestroyed()) return
+  const bounds = miniWidgetWindow.getBounds()
+  const { workArea } = screen.getDisplayMatching(bounds)
+  const newW = expanded ? 360 : 232
+  const newH = expanded ? 184 : 56
+  // Keep centered horizontally and anchored to top edge, clamped inside workArea
+  const centerX = bounds.x + bounds.width / 2
+  const nextX = Math.max(workArea.x + 8, Math.min(Math.round(centerX - newW / 2), workArea.x + workArea.width - newW - 8))
+  const nextY = Math.max(workArea.y + 8, Math.min(bounds.y, workArea.y + workArea.height - newH - 8))
+  miniWidgetWindow.setBounds({ x: nextX, y: nextY, width: newW, height: newH })
+})
+
+ipcMain.on('mini-widget-restore', () => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+  }
+  if (miniWidgetWindow && !miniWidgetWindow.isDestroyed()) {
+    miniWidgetWindow.hide()
+  }
+})

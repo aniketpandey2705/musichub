@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import React, { memo, useEffect, useRef } from 'react'
 import { View, Pressable, StyleSheet, Animated, Platform } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BlurView } from 'expo-blur'
@@ -24,10 +24,31 @@ interface Props {
  * Pixel-Perfect Floating Island MiniPlayer.
  * Precision aligned with 12px horizontal padding, balanced controls, and a glowing progress indicator.
  */
+const MiniProgressBar = memo(function MiniProgressBar({ duration }: { duration: number }) {
+  const currentTime = usePlayerStore((s) => s.currentTime)
+  const progress = duration > 0 ? currentTime / duration : 0
+  return (
+    <View style={styles.progressTrack}>
+      <View
+        style={[
+          styles.progressFill,
+          {
+            width: `${Math.min(progress * 100, 100)}%`,
+            backgroundColor: Colors.accent,
+          },
+        ]}
+      />
+    </View>
+  )
+})
+
 export function MiniPlayer({ onPress }: Props) {
   const insets = useSafeAreaInsets()
-  const { queue, currentIndex, isPlaying, currentTime, togglePlayPause, playNext } =
-    usePlayerStore()
+  const queue = usePlayerStore((s) => s.queue)
+  const currentIndex = usePlayerStore((s) => s.currentIndex)
+  const isPlaying = usePlayerStore((s) => s.isPlaying)
+  const togglePlayPause = usePlayerStore((s) => s.togglePlayPause)
+  const playNext = usePlayerStore((s) => s.playNext)
 
   const track = currentIndex >= 0 ? queue[currentIndex] : null
 
@@ -63,8 +84,6 @@ export function MiniPlayer({ onPress }: Props) {
   }, [isPlaying, iconOpacity])
 
   if (!track) return null
-
-  const progress = track.duration > 0 ? currentTime / track.duration : 0
 
   const translateY = mountAnim.interpolate({
     inputRange: [0, 1],
@@ -153,17 +172,7 @@ export function MiniPlayer({ onPress }: Props) {
       </Pressable>
 
       {/* Bottom Glowing Progress Line */}
-      <View style={styles.progressTrack}>
-        <View
-          style={[
-            styles.progressFill,
-            {
-              width: `${Math.min(progress * 100, 100)}%`,
-              backgroundColor: Colors.accent,
-            },
-          ]}
-        />
-      </View>
+      <MiniProgressBar duration={track.duration} />
     </Animated.View>
   )
 }

@@ -1,5 +1,12 @@
 import { apiClient } from './client'
-import type { SearchResponse } from '@/types'
+import type {
+  AlbumDetailResponse,
+  ArtistDetailResponse,
+  ChartsResponse,
+  MusicSearchResponse,
+  SearchCategory,
+  SearchResponse,
+} from '@/types'
 
 export interface SearchFilters {
   duration?: 'short' | 'medium' | 'long' | ''
@@ -56,6 +63,47 @@ export async function getFeaturedMix(): Promise<{ title: string; subtitle: strin
 export async function getRecommendations(videoId: string, limit = 20): Promise<{ tracks: any[] }> {
   const { data } = await apiClient.get<{ tracks: any[] }>('/search/recommend', {
     params: { video_id: videoId, limit }
+  })
+  return data
+}
+
+export async function searchMusic(
+  query: string,
+  type: SearchCategory = 'all',
+  limit = 15,
+  duration?: SearchFilters['duration'],
+): Promise<MusicSearchResponse> {
+  const { data } = await apiClient.get<MusicSearchResponse>('/search/music', {
+    params: {
+      q: query,
+      type,
+      limit,
+      duration: duration || undefined,
+    },
+  })
+  return data
+}
+
+export async function getSearchSuggestions(query: string): Promise<string[]> {
+  const { data } = await apiClient.get<string[]>('/search/suggestions', {
+    params: { q: query },
+  })
+  return data
+}
+
+export async function getArtistDetails(channelId: string): Promise<ArtistDetailResponse> {
+  const { data } = await apiClient.get<ArtistDetailResponse>(`/search/artist/${encodeURIComponent(channelId)}`)
+  return data
+}
+
+export async function getAlbumDetails(browseId: string): Promise<AlbumDetailResponse> {
+  const { data } = await apiClient.get<AlbumDetailResponse>(`/search/album/${encodeURIComponent(browseId)}`)
+  return data
+}
+
+export async function getTopCharts(country = 'ZZ'): Promise<ChartsResponse> {
+  const { data } = await apiClient.get<ChartsResponse>('/search/charts', {
+    params: { country },
   })
   return data
 }

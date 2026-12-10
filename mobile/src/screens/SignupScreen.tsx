@@ -10,7 +10,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons } from '@expo/vector-icons'
-import { Colors, Spacing, Radii, FontSizes, GlassElevated, FontWeights } from '../constants/theme'
+import { Colors, Spacing, Radii, FontSizes, GlassElevated } from '../constants/theme'
 import { useAuthStore } from '../stores/authStore'
 import { useToastStore } from '../stores/toastStore'
 import { Button } from '../components/Button'
@@ -22,9 +22,12 @@ type Props = NativeStackScreenProps<any, 'Signup'>
 /** Maps to POST /auth/signup */
 export function SignupScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets()
+  const [name, setName] = useState('')
+  const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
   const { signup } = useAuthStore()
@@ -32,7 +35,7 @@ export function SignupScreen({ navigation }: Props) {
 
   const handleSignup = async () => {
     if (!email.trim() || !password) {
-      pushToast('error', 'Please fill in all fields')
+      pushToast('error', 'Please fill in email and password')
       return
     }
     if (password !== confirm) {
@@ -43,9 +46,15 @@ export function SignupScreen({ navigation }: Props) {
       pushToast('error', 'Password must be at least 6 characters')
       return
     }
+    if (!acceptedTerms) {
+      pushToast('error', 'Please agree to the Terms & Conditions and Privacy Policy')
+      return
+    }
     setLoading(true)
     try {
-      await signup(email.trim().toLowerCase(), password)
+      const cleanName = name.trim() || undefined
+      const cleanUsername = username.trim().replace(/^@+/, '') || undefined
+      await signup(email.trim().toLowerCase(), password, cleanName, cleanUsername)
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Sign up failed'
       pushToast('error', msg)
@@ -60,14 +69,17 @@ export function SignupScreen({ navigation }: Props) {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView
-        contentContainerStyle={[styles.container, { paddingTop: insets.top + Spacing.xl }]}
+        contentContainerStyle={[
+          styles.container,
+          { paddingTop: insets.top + Spacing.xl, paddingBottom: insets.bottom + Spacing['3xl'] },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.logoArea}>
           <View style={styles.glowRing} />
           <MaterialIcons name="album" size={52} color={Colors.accent} />
           <Text size="2xl" weight="extrabold" style={styles.brand}>
-            MusicHub
+            Audixel
           </Text>
           <Text variant="tertiary" size="sm">
             Create your account
@@ -75,6 +87,38 @@ export function SignupScreen({ navigation }: Props) {
         </View>
 
         <View style={styles.form}>
+          <View style={styles.row}>
+            <View style={[styles.field, styles.halfField]}>
+              <Text size="xs" weight="medium" variant="secondary" style={styles.label}>
+                Name
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Your name"
+                placeholderTextColor={Colors.textTertiary}
+                value={name}
+                onChangeText={setName}
+                maxLength={80}
+              />
+            </View>
+
+            <View style={[styles.field, styles.halfField]}>
+              <Text size="xs" weight="medium" variant="secondary" style={styles.label}>
+                Username
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="@username"
+                placeholderTextColor={Colors.textTertiary}
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={username}
+                onChangeText={setUsername}
+                maxLength={40}
+              />
+            </View>
+          </View>
+
           <View style={styles.field}>
             <Text size="xs" weight="medium" variant="secondary" style={styles.label}>
               Email
@@ -132,6 +176,38 @@ export function SignupScreen({ navigation }: Props) {
             />
           </View>
 
+          {/* Terms & Privacy Policy Checkbox */}
+          <TouchableOpacity
+            onPress={() => setAcceptedTerms((v) => !v)}
+            style={styles.termsRow}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.checkbox, acceptedTerms && styles.checkboxChecked]}>
+              {acceptedTerms && <MaterialIcons name="check" size={14} color="#fff" />}
+            </View>
+            <Text size="xs" variant="secondary" style={styles.termsText}>
+              I agree to the{' '}
+              <Text
+                size="xs"
+                weight="semibold"
+                style={styles.linkText}
+                onPress={() => navigation.navigate('Legal', { tab: 'terms' })}
+              >
+                Terms &amp; Conditions
+              </Text>{' '}
+              and{' '}
+              <Text
+                size="xs"
+                weight="semibold"
+                style={styles.linkText}
+                onPress={() => navigation.navigate('Legal', { tab: 'privacy' })}
+              >
+                Privacy Policy
+              </Text>
+              .
+            </Text>
+          </TouchableOpacity>
+
           <Button
             label="Create account"
             onPress={handleSignup}
@@ -162,12 +238,11 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing['3xl'],
     justifyContent: 'center',
   },
   logoArea: {
     alignItems: 'center',
-    marginBottom: Spacing['3xl'],
+    marginBottom: Spacing['2xl'],
     gap: Spacing.sm,
   },
   glowRing: {
@@ -175,11 +250,13 @@ const styles = StyleSheet.create({
     width: 110,
     height: 110,
     borderRadius: 55,
-    backgroundColor: 'rgba(198,241,53,0.08)',
+    backgroundColor: Colors.accentMuted,
     top: -18,
   },
   brand: { color: Colors.textPrimary, letterSpacing: -0.5 },
   form: { gap: Spacing.base },
+  row: { flexDirection: 'row', gap: Spacing.sm },
+  halfField: { flex: 1 },
   field: { gap: Spacing.xs },
   label: { letterSpacing: 0.5, marginLeft: Spacing.xs },
   input: {
@@ -199,6 +276,34 @@ const styles = StyleSheet.create({
     bottom: 0,
     justifyContent: 'center',
     padding: 4,
+  },
+  termsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    paddingTop: Spacing.xs,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: Colors.textTertiary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  checkboxChecked: {
+    backgroundColor: Colors.accent,
+    borderColor: Colors.accent,
+  },
+  termsText: {
+    flex: 1,
+    lineHeight: 18,
+  },
+  linkText: {
+    color: Colors.textPrimary,
+    textDecorationLine: 'underline',
   },
   submitBtn: { marginTop: Spacing.xs },
   footer: {

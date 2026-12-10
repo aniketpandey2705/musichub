@@ -1,6 +1,9 @@
 import { useEffect, useState, useCallback, useRef, memo } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Loader2, RotateCcw } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { favoritesApi } from '@/api/favorites'
+import { useThemeStore } from '@/stores/themeStore'
 import { audio, usePlayerStore, LOADING_MESSAGES, getCurrentTime } from '@/stores/playerStore'
 import { formatDuration } from '@/utils/format'
 import { subscribeToPlaybackTime, playbackTimeRef } from '@/utils/usePlaybackTime'
@@ -45,7 +48,13 @@ export function Player() {
     const onEnded = () => onTrackEnded()
     const onPlay  = () => setIsPlaying(true)
     const onPause = () => setIsPlaying(false)
-    const onError = () => setIsPlaying(false)
+    const onError = () => {
+      if (audio.src && audio.src !== window.location.href) {
+        usePlayerStore.getState().handlePlaybackFailure('Audio failed to load')
+      } else {
+        setIsPlaying(false)
+      }
+    }
 
     audio.addEventListener('ended',  onEnded)
     audio.addEventListener('play',   onPlay)
@@ -107,11 +116,88 @@ export function Player() {
     audio.muted  = isMuted
   }, [volume, isMuted])
 
+  // ── Sync state & commands with Electron Floating Mini Widget ──
+  const queryClient = useQueryClient()
+  const { data: favorites = [] } = useQuery({
+    queryKey: ['favorites'],
+    queryFn: favoritesApi.getFavorites,
+    staleTime: 30_000,
+  })
+  const isCurrentFavorite = Boolean(currentTrack && favorites.some((f) => f.video_id === currentTrack.video_id))
+
+  useEffect(() => {
+    const send = () => {
+      if (!window.electronAPI?.sendWidgetState) return
+      if (!currentTrack) {
+        window.electronAPI.sendWidgetState(null)
+        return
+      }
+      window.electronAPI.sendWidgetState({
+        video_id: currentTrack.video_id,
+        title: currentTrack.title,
+        channel: currentTrack.channel,
+        thumbnail_url: currentTrack.thumbnail_url,
+        duration: currentTrack.duration || 0,
+        isPlaying,
+        currentTime: getCurrentTime(),
+        isFavorite: isCurrentFavorite,
+      })
+    }
+
+    send()
+    let lastSent = 0
+    const unsubTime = subscribeToPlaybackTime(() => {
+      const now = Date.now()
+      if (now - lastSent >= 150) {
+        lastSent = now
+        send()
+      }
+    })
+    return () => {
+      unsubTime()
+    }
+  }, [currentTrack, isPlaying, isCurrentFavorite])
+
+  useEffect(() => {
+    const unsub = window.electronAPI?.onWidgetCommand?.(async (cmd) => {
+      const store = usePlayerStore.getState()
+      if (cmd.type === 'toggle') store.togglePlayPause()
+      else if (cmd.type === 'next') store.playNext()
+      else if (cmd.type === 'prev') store.playPrev()
+      else if (cmd.type === 'seek' && typeof cmd.value === 'number') store.seek(cmd.value)
+      else if (cmd.type === 'restore') window.electronAPI?.restoreMainWindow?.()
+      else if (cmd.type === 'toggleLike' && store.activeTrack) {
+        const track = store.activeTrack
+        const favs = queryClient.getQueryData<any[]>(['favorites']) ?? []
+        const exists = favs.some((f) => f.video_id === track.video_id)
+        if (exists) {
+          await favoritesApi.removeFavorite(track.video_id)
+        } else {
+          await favoritesApi.addFavorite({
+            video_id: track.video_id,
+            title: track.title,
+            channel: track.channel,
+            thumbnail_url: track.thumbnail_url,
+            duration: track.duration || 0,
+            view_count: null,
+            published_date: null,
+            url: `https://youtube.com/watch?v=${track.video_id}`,
+          })
+        }
+        queryClient.invalidateQueries({ queryKey: ['favorites'] })
+      }
+    })
+    return () => {
+      if (typeof unsub === 'function') unsub()
+    }
+  }, [queryClient])
+
   const isDownloading = streamStatus === 'downloading'
   const isStreamError = streamStatus === 'error'
   const isLoading = currentTrack?.status === 'loading' || isDownloading
   const isError   = currentTrack?.status === 'error' || isStreamError
   const canPlay   = currentTrack?.status === 'ready' && !isDownloading && !isStreamError
+  const isLight   = useThemeStore(s => s.theme === 'light')
 
   return (
     <>
@@ -127,7 +213,7 @@ export function Player() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: '100%', opacity: 0 }}
             transition={{ type: 'spring', damping: 30, stiffness: 240, mass: 0.8 }}
-            className={`fixed bottom-0 left-0 md:left-[240px] z-50 pointer-events-none transition-[right] duration-500 ${isQueueOpen ? 'right-0 md:right-[380px]' : 'right-0'} ${!isQueueOpen ? 'translate-y-0' : 'translate-y-full md:translate-y-0'}`}
+            className={`fixed bottom-0 left-0 right-0 md:left-[240px] z-50 pointer-events-none transition-transform duration-300 ${!isQueueOpen ? 'translate-y-0' : 'translate-y-full md:translate-y-0'}`}
           >
             <div 
               className="w-full flex justify-center pointer-events-auto"
@@ -136,32 +222,20 @@ export function Player() {
               }}
             >
               
-              {/* Sticky Dynamic Bottom Bar */}
+              {/* Docked Normal Bottom Bar */}
               <div
-                className="relative overflow-hidden w-full flex flex-col group border-t border-glass-border shadow-mini-player backdrop-blur-3xl"
+                className={`relative w-full flex flex-col group backdrop-blur-md border-t transition-colors ${
+                  isLight
+                    ? 'bg-[#ffffff]/95 border-neutral-200 shadow-[0_-4px_24px_rgba(0,0,0,0.06)]'
+                    : 'bg-[#060608]/95 border-glass-border'
+                }`}
                 style={{
                   height: 72,
-                  background: 'var(--bg-sheet)',
                 }}
               >
-                {/* Dynamic Blurred Background (Darker) */}
-                <div 
-                  className="absolute inset-0 pointer-events-none z-0 transition-[background-image] duration-700 ease-out"
-                  style={{
-                    backgroundImage: `url(${getProxyImageUrl(currentTrack.thumbnail_url)})`,
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                    filter: 'blur(30px) saturate(1.2) brightness(0.25)',
-                    transform: 'scale(1.2)',
-                    opacity: 'var(--player-art-opacity)',
-                  }}
-                />
-                
-                {/* Secondary Dark Overlay to ensure it stays very dark */}
-                <div className="absolute inset-0 bg-black/60 pointer-events-none z-0" />
 
                 {/* Main Content Row */}
-                <div className="relative z-10 flex items-center px-4 gap-4 h-full w-full justify-between">
+                <div className="relative z-10 flex items-center pl-6 pr-5 gap-4 h-full w-full justify-between">
                   
                   {/* Left: Artwork & Info */}
                   <MiniPlayerTrackInfo
@@ -223,6 +297,7 @@ const MiniPlayerTrackInfo = memo(function MiniPlayerTrackInfo({
   streamStatus, downloadPercent, openFullPlayer,
 }: any) {
   const retryStream = usePlayerStore(s => s.retryStream)
+  const skipCountdown = usePlayerStore(s => s.skipCountdown)
 
   // Loading messages
   const [loadingMsg, setLoadingMsg] = useState(() =>
@@ -245,7 +320,7 @@ const MiniPlayerTrackInfo = memo(function MiniPlayerTrackInfo({
         aria-label="Open full player"
       >
         {/* Thumbnail */}
-        <div className="relative overflow-hidden rounded-md border border-white/5 flex-shrink-0" style={{ width: 56, height: 56 }}>
+        <div className="relative overflow-hidden rounded-lg border border-white/10 flex-shrink-0 w-12 h-12 aspect-square">
           <img
             src={getProxyImageUrl(currentTrack.thumbnail_url)}
             alt={currentTrack.title}
@@ -271,7 +346,10 @@ const MiniPlayerTrackInfo = memo(function MiniPlayerTrackInfo({
                   <span className="tabular-nums">{Math.floor(downloadPercent)}%</span>
                 </span>
               : isStreamError
-                ? <span className="text-danger flex items-center gap-1">Failed <RotateCcw className="h-3 w-3 cursor-pointer text-accent" onClick={(e) => { e.stopPropagation(); retryStream() }}/></span>
+                ? <span className="text-danger flex items-center gap-1">
+                    {skipCountdown !== null ? `Failed · Next in ${skipCountdown}s` : 'Failed'}
+                    <RotateCcw className="h-3 w-3 cursor-pointer text-accent" onClick={(e) => { e.stopPropagation(); retryStream() }}/>
+                  </span>
                 : isError
                   ? <span className="text-danger">Failed</span>
                   : currentTrack.channel}

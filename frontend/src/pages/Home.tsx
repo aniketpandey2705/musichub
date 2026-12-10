@@ -1,19 +1,23 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { motion } from 'framer-motion'
 import { Play, Sparkles, Music2, ChevronRight, Disc3, Download, Heart, ListMusic } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { getFeaturedMix } from '@/api/search'
 import { usePlayerStore } from '@/stores/playerStore'
+import { useSongContextMenuStore } from '@/stores/songContextMenuStore'
 import { useLibraryStore } from '@/stores/libraryStore'
 import { favoritesApi } from '@/api/favorites'
 import { formatDuration } from '@/utils/format'
 import { getPlayHistory, getTopListening, getTopArtists } from '@/api/history'
 import { useAuthStore } from '@/stores/authStore'
 import { getProxyImageUrl } from '@/utils/image'
+import { useSongColor } from '@/utils/useSongColor'
 import { getPlaylists } from '@/api/playlists'
 import { getRecommendations } from '@/api/search'
 import { ArtistCard } from '@/components/ArtistCard'
 import { ProfileButton } from '@/components/ProfileButton'
+import { LiquidGlassButton, LiquidGlassSurface } from '@/components/LiquidGlassButton'
 
 const FILTER_PILLS = ['All', 'Trending', 'Chill', 'Workout', 'Focus']
 
@@ -71,6 +75,7 @@ export function Home() {
   const [activeFilter, setActiveFilter] = useState('All')
   const { playTrack } = usePlayerStore()
   const currentTrack = usePlayerStore(s => s.activeTrack)
+  const songPalette = useSongColor(currentTrack?.thumbnail_url, currentTrack?.video_id)
   const { data: favorites = [] } = useQuery({ queryKey: ['favorites'], queryFn: favoritesApi.getFavorites })
   const user = useAuthStore(s => s.user)
   const [isGeneratingMix, setIsGeneratingMix] = useState(false)
@@ -215,31 +220,69 @@ export function Home() {
 
   return (
     <div className="relative h-full overflow-y-auto bg-bg-base pt-8 pb-[100px] space-y-8">
-      {/* ── Top Header ───────────── */}
-      <div className="flex flex-col px-4 md:px-8">
-        <div className="flex items-start justify-between">
-            <div className="flex flex-col">
-              <p className="text-[11px] font-bold text-[#FF2D55] tracking-widest uppercase mb-1.5">{todayStr}</p>
-              <h1 className="text-[32px] font-bold text-white leading-tight tracking-tight">
-                {greetingText}, <span className="text-white/50">{displayName}</span>
+      {/* ── Top Banner + Search Bar with Linear Diffused Song Palette Wash ── */}
+      <div className="relative space-y-8">
+        {/* Linear Diffused Song Palette Wash flowing smoothly from top edge down to the search bar */}
+        <div
+          className="pointer-events-none absolute -top-16 inset-x-0 bottom-0 overflow-hidden"
+          style={{
+            maskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.42) 42%, rgba(0,0,0,0.14) 76%, transparent 100%)',
+            WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.42) 42%, rgba(0,0,0,0.14) 76%, transparent 100%)',
+          }}
+        >
+          <motion.div
+            animate={{
+              backgroundPosition: ['0% 0%', '100% 0%', '0% 0%'],
+              y: [0, 12, 0],
+            }}
+            transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+            className="-mt-12 h-[calc(100%+3rem)] w-full blur-[88px] opacity-25"
+            style={{
+              backgroundImage: `linear-gradient(105deg, ${songPalette.primary} 0%, ${songPalette.secondary} 28%, transparent 50%, ${songPalette.primary} 72%, ${songPalette.secondary} 100%)`,
+              backgroundSize: '220% 100%',
+            }}
+          />
+        </div>
+
+      <div className="relative z-10 px-4 md:px-8 pt-2">
+
+        <div className="relative z-10 flex items-start justify-between gap-4">
+          <div className="flex flex-col items-start min-w-0">
+            <p
+              className="text-[11px] font-bold tracking-widest uppercase mb-2 transition-colors duration-700"
+              style={{ color: songPalette.primary }}
+            >
+              {todayStr}
+            </p>
+
+            {/* Liquid Glass ONLY around "Good morning, username" */}
+            <LiquidGlassSurface
+              radius={999}
+              blur={16}
+              className="inline-flex max-w-full px-5 py-2"
+            >
+              <h1 className="text-[24px] md:text-[30px] font-extrabold text-text-primary leading-tight tracking-tight truncate">
+                {greetingText}, <span className="text-text-secondary">{displayName}</span>
               </h1>
-              <p 
-                onClick={handleNextQuote}
-                className="text-[13px] font-medium text-white/60 mt-1.5 cursor-pointer select-none hover:text-white transition-colors"
-                title="Click to change quote"
-              >
-                 "{todaysQuote}"
-              </p>
-            </div>
-            
-            <div className="pt-4 md:pt-5">
-              <ProfileButton />
-            </div>
+            </LiquidGlassSurface>
+
+            <p
+              onClick={handleNextQuote}
+              className="text-[13px] font-medium text-text-secondary mt-2.5 cursor-pointer select-none hover:text-text-primary transition-colors"
+              title="Click to change quote"
+            >
+              "{todaysQuote}"
+            </p>
+          </div>
+
+          <div className="pt-4 md:pt-5 flex-shrink-0">
+            <ProfileButton />
+          </div>
         </div>
       </div>
 
       {/* ── Fake Search Bar ────────────────────────────────────────────── */}
-      <div className="px-4 md:px-8">
+      <div className="relative z-10 px-4 md:px-8">
         <button
           onClick={() => navigate('/search')}
           className="w-full flex items-center gap-3 px-5 py-3.5 rounded-[10px] bg-white/[0.03] border border-white/5 hover:bg-white/[0.06] transition-all duration-300 btn-press text-left shadow-sm group"
@@ -253,6 +296,7 @@ export function Home() {
           </span>
         </button>
       </div>
+      </div>
 
       {/* Category Pills removed as per user request */}
 
@@ -262,14 +306,13 @@ export function Home() {
             
             {/* 1. Hero Featured Card */}
             <div className="flex flex-col gap-2.5 flex-shrink-0">
-              <span className="text-[12px] font-normal pl-0.5" style={{ color: 'var(--card-label)' }}>Featured Mix</span>
+              <span className="text-[12px] font-medium pl-0.5" style={{ color: 'var(--card-label)' }}>Featured Mix</span>
               <button
-                className="relative overflow-hidden text-left btn-press group/hero"
+                className="relative overflow-hidden text-left btn-press group/hero border border-[var(--card-panel-border)]"
                 style={{ width: '200px', height: '270px', borderRadius: '14px', boxShadow: 'var(--card-shadow)' }}
                 onClick={handlePlayFeaturedMix}
                 aria-label="Play featured mix"
               >
-                {/* Full Image Background */}
                 <div className="absolute inset-0 w-full h-full" style={{ borderRadius: '14px', overflow: 'hidden' }}>
                   <img
                     src={heroThumbnail}
@@ -278,16 +321,15 @@ export function Home() {
                   />
                 </div>
                 
-                {/* ♪ Audixel branding top-right */}
-                <div className="absolute top-3 right-3 z-10">
-                  <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ Audixel</span>
+                <div className="absolute top-3 right-3 z-10 pointer-events-none">
+                  <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] tracking-tight">♪ Audixel</span>
                 </div>
                 
                 <div
-                  className="absolute bottom-0 left-0 right-0 p-3.5 backdrop-blur-2xl"
+                  className="absolute bottom-0 left-0 right-0 h-[76px] px-3.5 py-2.5 flex flex-col justify-center backdrop-blur-2xl"
                   style={{ background: 'var(--card-panel-bg)', borderRadius: '0 0 14px 14px', borderTop: '1px solid var(--card-panel-border)' }}
                 >
-                  <h2 className="text-[15px] font-bold leading-tight truncate" style={{ color: 'var(--card-panel-title)' }}>
+                  <h2 className="text-[14px] font-bold leading-tight truncate" style={{ color: 'var(--card-panel-title)' }}>
                     {heroTitle}
                   </h2>
                   <p className="text-[11px] font-normal line-clamp-2 leading-snug mt-1" style={{ color: 'var(--card-panel-subtitle)' }}>
@@ -295,10 +337,9 @@ export function Home() {
                   </p>
                 </div>
                 
-                {/* Hover Play Overlay */}
                 <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/hero:opacity-100 transition-opacity duration-300 flex items-center justify-center" style={{ borderRadius: '14px' }}>
-                  <div className="w-14 h-14 rounded-full bg-white/25 backdrop-blur-md border border-white/40 text-white flex items-center justify-center shadow-lg transform translate-y-2 group-hover/hero:translate-y-0 transition-all duration-300">
-                    <Play className="h-6 w-6 fill-current ml-0.5" />
+                  <div className="w-12 h-12 rounded-full bg-accent text-white flex items-center justify-center shadow-lg transform translate-y-2 group-hover/hero:translate-y-0 transition-all duration-300">
+                    <Play className="h-5 w-5 fill-current ml-0.5" />
                   </div>
                 </div>
               </button>
@@ -307,9 +348,9 @@ export function Home() {
             {/* 2. Top Listening Card */}
             {hasTopListening && (
               <div className="flex flex-col gap-2.5 flex-shrink-0">
-                <span className="text-[12px] font-normal pl-0.5" style={{ color: 'var(--card-label)' }}>Made for You</span>
+                <span className="text-[12px] font-medium pl-0.5" style={{ color: 'var(--card-label)' }}>Made for You</span>
                 <button
-                  className="relative overflow-hidden text-left btn-press group/hero"
+                  className="relative overflow-hidden text-left btn-press group/hero border border-[var(--card-panel-border)]"
                   style={{ width: '200px', height: '270px', borderRadius: '14px', boxShadow: 'var(--card-shadow)' }}
                   onClick={() => {
                     usePlayerStore.getState().playContext('playlist', null, topListening.map((t: any) => ({
@@ -329,19 +370,19 @@ export function Home() {
                       className="w-full h-full object-cover transition-transform duration-700 group-hover/hero:scale-105"
                     />
                   </div>
-                  <div className="absolute top-3 right-3 z-10">
-                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ Audixel</span>
+                  <div className="absolute top-3 right-3 z-10 pointer-events-none">
+                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] tracking-tight">♪ Audixel</span>
                   </div>
                   <div
-                    className="absolute bottom-0 left-0 right-0 p-3.5 backdrop-blur-2xl"
+                    className="absolute bottom-0 left-0 right-0 h-[76px] px-3.5 py-2.5 flex flex-col justify-center backdrop-blur-2xl"
                     style={{ background: 'var(--card-panel-bg)', borderRadius: '0 0 14px 14px', borderTop: '1px solid var(--card-panel-border)' }}
                   >
-                    <h2 className="text-[15px] font-bold leading-tight truncate" style={{ color: 'var(--card-panel-title)' }}>Top Listening</h2>
+                    <h2 className="text-[14px] font-bold leading-tight truncate" style={{ color: 'var(--card-panel-title)' }}>Top Listening</h2>
                     <p className="text-[11px] font-normal line-clamp-2 leading-snug mt-1" style={{ color: 'var(--card-panel-subtitle)' }}>Your most played tracks</p>
                   </div>
                   <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/hero:opacity-100 transition-opacity duration-300 flex items-center justify-center" style={{ borderRadius: '14px' }}>
-                    <div className="w-14 h-14 rounded-full bg-white/25 backdrop-blur-md border border-white/40 text-white flex items-center justify-center shadow-lg transform translate-y-2 group-hover/hero:translate-y-0 transition-all duration-300">
-                      <Play className="h-6 w-6 fill-current ml-0.5" />
+                    <div className="w-12 h-12 rounded-full bg-accent text-white flex items-center justify-center shadow-lg transform translate-y-2 group-hover/hero:translate-y-0 transition-all duration-300">
+                      <Play className="h-5 w-5 fill-current ml-0.5" />
                     </div>
                   </div>
                 </button>
@@ -351,11 +392,11 @@ export function Home() {
             {/* 3. Smart Radio / Recommended */}
             {!topLoading && topListening.length > 0 && (
               <div className="flex flex-col gap-2.5 flex-shrink-0">
-                <span className="text-[12px] font-normal pl-0.5 flex items-center gap-1" style={{ color: 'var(--card-label)' }}>
-                  <Sparkles className="h-3 w-3" /> Recommended
+                <span className="text-[12px] font-medium pl-0.5 flex items-center gap-1" style={{ color: 'var(--card-label)' }}>
+                  <Sparkles className="h-3 w-3 text-accent" /> Recommended
                 </span>
                 <button
-                  className="relative overflow-hidden text-left btn-press group/hero"
+                  className="relative overflow-hidden text-left btn-press group/hero border border-[var(--card-panel-border)]"
                   style={{ width: '200px', height: '270px', borderRadius: '14px', boxShadow: 'var(--card-shadow)' }}
                   onClick={handlePlaySupermix}
                   disabled={isGeneratingMix}
@@ -363,29 +404,29 @@ export function Home() {
                 >
                   <div className="absolute inset-0 w-full h-full" style={{ borderRadius: '14px', overflow: 'hidden' }}>
                     <img
-                      src={getProxyImageUrl(topListening[0].thumbnail_url)}
+                      src={getProxyImageUrl(topListening[1]?.thumbnail_url || topListening[0].thumbnail_url)}
                       alt=""
                       className="w-full h-full object-cover transition-transform duration-700 group-hover/hero:scale-105"
                     />
                   </div>
-                  <div className="absolute top-3 right-3 z-10">
-                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ Audixel</span>
+                  <div className="absolute top-3 right-3 z-10 pointer-events-none">
+                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] tracking-tight">♪ Audixel</span>
                   </div>
                   <div
-                    className="absolute bottom-0 left-0 right-0 p-3.5 backdrop-blur-2xl"
+                    className="absolute bottom-0 left-0 right-0 h-[76px] px-3.5 py-2.5 flex flex-col justify-center backdrop-blur-2xl"
                     style={{ background: 'var(--card-panel-bg)', borderRadius: '0 0 14px 14px', borderTop: '1px solid var(--card-panel-border)' }}
                   >
-                    <h2 className="text-[15px] font-bold leading-tight truncate" style={{ color: 'var(--card-panel-title)' }}>Smart Radio</h2>
+                    <h2 className="text-[14px] font-bold leading-tight truncate" style={{ color: 'var(--card-panel-title)' }}>Smart Radio</h2>
                     <p className="text-[11px] font-normal line-clamp-2 leading-snug mt-1" style={{ color: 'var(--card-panel-subtitle)' }}>
                       {isGeneratingMix ? 'Generating your mix...' : `Based on ${topListening[0].title}`}
                     </p>
                   </div>
                   <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/hero:opacity-100 transition-opacity duration-300 flex items-center justify-center" style={{ borderRadius: '14px' }}>
-                    <div className="w-14 h-14 rounded-full bg-white/25 backdrop-blur-md border border-white/40 text-white flex items-center justify-center shadow-lg transform translate-y-2 group-hover/hero:translate-y-0 transition-all duration-300">
+                    <div className="w-12 h-12 rounded-full bg-accent text-white flex items-center justify-center shadow-lg transform translate-y-2 group-hover/hero:translate-y-0 transition-all duration-300">
                       {isGeneratingMix ? (
-                        <Disc3 className="h-6 w-6 animate-spin-slow text-accent" />
+                        <Disc3 className="h-5 w-5 animate-spin-slow" />
                       ) : (
-                        <Play className="h-6 w-6 fill-current ml-0.5" />
+                        <Play className="h-5 w-5 fill-current ml-0.5" />
                       )}
                     </div>
                   </div>
@@ -396,12 +437,15 @@ export function Home() {
             {/* 4. User Playlists */}
             {userPlaylists.map((playlist: any) => (
               <div key={playlist.id} className="flex flex-col gap-2.5 flex-shrink-0">
-                <span className="text-[12px] font-normal pl-0.5" style={{ color: 'var(--card-label)' }}>Playlist</span>
+                <span className="text-[12px] font-medium pl-0.5" style={{ color: 'var(--card-label)' }}>Playlist</span>
                 <button
-                  className="relative overflow-hidden text-left btn-press group/hero"
+                  className="relative overflow-hidden text-left btn-press group/hero border border-[var(--card-panel-border)]"
                   style={{ width: '200px', height: '270px', borderRadius: '14px', boxShadow: 'var(--card-shadow)' }}
                   onClick={() => {
-                    if (!playlist.songs?.length) return
+                    if (!playlist.songs?.length) {
+                      navigate('/playlists')
+                      return
+                    }
                     usePlayerStore.getState().playContext('playlist', null, playlist.songs.map((t: any) => ({
                       video_id: t.video_id,
                       title: t.title,
@@ -420,28 +464,30 @@ export function Home() {
                         className="w-full h-full object-cover transition-transform duration-700 group-hover/hero:scale-105"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center" style={{ background: 'var(--card-empty-bg)' }}>
+                      <div className="w-full h-full flex items-center justify-center pb-14" style={{ background: 'var(--card-empty-bg)' }}>
                         <ListMusic className="h-10 w-10" style={{ color: 'var(--card-empty-icon)' }} />
                       </div>
                     )}
                   </div>
-                  <div className="absolute top-3 right-3 z-10">
-                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] tracking-tight">♪ Audixel</span>
+                  <div className="absolute top-3 right-3 z-10 pointer-events-none">
+                    <span className="text-[10px] font-semibold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] tracking-tight">♪ Audixel</span>
                   </div>
                   <div
-                    className="absolute bottom-0 left-0 right-0 p-3.5 backdrop-blur-2xl"
+                    className="absolute bottom-0 left-0 right-0 h-[76px] px-3.5 py-2.5 flex flex-col justify-center backdrop-blur-2xl"
                     style={{ background: 'var(--card-panel-bg)', borderRadius: '0 0 14px 14px', borderTop: '1px solid var(--card-panel-border)' }}
                   >
-                    <h2 className="text-[15px] font-bold leading-tight truncate" style={{ color: 'var(--card-panel-title)' }}>{playlist.title}</h2>
+                    <h2 className="text-[14px] font-bold leading-tight truncate" style={{ color: 'var(--card-panel-title)' }}>{playlist.title}</h2>
                     <p className="text-[11px] font-normal line-clamp-2 leading-snug mt-1" style={{ color: 'var(--card-panel-subtitle)' }}>
                       {playlist.songs?.length || 0} track{playlist.songs?.length !== 1 ? 's' : ''}
                     </p>
                   </div>
-                  <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/hero:opacity-100 transition-opacity duration-300 flex items-center justify-center" style={{ borderRadius: '14px' }}>
-                    <div className="w-14 h-14 rounded-full bg-white/25 backdrop-blur-md border border-white/40 text-white flex items-center justify-center shadow-lg transform translate-y-2 group-hover/hero:translate-y-0 transition-all duration-300">
-                      <Play className="h-6 w-6 fill-current ml-0.5" />
+                  {playlist.songs?.length > 0 && (
+                    <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/hero:opacity-100 transition-opacity duration-300 flex items-center justify-center" style={{ borderRadius: '14px' }}>
+                      <div className="w-12 h-12 rounded-full bg-accent text-white flex items-center justify-center shadow-lg transform translate-y-2 group-hover/hero:translate-y-0 transition-all duration-300">
+                        <Play className="h-5 w-5 fill-current ml-0.5" />
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </button>
               </div>
             ))}
@@ -488,6 +534,15 @@ export function Home() {
                     thumbnail_url: item.thumbnail_url,
                     duration: item.duration,
                   })}
+                  onContextMenu={(e) =>
+                    useSongContextMenuStore.getState().openMenu(e, {
+                      video_id: item.video_id,
+                      title: item.title,
+                      channel: item.channel,
+                      thumbnail_url: item.thumbnail_url,
+                      duration: item.duration,
+                    })
+                  }
                 >
                   {/* Card image */}
                   <div
@@ -623,14 +678,14 @@ export function Home() {
               <Tip icon={<Download className="h-3.5 w-3.5 text-accent" />} text="Download MP3 / M4A / FLAC" />
               <Tip icon={<Heart className="h-3.5 w-3.5 text-accent" />} text="Save Favorites &amp; Playlists" />
             </div>
-            <button
-              className="flex items-center gap-2 px-6 py-3 rounded-pill text-sm font-bold btn-press"
-              style={{ background: '#FF2D55', color: '#FFFFFF' }}
+            <LiquidGlassButton
+              refraction={20}
+              className="px-6 py-3 text-sm font-bold text-text-primary"
               onClick={() => navigate('/search')}
             >
-              <Sparkles className="h-4 w-4" />
+              <Sparkles className="h-4 w-4 text-accent" />
               Explore Music
-          </button>
+            </LiquidGlassButton>
         </section>
       )}
     </div>
@@ -640,11 +695,13 @@ export function Home() {
 /** Matches mobile SongRow list item design */
 function SongRow({ track, isCurrent, onPress }: { track: any; isCurrent: boolean; onPress: () => void }) {
   const isPlaying = usePlayerStore(s => s.isPlaying)
+  const openContextMenu = useSongContextMenuStore(s => s.openMenu)
 
   return (
     <button
       className={`song-row flex items-center gap-4 w-full text-left p-2 rounded-xl transition-all duration-300 group/row btn-press ${isCurrent ? 'bg-white/[0.06]' : 'hover:bg-white/[0.04]'}`}
       onClick={onPress}
+      onContextMenu={(e) => openContextMenu(e, track)}
     >
       {/* Thumbnail */}
       <div

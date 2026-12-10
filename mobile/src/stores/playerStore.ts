@@ -15,6 +15,7 @@ import { useAudioPlayer, AudioPlayer, useAudioPlayerStatus } from 'expo-audio'
 import { getProxyStreamUrl, playerApi } from '../api/player'
 import { getCachedAudioUri, cacheAudioFile } from '../utils/audioCache'
 import { extractArtworkColor } from '../utils/artworkColor'
+import { resolveAudioSource } from '../utils/youtubeClient'
 
 export type RepeatMode = 'none' | 'one' | 'all'
 export type TrackStatus = 'loading' | 'ready' | 'error'
@@ -47,7 +48,7 @@ interface PlayerState {
   playTrack: (song: Omit<Track, 'tempId' | 'audioUrl'>) => Promise<void>
   addToQueue: (song: Omit<Track, 'tempId' | 'audioUrl'>) => Promise<void>
   insertNext: (song: Omit<Track, 'tempId' | 'audioUrl'>) => Promise<void>
-  jumpToIndex: (i: number) => Promise<void>
+  jumpToIndex: (i: number, forceReload?: boolean) => Promise<void>
   playNext: () => void
   playPrev: () => void
   togglePlayPause: () => void
@@ -84,6 +85,37 @@ function makeTrack(song: Omit<Track, 'tempId' | 'audioUrl'>): Track {
   }
 }
 
+async function getPlayableSource(videoId: string) {
+  console.log(`[PLAYER] Resolving playable source for ${videoId}`)
+  try {
+    const cachedUri = await getCachedAudioUri(videoId)
+    if (cachedUri) {
+      console.log(`[PLAYER] Playing from local cache: ${videoId}`)
+      return { uri: cachedUri }
+    }
+
+    const resolved = await resolveAudioSource(videoId)
+    // If HLS manifest (.m3u8), stream directly in ExoPlayer without .m4a file caching
+    if (resolved.isHls) {
+      console.log(`[PLAYER] Playing HLS stream: ${videoId}`)
+      return { uri: resolved.uri, headers: resolved.headers }
+    }
+
+    // Download to local .m4a cache first so ExoPlayer plays a local file:// URI
+    const localUri = await cacheAudioFile(videoId, resolved.uri, resolved.headers)
+    if (localUri) {
+      console.log(`[PLAYER] Downloaded & playing local file: ${videoId}`)
+      return { uri: localUri }
+    }
+
+    console.log(`[PLAYER] Streaming direct URL: ${videoId}`)
+    return { uri: resolved.uri, headers: resolved.headers }
+  } catch (err) {
+    console.warn(`[PLAYER] getPlayableSource failed for ${videoId}:`, (err as Error)?.message || String(err))
+    throw err
+  }
+}
+
 export const usePlayerStore = create<PlayerState>()(
   persist(
     (set, get) => ({
@@ -107,9 +139,9 @@ export const usePlayerStore = create<PlayerState>()(
         if (repeat === 'one' && currentIndex >= 0) {
           const track = queue[currentIndex]
           if (track && _playerRef) {
-            const cachedUri = await getCachedAudioUri(track.video_id)
+            const source = await getPlayableSource(track.video_id)
             set({ currentTime: 0, isPlaying: true })
-            _playerRef.replace({ uri: cachedUri || track.audioUrl })
+            _playerRef.replace(source)
             _playerRef.play()
           }
           return
@@ -132,27 +164,15 @@ export const usePlayerStore = create<PlayerState>()(
 
 
       playTrack: async (song) => {
-        const freshAudioUrl = getProxyStreamUrl(song.video_id)
         const existing = get().queue.findIndex((t) => t.video_id === song.video_id)
         if (existing >= 0) {
-          set((s) => {
-            const newQueue = [...s.queue]
-            newQueue[existing] = { ...newQueue[existing], audioUrl: freshAudioUrl }
-            return { queue: newQueue }
-          })
           await get().jumpToIndex(existing, true)
           return
         }
         const track = makeTrack(song)
-        const cachedUri = await getCachedAudioUri(song.video_id)
-
         set((s) => ({ queue: [...s.queue, track], currentIndex: s.queue.length, currentTime: 0, isPlaying: true }))
-        if (_playerRef) {
-          _playerRef.replace({ uri: cachedUri || track.audioUrl })
-          _playerRef.play()
-        }
 
-        // Extract artwork color and update palette on the track (background)
+        // Extract artwork color in background
         extractArtworkColor(song.thumbnail_url).then((palette) => {
           set((s) => {
             const idx = s.queue.findIndex((t) => t.video_id === song.video_id)
@@ -163,8 +183,6 @@ export const usePlayerStore = create<PlayerState>()(
           })
         }).catch(() => {})
 
-        // Cache the audio file in the background
-        cacheAudioFile(song.video_id, track.audioUrl).catch(console.warn)
         // Record history in background
         playerApi.startPlay({
           video_id: song.video_id,
@@ -173,30 +191,43 @@ export const usePlayerStore = create<PlayerState>()(
           thumbnail_url: song.thumbnail_url,
           duration: song.duration,
         }).catch(console.warn)
+
+        try {
+          const source = await getPlayableSource(song.video_id)
+          if (_playerRef) {
+            _playerRef.replace(source)
+            _playerRef.play()
+          }
+        } catch (err) {
+          console.warn(`[PLAYER] playTrack failed for ${song.video_id}:`, (err as Error)?.message || String(err))
+          set({ isPlaying: false })
+        }
       },
 
       addToQueue: async (song) => {
         const track = makeTrack(song)
         if (get().currentIndex < 0) {
-          const cachedUri = await getCachedAudioUri(song.video_id)
           set((s) => ({ queue: [...s.queue, track], currentIndex: 0, isPlaying: true }))
+          const source = await getPlayableSource(song.video_id)
           if (_playerRef) {
-            _playerRef.replace({ uri: cachedUri || track.audioUrl })
+            _playerRef.replace(source)
             _playerRef.play()
           }
         } else {
           set((s) => ({ queue: [...s.queue, track] }))
-          cacheAudioFile(song.video_id, track.audioUrl).catch(console.warn)
+          resolveAudioSource(song.video_id)
+            .then((src) => cacheAudioFile(song.video_id, src.uri, src.headers))
+            .catch(console.warn)
         }
       },
 
       insertNext: async (song) => {
         const track = makeTrack(song)
         if (get().queue.length === 0) {
-          const cachedUri = await getCachedAudioUri(song.video_id)
           set(() => ({ queue: [track], currentIndex: 0, isPlaying: true, currentTime: 0 }))
+          const source = await getPlayableSource(song.video_id)
           if (_playerRef) {
-            _playerRef.replace({ uri: cachedUri || track.audioUrl })
+            _playerRef.replace(source)
             _playerRef.play()
           }
         } else {
@@ -206,7 +237,9 @@ export const usePlayerStore = create<PlayerState>()(
             queue.splice(targetIndex, 0, track)
             return { queue }
           })
-          cacheAudioFile(song.video_id, track.audioUrl).catch(console.warn)
+          resolveAudioSource(song.video_id)
+            .then((src) => cacheAudioFile(song.video_id, src.uri, src.headers))
+            .catch(console.warn)
         }
       },
 
@@ -215,15 +248,23 @@ export const usePlayerStore = create<PlayerState>()(
         const track = queue[i]
         if (!track) return
         if (i === currentIndex && !forceReload) {
-          if (_playerRef?.playing === false) _playerRef.play()
+          if (_playerRef?.playing === false) {
+            set({ isPlaying: true })
+            _playerRef.play()
+          }
           return
         }
-        const freshAudioUrl = getProxyStreamUrl(track.video_id)
-        const cachedUri = await getCachedAudioUri(track.video_id)
         set({ currentIndex: i, currentTime: 0, isPlaying: true })
-        if (_playerRef) {
-          _playerRef.replace({ uri: cachedUri || freshAudioUrl || track.audioUrl })
-          _playerRef.play()
+        try {
+          const source = await getPlayableSource(track.video_id)
+          if (get().currentIndex !== i) return // user switched tracks while loading
+          if (_playerRef) {
+            _playerRef.replace(source)
+            _playerRef.play()
+          }
+        } catch (err) {
+          console.warn('[PLAYER] jumpToIndex failed:', (err as Error)?.message)
+          set({ isPlaying: false })
         }
       },
 
@@ -233,9 +274,9 @@ export const usePlayerStore = create<PlayerState>()(
         if (repeat === 'one' && currentIndex >= 0) {
           const track = queue[currentIndex]
           if (track && _playerRef) {
-            const cachedUri = await getCachedAudioUri(track.video_id)
+            const source = await getPlayableSource(track.video_id)
             set({ currentTime: 0, isPlaying: true })
-            _playerRef.replace({ uri: cachedUri || track.audioUrl })
+            _playerRef.replace(source)
             _playerRef.play()
           }
           return
@@ -266,10 +307,12 @@ export const usePlayerStore = create<PlayerState>()(
         const { isPlaying, queue, currentIndex } = get()
         const track = queue[currentIndex]
         if (!track) return
-        if (isPlaying) {
-          _playerRef?.pause()
-        } else {
+        const nextPlaying = !isPlaying
+        set({ isPlaying: nextPlaying })
+        if (nextPlaying) {
           _playerRef?.play()
+        } else {
+          _playerRef?.pause()
         }
       },
 

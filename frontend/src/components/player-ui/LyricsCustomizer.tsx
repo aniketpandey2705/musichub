@@ -1,7 +1,9 @@
 import { memo, useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { SlidersHorizontal } from 'lucide-react'
+import { useThemeStore } from '@/stores/themeStore'
 import type { LyricsCustomizerProps } from './types'
-import type { LyricsArrangement } from '../experience/types'
+import type { LyricsArrangement, ExperienceVisualMode } from '../experience/types'
 
 const PRESET_COLORS = [
   '#ffffff',
@@ -14,19 +16,22 @@ const PRESET_COLORS = [
 ]
 
 /**
- * Retractable Lyrics Customizer
- * Unobtrusive pill button that expands into a clean, dark-glass card for
- * selecting arrangement, text color, and timing sync without any decorative SVG clutter.
+ * Clean, proportional settings popover for Experience & Aura modes.
+ * Uses crisp typography and segmented controls without decorative icons.
  */
 export const LyricsCustomizer = memo(function LyricsCustomizer({
+  lyricsMode = 'experience',
   lyricsArrangement,
   onArrangementChange,
   textColor,
   onTextColorChange,
   lyricsOffset,
   onLyricsOffsetChange,
+  experienceVisualMode = 'streak',
+  onVisualModeChange,
   primaryColor,
 }: LyricsCustomizerProps) {
+  const isLight = useThemeStore((s) => s.theme === 'light')
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -36,132 +41,202 @@ export const LyricsCustomizer = memo(function LyricsCustomizer({
         setIsOpen(false)
       }
     }
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false)
+    }
     if (isOpen) {
       document.addEventListener('mousedown', handleClickOutside)
+      document.addEventListener('keydown', handleEscape)
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleEscape)
     }
   }, [isOpen])
 
-  const arrangementLabel =
-    lyricsArrangement === 'chatbox'
-      ? 'Chatbox'
-      : lyricsArrangement === 'single' || lyricsArrangement === 'words'
-        ? 'Words'
-        : 'Random'
+  const trackCls = isLight
+    ? 'bg-neutral-100 border-neutral-200/80'
+    : 'bg-white/[0.06] border-white/[0.06]'
+
+  const labelCls = `text-[10px] font-semibold tracking-wider uppercase ${
+    isLight ? 'text-neutral-500' : 'text-white/40'
+  }`
 
   return (
     <div className="relative" ref={menuRef}>
       <button
         type="button"
-        onClick={() => setIsOpen(prev => !prev)}
+        onClick={() => setIsOpen((prev) => !prev)}
         className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all select-none ${
           isOpen
-            ? 'bg-white/20 text-white'
-            : 'bg-white/[0.06] hover:bg-white/[0.12] text-white/80 hover:text-white border border-white/10'
+            ? isLight
+              ? 'bg-black/10 text-[#1C1C1E]'
+              : 'bg-white/20 text-white'
+            : isLight
+              ? 'hover:bg-black/5 text-[#1C1C1E]/75 hover:text-[#1C1C1E]'
+              : 'hover:bg-white/10 text-white/75 hover:text-white'
         }`}
-        title="Lyrics Settings"
+        title="Customize Visuals & Lyrics"
         aria-expanded={isOpen}
       >
-        <span 
-          className="w-2 h-2 rounded-full border border-white/40 shrink-0"
+        <span
+          className={`w-2 h-2 rounded-full border shrink-0 ${isLight ? 'border-neutral-400' : 'border-white/40'}`}
           style={{ backgroundColor: textColor }}
         />
-        <span>{arrangementLabel}</span>
-        <span className="text-[10px] text-white/40 ml-0.5 leading-none">
-          {isOpen ? '▴' : '▾'}
-        </span>
+        <SlidersHorizontal className="w-3.5 h-3.5" />
       </button>
 
-      {/* Retractable Settings Card */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 8, scale: 0.96 }}
+            initial={{ opacity: 0, y: 8, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.96 }}
-            transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="absolute top-full mt-2.5 right-0 w-64 p-3 rounded-2xl bg-[#121214]/95 backdrop-blur-2xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)] z-50 flex flex-col gap-3 select-none text-white"
+            exit={{ opacity: 0, y: 8, scale: 0.97 }}
+            transition={{ duration: 0.15, ease: 'easeOut' }}
+            className={`absolute top-full mt-2.5 right-0 w-[268px] p-3.5 rounded-xl backdrop-blur-2xl border z-50 flex flex-col gap-3 select-none ${
+              isLight
+                ? 'bg-white/95 border-neutral-200 shadow-[0_20px_50px_rgba(0,0,0,0.14)] text-neutral-900'
+                : 'bg-[#121215]/95 border-white/[0.09] shadow-[0_20px_50px_rgba(0,0,0,0.8)] text-white'
+            }`}
           >
-            {/* 1. Arrangement */}
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-semibold text-white/40 tracking-wider uppercase">Arrangement</span>
-              <div className="grid grid-cols-3 gap-1 bg-white/[0.06] p-1 rounded-xl border border-white/5">
-                {[
-                  { id: 'random', label: 'Random' },
-                  { id: 'chatbox', label: 'Chatbox' },
-                  { id: 'single', label: 'Words' },
-                ].map((opt) => {
-                  const isSelected =
-                    opt.id === 'single'
-                      ? lyricsArrangement === 'single' || lyricsArrangement === 'words'
-                      : lyricsArrangement === opt.id
-
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => onArrangementChange(opt.id as LyricsArrangement)}
-                      className={`py-1 text-xs font-medium rounded-lg transition-all text-center ${
-                        isSelected
-                          ? 'bg-white/20 text-white font-semibold shadow-sm'
-                          : 'text-white/60 hover:text-white hover:bg-white/5'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  )
-                })}
+            {lyricsMode === 'aura' || lyricsMode === 'depth' ? (
+              <div
+                className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-[11px] font-medium ${trackCls} ${
+                  isLight ? 'text-neutral-700' : 'text-white/75'
+                }`}
+              >
+                <span>{lyricsMode === 'depth' ? 'Z-Axis Motion Blur' : 'Centered Stage'}</span>
+                <span className="text-[10px] uppercase tracking-wider opacity-55">
+                  {lyricsMode === 'depth' ? 'Art Glow' : 'Word Sync'}
+                </span>
               </div>
-            </div>
+            ) : (
+              <>
+                {onVisualModeChange && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className={labelCls}>Edge Visual</span>
+                    <div className={`grid grid-cols-2 gap-0.5 p-0.5 rounded-lg border ${trackCls}`}>
+                      {[
+                        { id: 'streak', label: 'Edge Line' },
+                        { id: 'aura', label: 'Sound Aura' },
+                      ].map((opt) => {
+                        const isSelected = experienceVisualMode === opt.id
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => onVisualModeChange(opt.id as ExperienceVisualMode)}
+                            className={`py-1.5 text-xs font-medium rounded-md transition-all text-center ${
+                              isSelected
+                                ? isLight
+                                  ? 'bg-white text-neutral-900 font-semibold shadow-sm'
+                                  : 'bg-white/18 text-white font-semibold shadow-sm'
+                                : isLight
+                                  ? 'text-neutral-600 hover:text-neutral-900'
+                                  : 'text-white/55 hover:text-white'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
 
-            {/* 2. Text Color */}
-            <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-1.5">
+                  <span className={labelCls}>Lyrics Layout</span>
+                  <div className={`grid grid-cols-3 gap-0.5 p-0.5 rounded-lg border ${trackCls}`}>
+                    {[
+                      { id: 'random', label: 'Random' },
+                      { id: 'chatbox', label: 'Chatbox' },
+                      { id: 'single', label: 'Words' },
+                    ].map((opt) => {
+                      const isSelected =
+                        opt.id === 'single'
+                          ? lyricsArrangement === 'single' || lyricsArrangement === 'words'
+                          : lyricsArrangement === opt.id
+
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => onArrangementChange(opt.id as LyricsArrangement)}
+                          className={`py-1.5 text-xs font-medium rounded-md transition-all text-center ${
+                            isSelected
+                              ? isLight
+                                ? 'bg-white text-neutral-900 font-semibold shadow-sm'
+                                : 'bg-white/18 text-white font-semibold shadow-sm'
+                              : isLight
+                                ? 'text-neutral-600 hover:text-neutral-900'
+                                : 'text-white/55 hover:text-white'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Text Color */}
+            <div className="flex flex-col gap-1.5 pt-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold text-white/40 tracking-wider uppercase">Text Color</span>
+                <span className={labelCls}>Text Color</span>
                 <button
                   type="button"
-                  onClick={() => onTextColorChange('#ffffff')}
-                  className="text-[10px] text-white/40 hover:text-white transition-colors"
+                  onClick={() => onTextColorChange(isLight ? '#1c1c1e' : '#ffffff')}
+                  className={`text-[10px] transition-colors ${
+                    isLight ? 'text-neutral-500 hover:text-neutral-900' : 'text-white/45 hover:text-white'
+                  }`}
                 >
                   Reset
                 </button>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1.5 flex-1">
-                  {PRESET_COLORS.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      onClick={() => onTextColorChange(color)}
-                      className={`w-5 h-5 rounded-full transition-transform hover:scale-110 ${
-                        textColor.toLowerCase() === color.toLowerCase()
-                          ? 'ring-2 ring-white ring-offset-1 ring-offset-black scale-105'
+              <div className="flex items-center justify-between gap-1.5">
+                {PRESET_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    onClick={() => onTextColorChange(color)}
+                    className={`w-[18px] h-[18px] rounded-full transition-transform hover:scale-110 ${
+                      textColor.toLowerCase() === color.toLowerCase()
+                        ? isLight
+                          ? 'ring-2 ring-neutral-800 ring-offset-1 ring-offset-white scale-110'
+                          : 'ring-2 ring-white ring-offset-1 ring-offset-[#121215] scale-110'
+                        : isLight
+                          ? 'border border-neutral-300'
                           : 'border border-white/20'
-                      }`}
-                      style={{ backgroundColor: color }}
-                    />
-                  ))}
-                  {primaryColor && (
-                    <button
-                      type="button"
-                      onClick={() => onTextColorChange(primaryColor)}
-                      className={`w-5 h-5 rounded-full transition-transform hover:scale-110 ${
-                        textColor.toLowerCase() === primaryColor.toLowerCase()
-                          ? 'ring-2 ring-white ring-offset-1 ring-offset-black scale-105'
+                    }`}
+                    style={{ backgroundColor: color }}
+                  />
+                ))}
+                {primaryColor && (
+                  <button
+                    type="button"
+                    onClick={() => onTextColorChange(primaryColor)}
+                    className={`w-[18px] h-[18px] rounded-full transition-transform hover:scale-110 ${
+                      textColor.toLowerCase() === primaryColor.toLowerCase()
+                        ? isLight
+                          ? 'ring-2 ring-neutral-800 ring-offset-1 ring-offset-white scale-110'
+                          : 'ring-2 ring-white ring-offset-1 ring-offset-[#121215] scale-110'
+                        : isLight
+                          ? 'border border-neutral-300'
                           : 'border border-white/20'
-                      }`}
-                      style={{ backgroundColor: primaryColor }}
-                      title="Theme Accent"
-                    />
-                  )}
-                </div>
-
-                {/* Clean Native Color Picker Trigger */}
-                <label 
-                  className="relative flex items-center justify-center w-5 h-5 rounded-full cursor-pointer overflow-hidden border border-white/30 hover:border-white transition-all shrink-0"
-                  title="Pick Custom Color"
+                    }`}
+                    style={{ backgroundColor: primaryColor }}
+                    title="Song Accent"
+                  />
+                )}
+                <label
+                  className={`relative flex items-center justify-center w-[18px] h-[18px] rounded-full cursor-pointer overflow-hidden border transition-all ${
+                    isLight
+                      ? 'border-neutral-300 hover:border-neutral-700'
+                      : 'border-white/30 hover:border-white'
+                  }`}
+                  title="Custom Color"
                 >
                   <input
                     type="color"
@@ -169,19 +244,27 @@ export const LyricsCustomizer = memo(function LyricsCustomizer({
                     onChange={(e) => onTextColorChange(e.target.value)}
                     className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
                   />
-                  <span className="text-[10px] font-bold text-white/70 leading-none">+</span>
+                  <span className="text-[10px] font-bold leading-none">+</span>
                 </label>
               </div>
             </div>
 
-            {/* 3. Subtitle Sync Offset */}
-            <div className="flex items-center justify-between pt-2 border-t border-white/10">
-              <span className="text-[10px] font-semibold text-white/40 tracking-wider uppercase">Sync Delay</span>
-              <div className="flex items-center gap-1 bg-white/[0.06] px-1.5 py-0.5 rounded-full border border-white/5">
+            {/* Sync Delay */}
+            <div
+              className={`flex items-center justify-between pt-2.5 border-t ${
+                isLight ? 'border-neutral-200' : 'border-white/[0.08]'
+              }`}
+            >
+              <span className={labelCls}>Sync Delay</span>
+              <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md border ${trackCls}`}>
                 <button
                   type="button"
-                  onClick={() => onLyricsOffsetChange(Math.max(-10, Math.round((lyricsOffset - 0.2) * 10) / 10))}
-                  className="w-5 h-5 flex items-center justify-center text-xs text-white/60 hover:text-white transition-colors"
+                  onClick={() =>
+                    onLyricsOffsetChange(Math.max(-10, Math.round((lyricsOffset - 0.2) * 10) / 10))
+                  }
+                  className={`w-5 h-5 flex items-center justify-center text-xs transition-colors ${
+                    isLight ? 'text-neutral-600 hover:text-neutral-900' : 'text-white/60 hover:text-white'
+                  }`}
                   title="Earlier (-0.2s)"
                 >
                   −
@@ -189,15 +272,23 @@ export const LyricsCustomizer = memo(function LyricsCustomizer({
                 <button
                   type="button"
                   onClick={() => onLyricsOffsetChange(0)}
-                  className="px-1 text-[11px] font-mono font-medium text-white/80 hover:text-white"
+                  className={`px-1 text-[11px] font-mono font-medium ${
+                    isLight ? 'text-neutral-800 hover:text-neutral-950' : 'text-white/85 hover:text-white'
+                  }`}
                   title="Click to reset (0.0s)"
                 >
-                  {lyricsOffset === 0 ? '0.0s' : `${lyricsOffset > 0 ? '+' : ''}${lyricsOffset.toFixed(1)}s`}
+                  {lyricsOffset === 0
+                    ? '0.0s'
+                    : `${lyricsOffset > 0 ? '+' : ''}${lyricsOffset.toFixed(1)}s`}
                 </button>
                 <button
                   type="button"
-                  onClick={() => onLyricsOffsetChange(Math.min(10, Math.round((lyricsOffset + 0.2) * 10) / 10))}
-                  className="w-5 h-5 flex items-center justify-center text-xs text-white/60 hover:text-white transition-colors"
+                  onClick={() =>
+                    onLyricsOffsetChange(Math.min(10, Math.round((lyricsOffset + 0.2) * 10) / 10))
+                  }
+                  className={`w-5 h-5 flex items-center justify-center text-xs transition-colors ${
+                    isLight ? 'text-neutral-600 hover:text-neutral-900' : 'text-white/60 hover:text-white'
+                  }`}
                   title="Later (+0.2s)"
                 >
                   +

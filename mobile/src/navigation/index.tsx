@@ -28,6 +28,7 @@ import { SplashScreen } from '../screens/SplashScreen'
 import { LoginScreen } from '../screens/LoginScreen'
 import { SignupScreen } from '../screens/SignupScreen'
 import { ForgotPasswordScreen } from '../screens/ForgotPasswordScreen'
+import { LegalScreen } from '../screens/LegalScreen'
 
 // Tab screens
 import { HomeScreen } from '../screens/HomeScreen'
@@ -38,6 +39,9 @@ import { SettingsScreen } from '../screens/SettingsScreen'
 import { LibraryScreen } from '../screens/LibraryScreen'
 import { FavoritesScreen } from '../screens/FavoritesScreen'
 import { DownloadsScreen } from '../screens/DownloadsScreen'
+import { HistoryScreen } from '../screens/HistoryScreen'
+import { TopArtistsScreen } from '../screens/TopArtistsScreen'
+import { MadeForYouScreen } from '../screens/MadeForYouScreen'
 import { PlaylistListScreen } from '../screens/PlaylistListScreen'
 import { PlaylistDetailScreen } from '../screens/PlaylistDetailScreen'
 import { StorageDataScreen } from '../screens/StorageDataScreen'
@@ -80,6 +84,7 @@ function AuthStack() {
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="Signup" component={SignupScreen} />
       <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+      <Stack.Screen name="Legal" component={LegalScreen} />
     </Stack.Navigator>
   )
 }
@@ -88,10 +93,13 @@ function AuthStack() {
 
 function LibraryStack() {
   return (
-    <Stack.Navigator screenOptions={darkScreenOptions}>
+    <Stack.Navigator screenOptions={{ ...darkScreenOptions, animation: 'slide_from_right' }}>
       <Stack.Screen name="Library" component={LibraryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Favorites" component={FavoritesScreen} options={{ title: 'Liked Songs' }} />
       <Stack.Screen name="Downloads" component={DownloadsScreen} options={{ title: 'Downloads' }} />
+      <Stack.Screen name="History" component={HistoryScreen} options={{ title: 'History' }} />
+      <Stack.Screen name="TopArtists" component={TopArtistsScreen} options={{ title: 'Your Top Artists' }} />
+      <Stack.Screen name="MadeForYou" component={MadeForYouScreen} options={{ title: 'Made for You' }} />
       <Stack.Screen name="PlaylistList" component={PlaylistListScreen} options={{ headerShown: false }} />
       <Stack.Screen
         name="PlaylistDetail"
@@ -109,10 +117,11 @@ function LibraryStack() {
 
 function SettingsStack() {
   return (
-    <Stack.Navigator screenOptions={darkScreenOptions}>
+    <Stack.Navigator screenOptions={{ ...darkScreenOptions, animation: 'slide_from_right' }}>
       <Stack.Screen name="Settings" component={SettingsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="StorageData" component={StorageDataScreen} options={{ title: 'Storage & Data' }} />
       <Stack.Screen name="PlaybackSettings" component={PlaybackSettingsScreen} options={{ title: 'Playback' }} />
+      <Stack.Screen name="Legal" component={LegalScreen} options={{ headerShown: false }} />
     </Stack.Navigator>
   )
 }
@@ -181,6 +190,7 @@ function TabNavigator() {
           ...darkScreenOptions,
           headerShown: false,
           tabBarShowLabel: false,
+          animation: 'shift',
           tabBarIcon: ({ focused }) => {
             const icons: Record<string, keyof typeof MaterialIcons.glyphMap> = {
               Home: 'home',
@@ -199,10 +209,10 @@ function TabNavigator() {
           },
           tabBarBackground: () => (
             <View
-              style={{
-                ...StyleSheet.absoluteFillObject,
-                backgroundColor: '#000000',
-              }}
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: '#000000' },
+              ]}
             />
           ),
           tabBarStyle: {
@@ -253,7 +263,7 @@ function AppNavigator() {
         component={FullPlayerScreen}
         options={{
           presentation: 'transparentModal',
-          animation: 'none',
+          animation: 'fade_from_bottom',
           contentStyle: { backgroundColor: 'transparent' },
         }}
       />

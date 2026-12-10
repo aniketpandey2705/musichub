@@ -1,14 +1,22 @@
 import { memo } from 'react'
+import { motion } from 'framer-motion'
 import { Mic2, Minimize2 } from 'lucide-react'
+import { useThemeStore } from '@/stores/themeStore'
 import type { FullPlayerHeaderProps } from './types'
 import { LyricsCustomizer } from './LyricsCustomizer'
 
+const MODE_OPTIONS: { id: 'experience' | 'aura' | 'depth' | 'classic'; label: string; title: string }[] = [
+  { id: 'experience', label: 'Experience', title: 'Experience Mode (Dynamic Layouts)' },
+  { id: 'aura', label: 'Aura', title: 'Aura Mode (Centered Lyrics + Sound Aura)' },
+  { id: 'depth', label: 'Depth', title: 'Depth Mode (Z-Axis Motion Blur + Art Glow)' },
+  { id: 'classic', label: 'Classic', title: 'Classic Synced Lyrics' },
+]
+
 /**
  * FullPlayerHeader
- * Top island control capsule for Immersive Mode:
- * - Mode toggle (Experience vs Classic)
- * - Retractable Lyrics Customizer (Style, Text Color, Timing Sync)
- * - Lyrics on/off toggle and fullscreen exit
+ * Split spatial layout for Immersive Mode:
+ * - Top-Center: Floating segmented mode switcher (Experience / Aura / Classic)
+ * - Top-Right: Contextual Customize studio + Lyrics toggle + Exit Fullscreen
  */
 export const FullPlayerHeader = memo(function FullPlayerHeader({
   showLyrics,
@@ -22,81 +30,111 @@ export const FullPlayerHeader = memo(function FullPlayerHeader({
   handleTextColorChange,
   lyricsOffset,
   handleLyricsOffsetChange,
+  experienceVisualMode,
+  handleVisualModeChange,
   primaryColor,
 }: FullPlayerHeaderProps) {
-  return (
-    <div className="flex items-center gap-2 p-1.5 rounded-full bg-black/60 border border-white/10 backdrop-blur-2xl shadow-2xl">
-      {showLyrics && (
-        <>
-          {/* Mode Switcher: Clean Minimalist Segmented Pill */}
-          <div className="flex items-center bg-white/[0.08] p-0.5 rounded-full border border-white/5">
-            <button
-              type="button"
-              onClick={() => setLyricsMode('experience')}
-              className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                lyricsMode === 'experience'
-                  ? 'bg-white/20 text-white shadow-sm font-semibold'
-                  : 'text-white/60 hover:text-white'
-              }`}
-              title="Experience Mode"
-            >
-              Experience
-            </button>
-            <button
-              type="button"
-              onClick={() => setLyricsMode('classic')}
-              className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                lyricsMode === 'classic'
-                  ? 'bg-white/20 text-white shadow-sm font-semibold'
-                  : 'text-white/60 hover:text-white'
-              }`}
-              title="Classic Mode"
-            >
-              Classic
-            </button>
-          </div>
+  const isLight = useThemeStore((s) => s.theme === 'light')
 
-          {/* Retractable Style & Settings Menu */}
-          {lyricsMode === 'experience' && (
+  const glassSurface = isLight
+    ? 'bg-white/75 border-black/10 shadow-[0_8px_32px_rgba(0,0,0,0.08)]'
+    : 'bg-black/45 border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.6)]'
+
+  return (
+    <div className="relative w-full flex items-center justify-end min-h-[40px]">
+      {/* Top-Center: Animated Mode Switcher */}
+      {showLyrics && (
+        <div
+          className={`pointer-events-auto absolute left-1/2 -translate-x-1/2 flex items-center p-1 rounded-full backdrop-blur-xl border ${glassSurface}`}
+        >
+          {MODE_OPTIONS.map((mode) => {
+            const isActive = lyricsMode === mode.id
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => setLyricsMode(mode.id)}
+                title={mode.title}
+                className={`relative px-3.5 py-1 rounded-full text-xs font-medium transition-colors z-10 ${
+                  isActive
+                    ? isLight
+                      ? 'text-[#1C1C1E] font-semibold'
+                      : 'text-white font-semibold'
+                    : isLight
+                      ? 'text-[#1C1C1E]/60 hover:text-[#1C1C1E]'
+                      : 'text-white/55 hover:text-white'
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="immersive-mode-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className={`absolute inset-0 rounded-full -z-10 ${
+                      isLight ? 'bg-black/10 shadow-sm' : 'bg-white/18 shadow-sm'
+                    }`}
+                  />
+                )}
+                {mode.label}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Top-Right: Studio Customizer & Window Actions */}
+      <div
+        className={`pointer-events-auto flex items-center gap-1 px-1.5 py-1 rounded-full backdrop-blur-xl border ${glassSurface}`}
+      >
+        {showLyrics && (lyricsMode === 'experience' || lyricsMode === 'aura' || lyricsMode === 'depth') && (
+          <>
             <LyricsCustomizer
+              lyricsMode={lyricsMode}
               lyricsArrangement={lyricsArrangement}
               onArrangementChange={handleArrangementChange}
               textColor={lyricsTextColor}
               onTextColorChange={handleTextColorChange}
               lyricsOffset={lyricsOffset}
               onLyricsOffsetChange={handleLyricsOffsetChange}
+              experienceVisualMode={experienceVisualMode}
+              onVisualModeChange={handleVisualModeChange}
               primaryColor={primaryColor}
             />
-          )}
+            <div className={`w-px h-4 mx-0.5 ${isLight ? 'bg-black/15' : 'bg-white/15'}`} />
+          </>
+        )}
 
-          {/* Subtle Hairline Divider */}
-          <div className="w-px h-4 bg-white/15 mx-0.5" />
-        </>
-      )}
+        <button
+          type="button"
+          onClick={toggleLyrics}
+          className={`flex items-center justify-center h-7 w-7 rounded-full transition-all ${
+            showLyrics
+              ? isLight
+                ? 'bg-black/10 text-[#1C1C1E]'
+                : 'bg-white/15 text-white'
+              : isLight
+                ? 'text-[#1C1C1E]/65 hover:text-[#1C1C1E] hover:bg-black/10'
+                : 'text-white/60 hover:text-white hover:bg-white/10'
+          }`}
+          title="Toggle Lyrics (L)"
+          aria-label="Toggle Lyrics"
+        >
+          <Mic2 className="h-3.5 w-3.5" />
+        </button>
 
-      {/* Lyrics Toggle Button */}
-      <button
-        onClick={toggleLyrics}
-        className={`flex items-center justify-center h-8 w-8 rounded-full transition-all ${
-          showLyrics 
-            ? 'bg-white/20 text-white' 
-            : 'text-white/60 hover:text-white hover:bg-white/10'
-        }`}
-        title="Toggle Lyrics (L)"
-        aria-label="Toggle Lyrics"
-      >
-        <Mic2 className="h-4 w-4" />
-      </button>
-
-      {/* Exit Fullscreen Button */}
-      <button
-        onClick={toggleFullscreen}
-        className="flex items-center justify-center h-8 w-8 rounded-full text-white/60 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
-        title="Exit Immersive Mode (E)"
-        aria-label="Exit Immersive Mode"
-      >
-        <Minimize2 className="h-4 w-4" />
-      </button>
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          className={`flex items-center justify-center h-7 w-7 rounded-full active:scale-95 transition-all ${
+            isLight
+              ? 'text-[#1C1C1E]/65 hover:text-[#1C1C1E] hover:bg-black/10'
+              : 'text-white/60 hover:text-white hover:bg-white/10'
+          }`}
+          title="Exit Immersive Mode (E)"
+          aria-label="Exit Immersive Mode"
+        >
+          <Minimize2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
     </div>
   )
 })

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "MusicHub",
-    "slug": "musichub-mobile",
+    "name": "Audixel",
+    "slug": "audixel-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -16,7 +16,16 @@
       "adaptiveIcon": {
         "backgroundColor": "#13100e",
         "foregroundImage": "./assets/icon.png"
-      }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.INTERNET"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -26,12 +35,21 @@
       "expo-font",
       "expo-audio",
       "expo-asset",
-      "expo-file-system"
+      "expo-file-system",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ],
     "extra": {
       "eas": {
-        "projectId": "musichub-mobile"
+        "projectId": "fe6681fa-ffe3-4c82-878f-53f135bf1303"
       }
-    }
+    },
+    "owner": "aniketpandey27s-team"
   }
 }

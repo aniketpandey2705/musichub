@@ -3,6 +3,8 @@ import { subscribeToPlaybackTime, playbackTimeRef } from '@/utils/usePlaybackTim
 import type { ProcessedLine, ScatterZone, WordTiming, ExperienceLyricsProps } from './types'
 import { generateWordPositions, generateRandomZone } from './lyricsUtils'
 import { SingleLyricsView } from './SingleLyricsView'
+import { CenterLyricsView } from './CenterLyricsView'
+import { DepthLyricsView } from './DepthLyricsView'
 import { ChatboxLyricsView } from './ChatboxLyricsView'
 import { ScatterLyricsView } from './ScatterLyricsView'
 
@@ -232,6 +234,34 @@ export const ExperienceLyrics = memo(function ExperienceLyrics({
         songColor={songColor}
         songSecondaryColor={songSecondaryColor}
         textColor={textColor}
+      />
+    )
+  }
+
+  if (arrangement === 'center') {
+    return (
+      <CenterLyricsView
+        processedLines={processedLines}
+        activeLineIdx={activeLineIdx}
+        activeWordIdx={activeWordIdx}
+        seek={seek}
+        textColor={textColor}
+        songColor={songColor}
+      />
+    )
+  }
+
+  if (arrangement === 'depth') {
+    return (
+      <DepthLyricsView
+        processedLines={processedLines}
+        activeLineIdx={activeLineIdx}
+        activeWordIdx={activeWordIdx}
+        lyricsOffset={lyricsOffset}
+        seek={seek}
+        textColor={textColor}
+        songColor={songColor}
+        songSecondaryColor={songSecondaryColor}
       />
     )
   }

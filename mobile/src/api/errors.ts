@@ -13,6 +13,8 @@ export const ERROR_CODES = {
   NETWORK_ERROR: 'NETWORK_ERROR',
   UNKNOWN_SOURCE_ERROR: 'UNKNOWN_SOURCE_ERROR',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
+  AUTH_EXPIRED: 'AUTH_EXPIRED',
+  SOURCE_PARSE_ERROR: 'SOURCE_PARSE_ERROR',
 } as const
 
 export type ApiErrorCode = keyof typeof ERROR_CODES
@@ -29,6 +31,8 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   NETWORK_ERROR: 'The network request failed. Check your connection and try again.',
   UNKNOWN_SOURCE_ERROR: 'The source returned an unexpected error. Try again shortly.',
   INTERNAL_ERROR: 'Something went wrong. Please try again.',
+  AUTH_EXPIRED: 'Session expired. Please sign in again.',
+  SOURCE_PARSE_ERROR: 'Failed to parse source response structure.',
 }
 
 export class AppError extends Error {
@@ -123,6 +127,18 @@ export const ERROR_UI: Record<ApiErrorCode, ErrorUi> = {
   INTERNAL_ERROR: {
     title: 'Something went wrong',
     message: ERROR_MESSAGES.INTERNAL_ERROR,
+    icon: 'error-outline',
+    action: 'retry',
+  },
+  AUTH_EXPIRED: {
+    title: 'Session expired',
+    message: ERROR_MESSAGES.AUTH_EXPIRED,
+    icon: 'lock',
+    action: 'sign-in',
+  },
+  SOURCE_PARSE_ERROR: {
+    title: "Couldn't load track",
+    message: ERROR_MESSAGES.SOURCE_PARSE_ERROR,
     icon: 'error-outline',
     action: 'retry',
   },

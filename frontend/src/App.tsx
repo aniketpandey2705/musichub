@@ -12,26 +12,40 @@ import { Auth } from '@/pages/Auth'
 import { Legal } from '@/pages/Legal'
 import { TopArtists } from '@/pages/TopArtists'
 import { MadeForYou } from '@/pages/MadeForYou'
+import { MiniWidget } from '@/pages/MiniWidget'
+import { Guide } from '@/pages/Guide'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { useAuthStore } from '@/stores/authStore'
 import { useThemeStore } from '@/stores/themeStore'
 import { useEffect } from 'react'
 
 export default function App() {
+  const isMiniWidget =
+    typeof window !== 'undefined' &&
+    (window.location.search.includes('miniWidget=1') ||
+      window.location.hash.includes('mini-widget'))
+
   const checkSession = useAuthStore(state => state.checkSession)
   const theme = useThemeStore(state => state.theme)
 
   useEffect(() => {
+    if (isMiniWidget) return
     checkSession()
-  }, [checkSession])
+  }, [checkSession, isMiniWidget])
 
   useEffect(() => {
+    if (isMiniWidget) return
     if (theme === 'light') {
       document.documentElement.setAttribute('data-theme', 'light')
     } else {
       document.documentElement.removeAttribute('data-theme')
     }
-  }, [theme])
+  }, [theme, isMiniWidget])
+
+  if (isMiniWidget) {
+    document.documentElement.classList.add('mini-widget-mode')
+    return <MiniWidget />
+  }
 
   return (
     <HashRouter>
@@ -41,6 +55,7 @@ export default function App() {
         <Route path="/legal"   element={<Legal />} />
         <Route path="/terms"   element={<Legal />} />
         <Route path="/privacy" element={<Legal />} />
+        <Route path="/mini-widget" element={<MiniWidget />} />
 
         <Route path="/*" element={
           <ProtectedRoute>
@@ -56,6 +71,7 @@ export default function App() {
                 <Route path="/settings"  element={<Settings />} />
                 <Route path="/top-artists" element={<TopArtists />} />
                 <Route path="/made-for-you" element={<MadeForYou />} />
+                <Route path="/guide"       element={<Guide />} />
                 {/* Legacy redirect - old "/" was search, now "/" is Home */}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

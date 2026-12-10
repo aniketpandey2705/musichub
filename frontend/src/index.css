@@ -93,6 +93,13 @@
     overflow: hidden;
   }
 
+  html.mini-widget-mode,
+  html.mini-widget-mode body,
+  html.mini-widget-mode #root {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+
   /* Glass Scrollbar */
   ::-webkit-scrollbar { width: 4px; height: 4px; }
   ::-webkit-scrollbar-track { background: transparent; }

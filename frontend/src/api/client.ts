@@ -47,13 +47,8 @@ export async function refreshAccessToken(): Promise<string | null> {
         return data.token
       }
       return null
-    } catch (err: any) {
-      const status = err?.response?.status
-      // Only log out if the server explicitly rejected the refresh token (401/400/403).
-      // Transient network errors / 5xx / timeouts must NOT kick the user out.
-      if (status === 401 || status === 400 || status === 403) {
-        window.dispatchEvent(new Event('auth:unauthorized'))
-      }
+    } catch {
+      // Never auto-logout on refresh failure; keep user signed in until explicit logout
       return null
     } finally {
       refreshPromise = null

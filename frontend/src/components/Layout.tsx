@@ -3,10 +3,12 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Disc3, Download, Heart, History, ListMusic, LogOut, Settings, Home, Search,
-  Radio, Mic2, Music2, Star, Grid, ExternalLink, ChevronDown
+  Radio, Mic2, Music2, Star, Grid, ExternalLink, ChevronDown, BookOpen
 } from 'lucide-react'
 import { DownloadQueue } from './DownloadQueue'
 import { DownloadModal } from './DownloadModal'
+import { SongContextMenu } from './SongContextMenu'
+import { OnboardingTour } from './OnboardingTour'
 import { Player } from './Player'
 import { Toasts } from './Toasts'
 import { ServiceStatusBanner } from './ServiceStatusBanner'
@@ -69,8 +71,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
   ).length
 
   const { user, logout } = useAuthStore()
+  const activeTrack = usePlayerStore((s) => s.activeTrack)
   const isFullPlayerOpen = usePlayerStore((s) => s.isFullPlayerOpen)
   const isQueueOpen = usePlayerStore((s) => s.isQueueOpen)
+  const showFullPlayerBlur = isFullPlayerOpen && !!activeTrack
 
   const { data: userPlaylists = [] } = useQuery({
     queryKey: ['playlists'],
@@ -94,14 +98,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* ── Main area: sidebar + content ─────────────────────────────────── */}
       <div 
-        className={`flex flex-1 min-h-0 bg-bg-base transition-[transform,opacity,border-radius,filter] duration-500 origin-top ease-[cubic-bezier(0.2,0.8,0.2,1)] ${isQueueOpen ? 'md:mr-[380px]' : ''}`}
+        className="flex flex-1 min-h-0 bg-bg-base transition-[transform,opacity,border-radius,filter] duration-500 origin-top ease-[cubic-bezier(0.2,0.8,0.2,1)]"
         style={{
-          transform: isFullPlayerOpen ? 'scale(0.92) translateY(2vh)' : 'scale(1) translateY(0)',
-          borderRadius: isFullPlayerOpen ? '32px' : '0px',
-          opacity: isFullPlayerOpen ? 0.3 : 1,
-          filter: isFullPlayerOpen ? 'blur(16px)' : 'blur(0px)',
-          pointerEvents: isFullPlayerOpen ? 'none' : 'auto',
-          boxShadow: isFullPlayerOpen ? 'var(--shadow-queue)' : 'none',
+          transform: showFullPlayerBlur ? 'scale(0.92) translateY(2vh)' : 'scale(1) translateY(0)',
+          borderRadius: showFullPlayerBlur ? '32px' : '0px',
+          opacity: showFullPlayerBlur ? 0.3 : 1,
+          filter: showFullPlayerBlur ? 'blur(16px)' : 'blur(0px)',
+          pointerEvents: showFullPlayerBlur ? 'none' : 'auto',
+          boxShadow: showFullPlayerBlur ? 'var(--shadow-queue)' : 'none',
         }}
       >
 
@@ -260,6 +264,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
               {/* Bottom Actions */}
               <div className="flex flex-col gap-0.5 pt-4 border-t border-white/[0.08]">
+                <NavLink
+                  to="/guide"
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${
+                      isActive ? 'bg-white/[0.08] text-white' : 'text-text-tertiary hover:bg-white/[0.04] hover:text-white'
+                    }`
+                  }
+                >
+                  <BookOpen className="h-[18px] w-[18px] text-accent" />
+                  <span className="text-[13px] font-medium">App Guide</span>
+                </NavLink>
                 <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press text-text-tertiary hover:text-white cursor-pointer" onClick={() => window.open('https://github.com/aniketpandey2705/musichub', '_blank')}>
                   <ExternalLink className="h-[18px] w-[18px]" />
                   <span className="text-[13px] font-medium">Open Web Version ↗</span>
@@ -275,13 +290,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg-base relative">
           
           <ServiceStatusBanner />
-          <div 
-            className="flex-1 min-h-0 relative flex flex-col"
-            style={{ 
-              maskImage: 'linear-gradient(to bottom, transparent, black 16px, black calc(100% - 96px), transparent calc(100% - 72px), transparent)',
-              WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 16px, black calc(100% - 96px), transparent calc(100% - 72px), transparent)'
-            }}
-          >
+          <div className="flex-1 min-h-0 relative flex flex-col">
             {children}
           </div>
         </main>
@@ -290,6 +299,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* ── Overlays & Player ─────────────────────────────────────────────── */}
       <DownloadQueue />
       <DownloadModal />
+      <SongContextMenu />
+      <OnboardingTour />
       <Player />
       <Toasts />
     </div>

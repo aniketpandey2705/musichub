@@ -25,5 +25,9 @@ export const searchApi = {
     apiClient
       .get<{ title: string; subtitle: string; tracks: any[] }>('/search/featured-mix')
       .then((r) => r.data),
+  recommend: (video_id: string, limit = 15) =>
+    apiClient
+      .get('/search/recommend', { params: { video_id, limit } })
+      .then((r) => r.data),
 }
 

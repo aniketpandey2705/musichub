@@ -11,6 +11,7 @@ import {
 } from '@/utils/format'
 import { EmptyState } from './EmptyState'
 import { usePlayerStore } from '@/stores/playerStore'
+import { useSongContextMenuStore } from '@/stores/songContextMenuStore'
 import { SongActions } from '@/components/SongActions'
 import { ConfirmDialog } from './ConfirmDialog'
 import { getProxyImageUrl } from '@/utils/image'
@@ -92,6 +93,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
   }
 
   const { activeTrack: currentTrack, togglePlayPause, playTrack } = usePlayerStore()
+  const openContextMenu = useSongContextMenuStore(s => s.openMenu)
   const isCurrent = currentTrack?.video_id === item.video_id
 
   return (
@@ -102,6 +104,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
       role={isDone ? "button" : undefined}
       tabIndex={isDone ? 0 : undefined}
       onClick={() => isDone && (isCurrent ? togglePlayPause() : playTrack(trackMeta))}
+      onContextMenu={(e) => openContextMenu(e, trackMeta)}
       onKeyDown={(e) => {
         if (isDone && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault()

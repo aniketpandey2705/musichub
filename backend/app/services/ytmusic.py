@@ -376,4 +376,230 @@ def get_track_lyrics(video_id: str, title: str = "", artist: str = "") -> dict:
             return {"lyrics": None, "source": None, "synced": False}
 
 
+def _run_ytmusic(fn):
+    """Run a YTMusic callable with authenticated client and unauthenticated fallback."""
+    try:
+        return fn(get_ytmusic_client())
+    except Exception as exc:
+        logger.warning(f"Authenticated YTMusic call failed ({exc}). Retrying unauthenticated.")
+        try:
+            return fn(YTMusic())
+        except Exception as fallback_exc:
+            raise classify_ytmusic_error(exc) from fallback_exc
+
+
+def _normalize_track_item(
+    item: dict,
+    fallback_album: str | None = None,
+    fallback_thumbnail: str = "",
+) -> dict | None:
+    """Normalize a YTMusic song/track dictionary into a SearchResult-compatible dict."""
+    video_id = item.get("videoId")
+    if not video_id:
+        return None
+
+    artists_list = item.get("artists") or []
+    artist_name = ", ".join(a.get("name", "") for a in artists_list if isinstance(a, dict) and a.get("name"))
+    if not artist_name:
+        artist_name = item.get("author") or "Unknown Artist"
+
+    album_info = item.get("album")
+    if isinstance(album_info, dict):
+        album_name = album_info.get("name")
+    elif isinstance(album_info, str):
+        album_name = album_info
+    else:
+        album_name = fallback_album
+
+    thumbnails = item.get("thumbnails") or []
+    thumbnail_url = _extract_best_thumbnail(thumbnails) or fallback_thumbnail
+    if not thumbnail_url:
+        thumbnail_url = f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
+
+    duration_sec = item.get("duration_seconds")
+    if duration_sec is None:
+        duration_sec = _parse_duration_seconds(item.get("duration"))
+
+    return {
+        "video_id": video_id,
+        "id": video_id,
+        "title": item.get("title") or "Unknown Title",
+        "channel": artist_name,
+        "artist_name": artist_name,
+        "album_name": album_name,
+        "thumbnail_url": thumbnail_url,
+        "duration": int(duration_sec or 0),
+        "view_count": None,
+        "published_date": None,
+        "url": f"https://youtube.com/watch?v={video_id}",
+    }
+
+
+def search_ytmusic_artists(query: str, limit: int = 15) -> list[dict]:
+    """Search for artists on YTMusic."""
+    raw = _run_ytmusic(lambda c: c.search(query, filter="artists", limit=limit))
+    results: list[dict] = []
+    for item in raw:
+        browse_id = item.get("browseId")
+        if not browse_id:
+            continue
+        name = item.get("artist") or item.get("title") or "Unknown Artist"
+        thumb = _extract_best_thumbnail(item.get("thumbnails") or [])
+        results.append({
+            "browse_id": browse_id,
+            "name": name,
+            "subscribers": item.get("subscribers"),
+            "thumbnail_url": thumb,
+        })
+    return results
+
+
+def search_ytmusic_albums(query: str, limit: int = 15) -> list[dict]:
+    """Search for albums on YTMusic."""
+    raw = _run_ytmusic(lambda c: c.search(query, filter="albums", limit=limit))
+    results: list[dict] = []
+    for item in raw:
+        browse_id = item.get("browseId")
+        if not browse_id:
+            continue
+        artists_list = item.get("artists") or []
+        artist_name = ", ".join(a.get("name", "") for a in artists_list if isinstance(a, dict) and a.get("name")) or "Unknown Artist"
+        thumb = _extract_best_thumbnail(item.get("thumbnails") or [])
+        results.append({
+            "browse_id": browse_id,
+            "title": item.get("title") or "Unknown Album",
+            "artist": artist_name,
+            "year": str(item.get("year")) if item.get("year") else None,
+            "type": item.get("type") or "Album",
+            "thumbnail_url": thumb,
+        })
+    return results
+
+
+def get_ytmusic_artist(channel_id: str) -> dict:
+    """Fetch full artist profile, top songs, albums, and singles."""
+    data = _run_ytmusic(lambda c: c.get_artist(channel_id))
+    thumb = _extract_best_thumbnail(data.get("thumbnails") or [])
+
+    songs: list[dict] = []
+    for item in (data.get("songs") or {}).get("results") or []:
+        norm = _normalize_track_item(item)
+        if norm:
+            songs.append(norm)
+
+    def _parse_releases(key: str, default_type: str) -> list[dict]:
+        items: list[dict] = []
+        for rel in (data.get(key) or {}).get("results") or []:
+            bid = rel.get("browseId")
+            if not bid:
+                continue
+            items.append({
+                "browse_id": bid,
+                "title": rel.get("title") or "Unknown",
+                "artist": data.get("name") or "Unknown Artist",
+                "year": str(rel.get("year")) if rel.get("year") else None,
+                "type": rel.get("type") or default_type,
+                "thumbnail_url": _extract_best_thumbnail(rel.get("thumbnails") or []),
+            })
+        return items
+
+    return {
+        "channel_id": channel_id,
+        "name": data.get("name") or "Unknown Artist",
+        "description": data.get("description"),
+        "subscribers": data.get("subscribers"),
+        "views": data.get("views"),
+        "thumbnail_url": thumb,
+        "songs": songs,
+        "albums": _parse_releases("albums", "Album"),
+        "singles": _parse_releases("singles", "Single"),
+    }
+
+
+def get_ytmusic_album(browse_id: str) -> dict:
+    """Fetch album metadata and playable tracks."""
+    data = _run_ytmusic(lambda c: c.get_album(browse_id))
+    thumb = _extract_best_thumbnail(data.get("thumbnails") or [])
+    album_title = data.get("title") or "Unknown Album"
+    artists_list = data.get("artists") or []
+    artist_name = ", ".join(a.get("name", "") for a in artists_list if isinstance(a, dict) and a.get("name")) or "Unknown Artist"
+
+    tracks: list[dict] = []
+    for item in data.get("tracks") or []:
+        norm = _normalize_track_item(item, fallback_album=album_title, fallback_thumbnail=thumb)
+        if norm:
+            tracks.append(norm)
+
+    return {
+        "browse_id": browse_id,
+        "title": album_title,
+        "type": data.get("type") or "Album",
+        "artist": artist_name,
+        "year": str(data.get("year")) if data.get("year") else None,
+        "track_count": data.get("trackCount") or len(tracks),
+        "duration": data.get("duration"),
+        "thumbnail_url": thumb,
+        "tracks": tracks,
+    }
+
+
+def get_ytmusic_charts(country: str = "ZZ") -> dict:
+    """Fetch top songs and top artists charts for a country ('ZZ' = Global)."""
+    charts = _run_ytmusic(lambda c: c.get_charts(country=country))
+
+    artists: list[dict] = []
+    for a in charts.get("artists") or []:
+        bid = a.get("browseId")
+        if not bid:
+            continue
+        artists.append({
+            "browse_id": bid,
+            "name": a.get("title") or "Unknown Artist",
+            "subscribers": a.get("subscribers"),
+            "rank": str(a.get("rank")) if a.get("rank") is not None else None,
+            "trend": a.get("trend"),
+            "thumbnail_url": _extract_best_thumbnail(a.get("thumbnails") or []),
+        })
+
+    songs: list[dict] = []
+    # Try direct 'songs' section if present, otherwise resolve top chart video/song playlist
+    chart_songs_items = (charts.get("songs") or {}).get("items") or []
+    if chart_songs_items:
+        for item in chart_songs_items[:25]:
+            norm = _normalize_track_item(item)
+            if norm:
+                songs.append(norm)
+    else:
+        video_playlists = charts.get("videos") or []
+        if video_playlists:
+            playlist_id = video_playlists[0].get("playlistId")
+            if playlist_id:
+                try:
+                    pl = _run_ytmusic(lambda c: c.get_playlist(playlist_id, limit=25))
+                    for item in pl.get("tracks") or []:
+                        norm = _normalize_track_item(item)
+                        if norm:
+                            songs.append(norm)
+                except Exception as exc:
+                    logger.warning(f"Failed to resolve chart playlist {playlist_id}: {exc}")
+
+    return {
+        "country": country,
+        "songs": songs,
+        "artists": artists[:20],
+    }
+
+
+def get_ytmusic_suggestions(query: str) -> list[str]:
+    """Fetch search autocomplete suggestions from YTMusic."""
+    if not query.strip():
+        return []
+    try:
+        res = _run_ytmusic(lambda c: c.get_search_suggestions(query, detailed_runs=False))
+        return [s for s in res if isinstance(s, str)][:8]
+    except Exception as exc:
+        logger.warning(f"Failed to fetch search suggestions for '{query}': {exc}")
+        return []
+
+
 

@@ -34,15 +34,32 @@ import type { SearchResult } from '../types'
 
 const DURATION_OPTS = [null, 'short', 'medium', 'long'] as const
 const SORT_OPTS = ['relevance', 'views', 'date'] as const
+const LOADING_QUIRKS = [
+  'Tuning the guitars...',
+  'Waking up the drummer...',
+  'Warming up the vocal cords...',
+  'Finding the perfect beat...',
+  'Spinning the records...',
+  'Connecting to the studio...',
+]
 
 /** GET /search, GET /history/searches, DELETE /history/searches */
-export function SearchScreen() {
+export function SearchScreen({ route }: { route?: any }) {
   const insets = useSafeAreaInsets()
-  const [query, setQuery] = useState('')
-  const [submittedQuery, setSubmittedQuery] = useState('')
+  const initialParam = route?.params?.initialQuery ?? ''
+  const [query, setQuery] = useState(initialParam)
+  const [submittedQuery, setSubmittedQuery] = useState(initialParam)
+
+  useEffect(() => {
+    const incoming = route?.params?.initialQuery
+    if (incoming && typeof incoming === 'string') {
+      setQuery(incoming)
+      setSubmittedQuery(incoming)
+    }
+  }, [route?.params?.initialQuery])
   const [duration, setDuration] = useState<'short' | 'medium' | 'long' | null>(null)
   const [sort, setSort] = useState<'relevance' | 'views' | 'date'>('relevance')
-  const inputRef = useRef<TextInput>(null)
+  const inputRef = useRef<any>(null)
   const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
   const currentTrack = usePlayerStore(
@@ -93,9 +110,22 @@ export function SearchScreen() {
   }
 
   const bottomPad = getBottomPad(insets.bottom, !!currentTrack) + Spacing.base
+  const quirkIndex = submittedQuery.length % LOADING_QUIRKS.length
+  const loadingQuirk = LOADING_QUIRKS[quirkIndex]
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <View style={[styles.root, { paddingTop: insets.top + Spacing.base }]}>
+      {/* Web-style Header */}
+      <View style={styles.headerWrap}>
+        <View style={styles.accentBar} />
+        <Text style={styles.pageTitle} numberOfLines={1}>
+          {isLoading && submittedQuery ? loadingQuirk : 'Search'}
+        </Text>
+        <Text style={styles.pageSubtitle}>
+          Songs, artists, albums, playlists and more
+        </Text>
+      </View>
+
       {/* Search bar */}
       <View style={styles.searchRow}>
         <View style={styles.searchBar}>
@@ -246,6 +276,29 @@ export function SearchScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.bgBase },
+  headerWrap: {
+    paddingHorizontal: Spacing.base,
+    paddingBottom: Spacing.sm,
+  },
+  accentBar: {
+    width: 32,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: Colors.accent,
+    marginBottom: Spacing.sm,
+  },
+  pageTitle: {
+    fontSize: 34,
+    fontWeight: '900',
+    color: Colors.textPrimary,
+    letterSpacing: -0.8,
+  },
+  pageSubtitle: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: Colors.textTertiary,
+    marginTop: 2,
+  },
   searchRow: {
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
@@ -255,10 +308,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     ...GlassElevated,
-    borderRadius: Radii.pill,
+    borderRadius: Radii.base,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm + 2,
-    minHeight: 44,
+    minHeight: 46,
   },
   input: {
     flex: 1,
@@ -290,11 +343,11 @@ const styles = StyleSheet.create({
   pill: {
     paddingHorizontal: Spacing.sm + 4,
     paddingVertical: Spacing.xs + 2,
-    borderRadius: Radii.pill,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: Radii.sm,
+    backgroundColor: Colors.bgSurface,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    alignSelf: 'center',    // extra guard: don't stretch vertically even if parent does
+    borderColor: Colors.glassBorder,
+    alignSelf: 'center',
   },
   pillActive: {
     backgroundColor: Colors.accent,

@@ -5,7 +5,6 @@ from datetime import date
 from cachetools import TTLCache
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.downloader.ytdlp_client import search_youtube
 from app.services.ytmusic import search_ytmusic_songs
 from app.models.models import SearchHistory
 
@@ -168,7 +167,7 @@ async def search(
         except Exception as exc:
             ytmusic_failed = True
             logger.warning(
-                f"ytmusicapi search failed ({exc}). Falling back to secondary search (YouTube API / yt-dlp)."
+                f"ytmusicapi search failed ({exc}). Falling back to YouTube Data API."
             )
 
         # Fallback Search if ytmusicapi failed or returned no results
@@ -179,11 +178,8 @@ async def search(
                     raw = await _search_youtube_api(search_query, limit)
                     await _increment_quota()
                 except Exception as e:
-                    logger.warning(f"YouTube API v3 failed: {e}. Falling back to yt-dlp.")
+                    logger.warning(f"YouTube API v3 failed: {e}.")
                     await set_circuit_breaker("yt_api_fallback", True, 3600)
-                    raw = await search_youtube(search_query, limit)
-            else:
-                raw = await search_youtube(search_query, limit)
 
 
         for item in raw:

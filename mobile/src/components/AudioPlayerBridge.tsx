@@ -3,27 +3,36 @@
  *
  * expo-audio requires hooks to be called inside React components, but our
  * Zustand store is outside React. This bridge:
- *  1. Creates the AudioPlayer instance via useAudioPlayer (SDK 57 API)
- *  2. Registers it with the store's module-level _playerRef
- *  3. Forwards player events (time, play/pause, end) back into the store
- *
- * ⚠ Lock-screen controls / background audio require a custom dev client
- *   with expo-audio's native capabilities outside Expo Go.
- *   In-app playback is fully functional in Expo Go.
+ *  1. Configures AudioMode for foreground/background playback & Android audio focus
+ *  2. Creates the AudioPlayer instance via useAudioPlayer
+ *  3. Registers it with the store's module-level _playerRef
+ *  4. Forwards player events (time, play/pause, end) back into the store
  */
-import { useEffect } from 'react'
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio'
+import { useEffect, useRef } from 'react'
+import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio'
 import { setPlayerRef, usePlayerStore } from '../stores/playerStore'
-import { getProxyStreamUrl } from '../api/player'
+import { resolveAudioSource } from '../utils/youtubeClient'
+import { getCachedAudioUri } from '../utils/audioCache'
 
 export function AudioPlayerBridge() {
-  const player = useAudioPlayer()
-  const status = useAudioPlayerStatus(player, 100)
+  const player = useAudioPlayer(null, { updateInterval: 250 })
+  const status = useAudioPlayerStatus(player)
   const setCurrentTime = usePlayerStore((s) => s._setCurrentTime)
   const setIsPlaying = usePlayerStore((s) => s._setIsPlaying)
   const onTrackEnded = usePlayerStore((s) => s._onTrackEnded)
   const volume = usePlayerStore((s) => s.volume)
   const isMuted = usePlayerStore((s) => s.isMuted)
+  const lastStateLog = useRef('')
+  const handledFinishRef = useRef(false)
+
+  // Configure audio session for music playback (Android audio focus & silent mode)
+  useEffect(() => {
+    setAudioModeAsync({
+      playsInSilentMode: true,
+      shouldPlayInBackground: true,
+      interruptionMode: 'doNotMix',
+    }).catch((e) => console.warn('[AUDIO] Failed to set audio mode:', e))
+  }, [])
 
   // Register player instance with store
   useEffect(() => {
@@ -34,28 +43,52 @@ export function AudioPlayerBridge() {
   useEffect(() => {
     player.volume = volume
     player.muted = isMuted
-    
+
     // Only set initial state on mount, do not auto-play
     const { queue, currentIndex, currentTime } = usePlayerStore.getState()
     if (currentIndex >= 0 && queue[currentIndex]) {
       const track = queue[currentIndex]
-      const freshUri = getProxyStreamUrl(track.video_id)
-      player.replace({ uri: freshUri })
-      if (currentTime > 0) {
-        player.seekTo(currentTime)
-      }
+      ;(async () => {
+        const cachedUri = await getCachedAudioUri(track.video_id)
+        const source = cachedUri ? { uri: cachedUri } : await resolveAudioSource(track.video_id)
+        player.replace(source)
+        if (currentTime > 0) {
+          player.seekTo(currentTime)
+        }
+      })().catch(console.warn)
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Forward status to store
+  // Forward status to store & ensure playback starts once source finishes loading
   useEffect(() => {
     if (!status) return
-    setCurrentTime(status.currentTime ?? 0)
-    setIsPlaying(status.playing ?? false)
-    if (status.didJustFinish) {
-      onTrackEnded()
+
+    const summary = `${status.playbackState}|loaded=${status.isLoaded}|buf=${status.isBuffering}|play=${status.playing}|why=${status.reasonForWaitingToPlay}`
+    if (summary !== lastStateLog.current) {
+      lastStateLog.current = summary
+      console.log(`[AUDIO STATUS] ${summary}`)
     }
-  }, [status, setCurrentTime, setIsPlaying, onTrackEnded])
+
+    setCurrentTime(status.currentTime ?? 0)
+
+    const storeWantsPlay = usePlayerStore.getState().isPlaying
+    if (status.isLoaded && !status.playing && !status.isBuffering && !status.didJustFinish) {
+      if (storeWantsPlay) {
+        try {
+          player.play()
+        } catch {}
+      }
+    }
+
+    if (status.didJustFinish) {
+      if (!handledFinishRef.current) {
+        handledFinishRef.current = true
+        onTrackEnded()
+      }
+    } else {
+      handledFinishRef.current = false
+    }
+  }, [status, player, setCurrentTime, setIsPlaying, onTrackEnded])
 
   return null // renders nothing
 }

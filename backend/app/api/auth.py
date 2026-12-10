@@ -180,8 +180,15 @@ async def refresh_session(
         logger.error("[AUTH] Supabase refresh_session timed out")
         raise HTTPException(status_code=504, detail="Authentication server timed out")
     except Exception as e:
+        msg = str(e).lower()
         logger.warning(f"[AUTH] Supabase refresh_session failed: {e}")
-        raise HTTPException(status_code=401, detail="Session expired or invalid refresh token")
+        is_invalid_token = any(
+            k in msg
+            for k in ("invalid refresh token", "refresh_token_not_found", "invalid_grant", "already used", "expired")
+        )
+        if is_invalid_token:
+            raise HTTPException(status_code=401, detail="Session expired or invalid refresh token")
+        raise HTTPException(status_code=503, detail="Authentication service temporarily unavailable")
 
     if not res or not res.user or not res.session:
         raise HTTPException(status_code=401, detail="Session refresh failed")

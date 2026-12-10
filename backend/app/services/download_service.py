@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings, DOWNLOADS_PATH
 from app.downloader.progress_tracker import DownloadProgress, get_progress, set_progress
-from app.downloader.ytdlp_client import download_audio
 from app.models.models import UserTrackInteraction, Track
 from app.schemas.download import DownloadRequest, DownloadStatus
 from app.utils.error_messages import friendly_media_error
@@ -95,13 +94,7 @@ async def _process_download(user_id: Any, video_id: str, req_data: dict) -> None
     job_id = f"{video_id}_{uuid.uuid4().hex[:8]}"
 
     try:
-        file_path = await download_audio(
-            video_id=video_id,
-            download_id=job_id,
-            fmt=req_data.get("format", "mp3"),
-            progress_callback=_hook,
-            cancel_checker=lambda: bool(_cancel_tokens.get(cancel_key)),
-        )
+        raise RuntimeError("Server-side audio downloads are disabled; downloads run locally on the client.")
 
         safe_title = safe_filename(req_data.get("title", video_id))
         desired_path = file_path.parent / f"{safe_title}{file_path.suffix}"

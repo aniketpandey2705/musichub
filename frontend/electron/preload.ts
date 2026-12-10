@@ -8,20 +8,39 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getStreamCacheStats: () => ipcRenderer.invoke('getStreamCacheStats'),
   clearStreamCache: () => ipcRenderer.invoke('clearStreamCache'),
   clearAllLocalData: () => ipcRenderer.invoke('clearAllLocalData'),
+  saveImageFile: (dataUrl: string, defaultName: string) => ipcRenderer.invoke('saveImageFile', { dataUrl, defaultName }),
+  copyImageToClipboard: (dataUrl: string) => ipcRenderer.invoke('copyImageToClipboard', { dataUrl }),
 
-  // Real-time download progress listeners
+  // Real-time download progress listeners (returns unsubscribe function)
   onStreamProgress: (callback: (data: { videoId: string; percent: number; downloadedBytes: number; totalBytes: number }) => void) => {
     const handler = (_event: any, data: any) => callback(data)
     ipcRenderer.on('stream-download-progress', handler)
-    return handler
+    return () => ipcRenderer.removeListener('stream-download-progress', handler)
   },
   onStreamError: (callback: (data: { videoId: string; error: string }) => void) => {
     const handler = (_event: any, data: any) => callback(data)
     ipcRenderer.on('stream-download-error', handler)
-    return handler
+    return () => ipcRenderer.removeListener('stream-download-error', handler)
   },
   removeStreamListeners: () => {
     ipcRenderer.removeAllListeners('stream-download-progress')
     ipcRenderer.removeAllListeners('stream-download-error')
   },
+
+  // Floating Mini Widget IPC
+  sendWidgetState: (state: any) => ipcRenderer.send('mini-widget-state', state),
+  onWidgetState: (callback: (state: any) => void) => {
+    const handler = (_event: any, data: any) => callback(data)
+    ipcRenderer.on('mini-widget-state', handler)
+    return () => ipcRenderer.removeListener('mini-widget-state', handler)
+  },
+  sendWidgetCommand: (cmd: any) => ipcRenderer.send('mini-widget-command', cmd),
+  onWidgetCommand: (callback: (cmd: any) => void) => {
+    const handler = (_event: any, data: any) => callback(data)
+    ipcRenderer.on('mini-widget-command', handler)
+    return () => ipcRenderer.removeListener('mini-widget-command', handler)
+  },
+  resizeMiniWidget: (expanded: boolean) => ipcRenderer.send('mini-widget-resize', { expanded }),
+  moveMiniWidget: (dx: number, dy: number) => ipcRenderer.send('mini-widget-move', { dx, dy }),
+  restoreMainWindow: () => ipcRenderer.send('mini-widget-restore'),
 })

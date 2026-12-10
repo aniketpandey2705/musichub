@@ -1,6 +1,14 @@
 import { create } from 'zustand'
 import { authApi } from '../api/auth'
-import { saveToken, getToken, deleteToken } from '../utils/secureStore'
+import { onUnauthorized } from '../api/client'
+import {
+  saveToken,
+  getToken,
+  deleteToken,
+  saveRefreshToken,
+  getRefreshToken,
+  deleteRefreshToken,
+} from '../utils/secureStore'
 import type { User } from '../types'
 
 interface AuthState {
@@ -9,7 +17,8 @@ interface AuthState {
   isLoading: boolean
   isInitialized: boolean
   login: (email: string, password: string) => Promise<void>
-  signup: (email: string, password: string) => Promise<void>
+  signup: (email: string, password: string, name?: string, username?: string) => Promise<void>
+  updateProfile: (profile: { name?: string; username?: string; bio?: string }) => Promise<void>
   logout: () => Promise<void>
   initialize: () => Promise<void>
 }
@@ -23,13 +32,49 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   login: async (email, password) => {
     const data = await authApi.login(email, password)
     await saveToken(data.token)
-    set({ user: { id: data.id, email: data.email }, token: data.token })
+    if (data.refresh_token) {
+      await saveRefreshToken(data.refresh_token)
+    }
+    set({
+      user: {
+        id: data.id,
+        email: data.email,
+        name: data.name ?? null,
+        username: data.username ?? null,
+      },
+      token: data.token,
+    })
   },
 
-  signup: async (email, password) => {
-    const data = await authApi.signup(email, password)
+  signup: async (email, password, name, username) => {
+    const data = await authApi.signup(email, password, name, username)
     await saveToken(data.token)
-    set({ user: { id: data.id, email: data.email }, token: data.token })
+    if (data.refresh_token) {
+      await saveRefreshToken(data.refresh_token)
+    }
+    set({
+      user: {
+        id: data.id,
+        email: data.email,
+        name: data.name ?? null,
+        username: data.username ?? null,
+      },
+      token: data.token,
+    })
+  },
+
+  updateProfile: async (profile) => {
+    const updated = await authApi.updateProfile(profile)
+    set((state) => ({
+      user: state.user
+        ? {
+            ...state.user,
+            name: updated.name ?? state.user.name ?? null,
+            username: updated.username ?? state.user.username ?? null,
+            bio: updated.bio ?? state.user.bio ?? null,
+          }
+        : state.user,
+    }))
   },
 
   logout: async () => {
@@ -39,6 +84,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // ignore backend error — clear local state regardless
     }
     await deleteToken()
+    await deleteRefreshToken()
     set({ user: null, token: null })
   },
 
@@ -47,17 +93,29 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true })
     try {
       const token = await getToken()
-      if (token) {
-        // Token exists — validate with the backend
+      const refreshToken = await getRefreshToken()
+      if (token || refreshToken) {
+        // Validate (and auto-refresh on 401 via client.ts interceptor)
         const user = await authApi.getMe()
-        set({ user, token, isInitialized: true, isLoading: false })
+        const latestToken = await getToken()
+        set({ user, token: latestToken, isInitialized: true, isLoading: false })
       } else {
         set({ user: null, token: null, isInitialized: true, isLoading: false })
       }
     } catch {
-      // Token stale or backend unreachable
-      await deleteToken()
-      set({ user: null, token: null, isInitialized: true, isLoading: false })
+      // Only wipe tokens if they were already cleared by an explicit 401 refresh failure
+      const remainingToken = await getToken()
+      const remainingRefresh = await getRefreshToken()
+      if (!remainingToken && !remainingRefresh) {
+        set({ user: null, token: null, isInitialized: true, isLoading: false })
+      } else {
+        // Transient network / cold-start error: keep user state non-destructive
+        set({ isInitialized: true, isLoading: false })
+      }
     }
   },
 }))
+
+onUnauthorized(() => {
+  useAuthStore.setState({ user: null, token: null })
+})

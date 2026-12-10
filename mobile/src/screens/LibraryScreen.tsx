@@ -23,18 +23,21 @@ import { SongRow } from '../components/SongRow'
 import { SkeletonRow } from '../components/SkeletonRow'
 import { EmptyState } from '../components/EmptyState'
 import { Button } from '../components/Button'
+import { useQuery } from '@tanstack/react-query'
+import { Image } from 'expo-image'
 import { usePlayerStore } from '../stores/playerStore'
 import { useFavoritesList } from '../hooks/useFavorites'
 import { usePlaylists } from '../hooks/usePlaylists'
 import { useDownloadStore } from '../stores/downloadStore'
+import { historyApi } from '../api/history'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 
-type FilterPill = 'all' | 'playlists' | 'liked' | 'downloads'
+type FilterPill = 'all' | 'playlists' | 'artists' | 'liked' | 'downloads'
 
 type Props = NativeStackScreenProps<any, 'Library'>
 
 /**
- * Library home — segmented pill filter: All / Playlists / Liked Songs / Downloads
+ * Library home — segmented pill filter: All / Playlists / Artists / Liked Songs / Downloads
  * Routes to sub-screens for full views.
  */
 export function LibraryScreen({ navigation }: Props) {
@@ -44,26 +47,36 @@ export function LibraryScreen({ navigation }: Props) {
   const { data: favorites = [], isLoading: favsLoading } = useFavoritesList()
   const { playlists, isLoading: playlistsLoading } = usePlaylists()
   const { activeDownloads } = useDownloadStore()
+  const { data: topArtists = [] } = useQuery({
+    queryKey: ['top-artists', 20],
+    queryFn: () => historyApi.getTopArtists(20),
+    staleTime: 30_000,
+  })
 
   const bottomPad = getBottomPad(insets.bottom, !!currentTrack) + Spacing.lg
 
   const pills: { key: FilterPill; label: string }[] = [
     { key: 'all', label: 'All' },
     { key: 'playlists', label: 'Playlists' },
+    { key: 'artists', label: 'Artists' },
     { key: 'liked', label: 'Liked Songs' },
     { key: 'downloads', label: 'Downloads' },
   ]
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
-      {/* Header */}
+    <View style={[styles.root, { paddingTop: insets.top + Spacing.base }]}>
+      {/* Web-style Header */}
       <View style={styles.header}>
-        <View style={{ width: 40 }} />
-        <Text size="xl" weight="bold">
-          My Music
-        </Text>
-        <TouchableOpacity style={styles.circleBtn} hitSlop={8}>
-          <MaterialIcons name="more-horiz" size={20} color={Colors.textPrimary} />
+        <View>
+          <View style={styles.accentBar} />
+          <Text style={styles.pageTitle}>My Music</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.circleBtn}
+          hitSlop={8}
+          onPress={() => navigation.navigate('PlaylistList')}
+        >
+          <MaterialIcons name="add" size={20} color={Colors.textPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -93,6 +106,25 @@ export function LibraryScreen({ navigation }: Props) {
 
       {/* Content based on active filter */}
       <ScrollView contentContainerStyle={{ paddingBottom: bottomPad }}>
+        {activeFilter === 'all' && (
+          <View style={styles.quickCardsRow}>
+            <TouchableOpacity
+              style={styles.quickCard}
+              onPress={() => navigation.navigate('MadeForYou')}
+            >
+              <MaterialIcons name="auto-awesome" size={20} color={Colors.accent} />
+              <Text size="sm" weight="bold">Made for You</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.quickCard}
+              onPress={() => navigation.navigate('History')}
+            >
+              <MaterialIcons name="history" size={20} color={Colors.accent} />
+              <Text size="sm" weight="bold">History</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {(activeFilter === 'all' || activeFilter === 'playlists') && (
           <Section
             title="Playlists"
@@ -126,6 +158,41 @@ export function LibraryScreen({ navigation }: Props) {
                   </View>
                 </TouchableOpacity>
               ))
+            )}
+          </Section>
+        )}
+
+        {(activeFilter === 'all' || activeFilter === 'artists') && (
+          <Section title="Artists" onSeeAll={() => navigation.navigate('TopArtists')}>
+            {topArtists.length === 0 ? (
+              <Text variant="tertiary" size="sm" style={styles.emptyHint}>
+                No top artists yet
+              </Text>
+            ) : (
+              topArtists
+                .slice(0, activeFilter === 'all' ? 3 : topArtists.length)
+                .map((a: any) => (
+                  <TouchableOpacity
+                    key={a.artist}
+                    style={styles.listRow}
+                    onPress={() => navigation.navigate('Search', { initialQuery: a.artist })}
+                  >
+                    <View style={styles.artistThumb}>
+                      {a.thumbnail_url ? (
+                        <Image source={{ uri: a.thumbnail_url }} style={styles.artistThumbImg} contentFit="cover" />
+                      ) : (
+                        <MaterialIcons name="person" size={24} color={Colors.textTertiary} />
+                      )}
+                    </View>
+                    <View style={styles.rowInfo}>
+                      <Text size="md" weight="semibold" numberOfLines={1}>{a.artist}</Text>
+                      <Text variant="tertiary" size="xs">
+                        {a.play_count} {a.play_count === 1 ? 'play' : 'plays'}
+                      </Text>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={20} color={Colors.textTertiary} />
+                  </TouchableOpacity>
+                ))
             )}
           </Section>
         )}
@@ -230,16 +297,31 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.bgBase },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.base,
-    paddingBottom: Spacing.sm,
+    paddingBottom: Spacing.base,
+  },
+  accentBar: {
+    width: 32,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: Colors.accent,
+    marginBottom: Spacing.sm,
+  },
+  pageTitle: {
+    fontSize: 34,
+    fontWeight: '900',
+    color: Colors.textPrimary,
+    letterSpacing: -0.8,
   },
   circleBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.bgSurface,   // ← was rgba(0.06); now uses theme token
+    backgroundColor: Colors.bgElevated,
+    borderWidth: 1,
+    borderColor: Colors.glassBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -247,15 +329,15 @@ const styles = StyleSheet.create({
   pillRow: {
     paddingHorizontal: Spacing.base,
     paddingBottom: Spacing.base,
-    gap: Spacing.xs,
+    gap: Spacing.sm,
   },
   pill: {
     paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: Radii.pill,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    paddingVertical: Spacing.xs + 3,
+    borderRadius: Radii.sm,
+    backgroundColor: Colors.bgSurface,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: Colors.glassBorder,
   },
   pillActive: {
     backgroundColor: Colors.accent,
@@ -284,7 +366,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: Radii.base,
-    backgroundColor: 'rgba(198,241,53,0.10)',
+    backgroundColor: Colors.accentMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -304,5 +386,35 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  quickCardsRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.base,
+    marginBottom: Spacing.lg,
+  },
+  quickCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    padding: Spacing.base,
+    borderRadius: Radii.base,
+    backgroundColor: Colors.bgSurface,
+    borderWidth: 1,
+    borderColor: Colors.glassBorder,
+  },
+  artistThumb: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    overflow: 'hidden',
+    backgroundColor: Colors.bgElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  artistThumbImg: {
+    width: '100%',
+    height: '100%',
   },
 })

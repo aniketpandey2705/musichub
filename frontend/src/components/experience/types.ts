@@ -1,4 +1,5 @@
-export type LyricsArrangement = 'random' | 'chatbox' | 'single' | 'words' | 'scatter'
+export type LyricsArrangement = 'random' | 'chatbox' | 'single' | 'words' | 'scatter' | 'center' | 'depth'
+export type ExperienceVisualMode = 'streak' | 'aura'
 
 export interface SyncedLine {
   time: number

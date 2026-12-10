@@ -66,7 +66,7 @@ export function LoginScreen({ navigation }: Props) {
           <View style={styles.glowRing} />
           <MaterialIcons name="album" size={52} color={Colors.accent} />
           <Text size="2xl" weight="extrabold" style={styles.brand}>
-            MusicHub
+            Audixel
           </Text>
           <Text variant="tertiary" size="sm">
             Sign in to your account
@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
     width: 110,
     height: 110,
     borderRadius: 55,
-    backgroundColor: 'rgba(198,241,53,0.08)',
+    backgroundColor: Colors.accentMuted,
     top: -18,
   },
   brand: { color: Colors.textPrimary, letterSpacing: -0.5 },

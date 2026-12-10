@@ -9,7 +9,7 @@ import {
   Platform,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Swipeable } from 'react-native-gesture-handler'
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable'
 import { MaterialIcons } from '@expo/vector-icons'
 import { Colors, Spacing, Radii, FontSizes, FontWeights, Shadows } from '../constants/theme'
 import { Thumbnail } from './Thumbnail'
@@ -42,7 +42,7 @@ interface Props {
 
 export function SongRow({ song, isCurrent = false, showActions = true, onPress, onRemove }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const swipeableRef = useRef<Swipeable>(null)
+  const swipeableRef = useRef<any>(null)
   const playTrack = usePlayerStore((s) => s.playTrack)
   const addToQueue = usePlayerStore((s) => s.addToQueue)
   const pushToast = useToastStore((s) => s.pushToast)
@@ -55,16 +55,16 @@ export function SongRow({ song, isCurrent = false, showActions = true, onPress, 
   // Left swipe → Add to Queue
   const renderLeftActions = () => (
     <View style={styles.swipeLeft}>
-      <MaterialIcons name="queue-music" size={24} color={Colors.bgBase} />
-      <Text size="xs" weight="medium" style={{ color: Colors.bgBase }}>Queue</Text>
+      <MaterialIcons name="queue-music" size={22} color={Colors.accentInk} />
+      <Text size="xs" weight="semibold" style={{ color: Colors.accentInk }}>Queue</Text>
     </View>
   )
 
   // Right swipe → Play Next
   const renderRightActions = () => (
     <View style={styles.swipeRight}>
-      <MaterialIcons name="playlist-play" size={24} color={Colors.bgBase} />
-      <Text size="xs" weight="medium" style={{ color: Colors.bgBase }}>Next</Text>
+      <MaterialIcons name="playlist-play" size={22} color={Colors.accentInk} />
+      <Text size="xs" weight="semibold" style={{ color: Colors.accentInk }}>Next</Text>
     </View>
   )
 
@@ -86,12 +86,15 @@ export function SongRow({ song, isCurrent = false, showActions = true, onPress, 
         ref={swipeableRef}
         renderLeftActions={renderLeftActions}
         renderRightActions={renderRightActions}
-        onSwipeableOpen={(direction) => {
+        onSwipeableOpen={(direction: 'left' | 'right') => {
           if (direction === 'left') handleSwipeLeftOpen()
           if (direction === 'right') handleSwipeRightOpen()
         }}
         overshootLeft={false}
         overshootRight={false}
+        friction={2.5}
+        leftThreshold={90}
+        rightThreshold={90}
       >
         <TouchableOpacity
           onPress={handlePlay}
@@ -122,8 +125,12 @@ export function SongRow({ song, isCurrent = false, showActions = true, onPress, 
               <MaterialIcons name="close" size={18} color={Colors.textTertiary} />
             </TouchableOpacity>
           ) : (
-            <View style={styles.playIconBtn}>
-              <MaterialIcons name="play-arrow" size={18} color={Colors.textPrimary} />
+            <View style={[styles.playIconBtn, isCurrent && styles.playIconBtnActive]}>
+              <MaterialIcons
+                name={isCurrent ? 'equalizer' : 'play-arrow'}
+                size={18}
+                color={isCurrent ? Colors.accent : Colors.textPrimary}
+              />
             </View>
           )}
         </TouchableOpacity>
@@ -298,7 +305,7 @@ export function GlassSheet({
     <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={sheetStyles.centeredWrapper}>
         <TouchableWithoutFeedback onPress={onClose}>
-          <View style={StyleSheet.absoluteFillObject}>
+          <View style={StyleSheet.absoluteFill}>
             <BlurView
               intensity={75}
               tint="dark"
@@ -362,7 +369,10 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bgBase,
   },
   rowActive: {
-    backgroundColor: 'rgba(198,241,53,0.06)',
+    backgroundColor: '#101015',
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.accent,
+    paddingLeft: Spacing.base - 3,
   },
   info: { flex: 1, minWidth: 0, gap: Spacing.xs },
   channel: {},
@@ -375,6 +385,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  playIconBtnActive: {
+    backgroundColor: Colors.accentMuted,
+  },
   swipeLeft: {
     backgroundColor: Colors.accent,
     justifyContent: 'center',
@@ -383,7 +396,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   swipeRight: {
-    backgroundColor: 'rgba(198,241,53,0.8)',
+    backgroundColor: Colors.accent,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: Spacing.lg,
@@ -399,7 +412,7 @@ const sheetStyles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   overlayDim: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.65)',
   },
   centeredCard: {

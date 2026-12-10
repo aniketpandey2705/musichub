@@ -4,6 +4,7 @@ import { Play } from 'lucide-react'
 import type { SearchResult } from '@/types'
 import { formatDuration, formatViews, formatPublishedDate } from '@/utils/format'
 import { usePlayerStore } from '@/stores/playerStore'
+import { useSongContextMenuStore } from '@/stores/songContextMenuStore'
 import { SongActions } from './SongActions'
 import { getProxyImageUrl, cacheImageToDisk, useCachedImage } from '@/utils/image'
 
@@ -18,6 +19,7 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
   const isPlaying      = usePlayerStore(s => s.isPlaying)
   const playTrack      = usePlayerStore(s => s.playTrack)
   const togglePlayPause = usePlayerStore(s => s.togglePlayPause)
+  const openContextMenu = useSongContextMenuStore(s => s.openMenu)
   const cachedSrcUrl = useCachedImage(result.video_id, result.thumbnail_url)
 
   const songMeta = {
@@ -37,6 +39,7 @@ export const SongCard = React.memo(function SongCard({ result, index, variant = 
       role="button"
       tabIndex={0}
       onClick={() => isCurrent ? togglePlayPause() : playTrack(songMeta)}
+      onContextMenu={(e) => openContextMenu(e, songMeta)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()

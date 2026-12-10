@@ -1,11 +1,22 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { getProxyStreamUrl, startPlay, getHighlights, addHighlight, deleteHighlight } from '@/api/player'
+import { getRecommendations } from '@/api/search'
 import type { PlayRequest, HighlightResponse } from '@/api/player'
 import { cacheAudio, getCachedAudio } from '@/utils/audioCache'
 import type { TrackPalette } from '@/types'
+import { useToastStore } from '@/stores/toastStore'
+import { resumeAudioAnalyser } from '@/utils/audioAnalyser'
 
 export type StreamStatus = 'idle' | 'downloading' | 'playing' | 'error'
+
+let skipTimerInterval: ReturnType<typeof setInterval> | null = null
+function clearSkipTimer() {
+  if (skipTimerInterval) {
+    clearInterval(skipTimerInterval)
+    skipTimerInterval = null
+  }
+}
 
 export const LOADING_MESSAGES = [
   'Grabbing your song…',
@@ -79,6 +90,7 @@ export const LOADING_MESSAGES = [
 const globalAudio = (window as any).__APP_AUDIO__ || new Audio()
 if (!(window as any).__APP_AUDIO__) {
   globalAudio.preload = 'auto'
+  globalAudio.crossOrigin = 'anonymous'
   ;(window as any).__APP_AUDIO__ = globalAudio
 }
 export const audio = globalAudio
@@ -160,6 +172,8 @@ interface PlayerStore {
   isMuted: boolean
   shuffle: boolean
   repeat: RepeatMode
+  autoplay: boolean
+  isLoadingAutoplay: boolean
   isQueueOpen: boolean
   isFullPlayerOpen: boolean
 
@@ -169,12 +183,14 @@ interface PlayerStore {
   downloadedBytes: number
   totalBytes: number
   downloadError: string | null
+  skipCountdown: number | null
 
   highlights: HighlightResponse[]
 
   setCurrentTime: (t: number) => void
   setIsPlaying: (v: boolean) => void
   onTrackEnded: () => void
+  handlePlaybackFailure: (reason: string, trackTempId?: string) => void
 
   playContext: (type: ContextType, id: string | null, tracks: PlayRequest[]) => void
   playTrack: (song: PlayRequest) => Promise<void>
@@ -184,10 +200,13 @@ interface PlayerStore {
   jumpTo: (source: 'userQueue' | 'context', index: number) => void
   
   removeUserQueueItem: (i: number) => void
+  moveUserQueueItem: (from: number, to: number) => void
   removeContextTrack: (tempId: string) => void
+  moveContextTrack: (fromUnplayedIdx: number, toUnplayedIdx: number) => void
+  playFromHistory: (historyIndex: number) => void
   clearUserQueue: () => void
   
-  playNext: () => void
+  playNext: () => Promise<void>
   playPrev: () => void
   togglePlayPause: () => Promise<void>
   seek: (t: number) => void
@@ -195,6 +214,7 @@ interface PlayerStore {
   toggleMute: () => void
   toggleShuffle: () => void
   cycleRepeat: () => void
+  toggleAutoplay: () => void
   toggleQueue: () => void
   clearQueue: () => void
   openFullPlayer: () => void
@@ -246,6 +266,8 @@ export const usePlayerStore = create<PlayerStore>()(
       isMuted: false,
       shuffle: false,
       repeat: 'none',
+      autoplay: true,
+      isLoadingAutoplay: false,
       isQueueOpen: false,
       isFullPlayerOpen: false,
 
@@ -255,11 +277,68 @@ export const usePlayerStore = create<PlayerStore>()(
       downloadedBytes: 0,
       totalBytes: 0,
       downloadError: null,
+      skipCountdown: null,
 
       highlights: [],
 
       setCurrentTime: (t) => set({ currentTime: t }),
       setIsPlaying: (v) => set({ isPlaying: v }),
+
+      handlePlaybackFailure: (reason: string, trackTempId?: string) => {
+        const state = get()
+        if (trackTempId && state.activeTrack?.tempId !== trackTempId) return
+        if (!state.activeTrack) return
+
+        clearSkipTimer()
+        audio.pause()
+
+        const { userQueue, context, repeat, activeTrack } = state
+        const hasNextTrack =
+          userQueue.length > 0 ||
+          context.index + 1 < context.tracks.length ||
+          (repeat === 'all' && context.tracks.length > 1)
+
+        if (!hasNextTrack) {
+          set({
+            isPlaying: false,
+            streamStatus: 'error',
+            downloadError: reason,
+            skipCountdown: null,
+          })
+          useToastStore
+            .getState()
+            .pushToast('error', `Failed to play "${activeTrack.title}". No next song in queue.`)
+          return
+        }
+
+        const failedTempId = activeTrack.tempId
+        set({
+          isPlaying: false,
+          streamStatus: 'error',
+          downloadError: reason,
+          skipCountdown: 3,
+        })
+        useToastStore
+          .getState()
+          .pushToast('error', `Failed to play "${activeTrack.title}" — playing next song in 3s...`)
+
+        let remaining = 3
+        skipTimerInterval = setInterval(() => {
+          const current = get()
+          if (current.activeTrack?.tempId !== failedTempId) {
+            clearSkipTimer()
+            return
+          }
+          remaining -= 1
+          if (remaining <= 0) {
+            clearSkipTimer()
+            set({ skipCountdown: null })
+            get().playNext()
+          } else {
+            set({ skipCountdown: remaining })
+          }
+        }, 1000)
+      },
 
       preloadNextTrack: async () => {
         const { userQueue, context, repeat } = get()
@@ -298,9 +377,19 @@ export const usePlayerStore = create<PlayerStore>()(
       },
 
       _play: async (track: Track, recordHistory: boolean = false) => {
+        clearSkipTimer()
         audio.pause()
         audio.currentTime = 0
-        set({ activeTrack: track, isPlaying: false, currentTime: 0, downloadError: null, highlights: [] })
+        set({
+          activeTrack: track,
+          isPlaying: false,
+          currentTime: 0,
+          streamStatus: 'idle',
+          downloadPercent: 0,
+          downloadError: null,
+          skipCountdown: null,
+          highlights: [],
+        })
         
         get().fetchHighlights(track.video_id)
         
@@ -324,11 +413,11 @@ export const usePlayerStore = create<PlayerStore>()(
             // Enter downloading state and listen for real progress
             set({ streamStatus: 'downloading', downloadPercent: 0, downloadedBytes: 0, totalBytes: 0, downloadError: null })
 
-            // Register progress listener
+            // Register per-track listeners so we don't wipe other requests' listeners
             let maxPercent = 0
-            window.electronAPI.onStreamProgress((data) => {
+            const unsubProgress = window.electronAPI.onStreamProgress((data) => {
               if (data.videoId !== track.video_id) return
-              // Clamp: never go backward
+              if (get().activeTrack?.tempId !== track.tempId) return
               if (data.percent > maxPercent) maxPercent = data.percent
               set({
                 downloadPercent: maxPercent,
@@ -336,21 +425,25 @@ export const usePlayerStore = create<PlayerStore>()(
                 totalBytes: data.totalBytes,
               })
             })
-            window.electronAPI.onStreamError((data) => {
+            const unsubError = window.electronAPI.onStreamError((data) => {
               if (data.videoId !== track.video_id) return
-              set({ streamStatus: 'error', downloadError: data.error })
+              if (get().activeTrack?.tempId !== track.tempId) return
+              set({ downloadError: data.error })
             })
 
-            const localUrl = await window.electronAPI.getStreamUrl(track.video_id)
-            
-            // Clean up listeners
-            window.electronAPI.removeStreamListeners()
+            let localUrl: string | null = null
+            try {
+              localUrl = await window.electronAPI.getStreamUrl(track.video_id)
+            } finally {
+              if (typeof unsubProgress === 'function') unsubProgress()
+              if (typeof unsubError === 'function') unsubError()
+            }
 
             if (get().activeTrack?.tempId !== track.tempId) return // Abort if a new song was played
 
             if (!localUrl) {
               console.error("Local yt-dlp failed to extract stream, and backend fallback is disabled.")
-              set({ isPlaying: false, streamStatus: 'error', downloadError: 'Failed to download audio' })
+              get().handlePlaybackFailure(get().downloadError || 'Failed to download audio', track.tempId)
               return
             }
             srcToPlay = localUrl
@@ -371,8 +464,18 @@ export const usePlayerStore = create<PlayerStore>()(
         if (get().activeTrack?.tempId !== track.tempId) return // Final check before setting src
 
         if (!isSameSrc(audio.src, srcToPlay)) audio.src = srcToPlay
-        audio.play().catch(console.error)
-        set({ isPlaying: true, streamStatus: 'playing', downloadPercent: 100 })
+        try {
+          resumeAudioAnalyser()
+          await audio.play()
+          if (get().activeTrack?.tempId !== track.tempId) return
+          set({ isPlaying: true, streamStatus: 'playing', downloadPercent: 100 })
+        } catch (err: any) {
+          if (get().activeTrack?.tempId !== track.tempId) return
+          if (err?.name === 'AbortError') return
+          console.error('audio.play() failed:', err)
+          get().handlePlaybackFailure('Failed to play audio', track.tempId)
+          return
+        }
 
         if (recordHistory) {
           try {
@@ -505,13 +608,14 @@ export const usePlayerStore = create<PlayerStore>()(
         }
       },
 
-      playNext: () => {
-        const { activeTrack, userQueue, context, history, repeat } = get()
-        
-        let nextHistory = history
-        if (activeTrack) {
-          nextHistory = [...history, activeTrack]
-        }
+      playNext: async () => {
+        clearSkipTimer()
+        set({ skipCountdown: null })
+        const { activeTrack, userQueue, context, history, repeat, autoplay, isLoadingAutoplay } = get()
+
+        const nextHistory = activeTrack
+          ? [...history, activeTrack].slice(-50)
+          : history
 
         if (userQueue.length > 0) {
           const next = userQueue[0]
@@ -524,13 +628,65 @@ export const usePlayerStore = create<PlayerStore>()(
         if (nextIndex < context.tracks.length) {
           set({ context: { ...context, index: nextIndex }, history: nextHistory })
           get()._play(context.tracks[nextIndex], true)
-        } else if (repeat === 'all' && context.tracks.length > 0) {
+          return
+        }
+
+        if (repeat === 'all' && context.tracks.length > 0) {
           set({ context: { ...context, index: 0 }, history: nextHistory })
           get()._play(context.tracks[0], true)
-        } else {
-          set({ isPlaying: false, activeTrack: null, history: nextHistory })
-          audio.pause()
+          return
         }
+
+        // Autoplay Radio when queue finishes cleanly
+        if (autoplay && activeTrack && !isLoadingAutoplay) {
+          set({ isLoadingAutoplay: true })
+          try {
+            const res = await getRecommendations(activeTrack.video_id, 15)
+            const recentIds = new Set(
+              [activeTrack.video_id, ...nextHistory.slice(-15).map((t) => t.video_id)]
+            )
+            const candidates = (res?.tracks ?? [])
+              .filter((t: any) => !recentIds.has(t.id ?? t.video_id))
+              .slice(0, 12)
+              .map((t: any) =>
+                createTrack({
+                  video_id: t.id ?? t.video_id,
+                  title: t.title,
+                  channel: t.channel ?? t.artist_name ?? '',
+                  thumbnail_url: t.thumbnail_url,
+                  duration: Number(t.duration) || 0,
+                })
+              )
+
+            if (candidates.length > 0) {
+              const appended = [...context.tracks, ...candidates]
+              set({
+                context: { ...context, tracks: appended, index: context.tracks.length },
+                history: nextHistory,
+                isLoadingAutoplay: false,
+              })
+              get()._play(candidates[0], true)
+              return
+            }
+          } catch (err) {
+            console.warn('Autoplay recommendations failed:', err)
+          } finally {
+            set({ isLoadingAutoplay: false })
+          }
+        }
+
+        // Clean stop: never leave FullPlayer open/blurred with activeTrack === null
+        audio.pause()
+        audio.currentTime = 0
+        set({
+          isPlaying: false,
+          activeTrack: null,
+          isFullPlayerOpen: false,
+          isQueueOpen: false,
+          currentTime: 0,
+          streamStatus: 'idle',
+          history: nextHistory,
+        })
       },
 
       playPrev: () => {
@@ -568,16 +724,28 @@ export const usePlayerStore = create<PlayerStore>()(
       },
 
       togglePlayPause: async () => {
-        const { isPlaying, activeTrack } = get()
+        const { isPlaying, activeTrack, streamStatus } = get()
         if (!activeTrack || activeTrack.status !== 'ready' || !activeTrack.audioUrl) return
-        
+
+        if (streamStatus === 'error' || audio.error) {
+          get().retryStream()
+          return
+        }
+
         if (isPlaying) {
           audio.pause()
           return
         }
-        
+
         if (audio.src && audio.src !== window.location.href) {
-          audio.play().catch(console.error)
+          try {
+            resumeAudioAnalyser()
+            await audio.play()
+          } catch (err: any) {
+            if (err?.name !== 'AbortError') {
+              get().handlePlaybackFailure('Failed to play audio', activeTrack.tempId)
+            }
+          }
           return
         }
         
@@ -652,9 +820,24 @@ export const usePlayerStore = create<PlayerStore>()(
         set((s) => ({ repeat: s.repeat === 'none' ? 'all' : s.repeat === 'all' ? 'one' : 'none' }))
         get().preloadNextTrack()
       },
+
+      toggleAutoplay: () => set((s) => ({ autoplay: !s.autoplay })),
       
       removeUserQueueItem: (i) => {
         set((s) => ({ userQueue: s.userQueue.filter((_, idx) => idx !== i) }))
+        get().preloadNextTrack()
+      },
+
+      moveUserQueueItem: (from, to) => {
+        set((s) => {
+          if (from === to || from < 0 || to < 0 || from >= s.userQueue.length || to >= s.userQueue.length) {
+            return {}
+          }
+          const next = [...s.userQueue]
+          const [moved] = next.splice(from, 1)
+          next.splice(to, 0, moved)
+          return { userQueue: next }
+        })
         get().preloadNextTrack()
       },
       
@@ -675,6 +858,32 @@ export const usePlayerStore = create<PlayerStore>()(
          })
          get().preloadNextTrack()
       },
+
+      moveContextTrack: (fromUnplayedIdx, toUnplayedIdx) => {
+        set((s) => {
+          const offset = s.context.index + 1
+          const from = offset + fromUnplayedIdx
+          const to = offset + toUnplayedIdx
+          if (from === to || from < offset || to < offset || from >= s.context.tracks.length || to >= s.context.tracks.length) {
+            return {}
+          }
+          const next = [...s.context.tracks]
+          const [moved] = next.splice(from, 1)
+          next.splice(to, 0, moved)
+          return { context: { ...s.context, tracks: next } }
+        })
+        get().preloadNextTrack()
+      },
+
+      playFromHistory: (historyIndex) => {
+        const { history, activeTrack } = get()
+        const target = history[historyIndex]
+        if (!target) return
+        const nextHistory = history.filter((_, i) => i !== historyIndex)
+        if (activeTrack) nextHistory.push(activeTrack)
+        set({ history: nextHistory.slice(-50) })
+        get()._play(target, true)
+      },
       
       clearUserQueue: () => {
         set({ userQueue: [] })
@@ -684,30 +893,38 @@ export const usePlayerStore = create<PlayerStore>()(
       toggleQueue: () => set((s) => ({ isQueueOpen: !s.isQueueOpen })),
       
       clearQueue: () => {
+        clearSkipTimer()
         audio.pause()
+        audio.currentTime = 0
         if (window.electronAPI) window.electronAPI.removeStreamListeners()
         set({ 
           context: { type: 'none', id: null, tracks: [], index: 0 },
           userQueue: [],
           history: [],
           activeTrack: null,
-          isPlaying: false, 
+          isPlaying: false,
+          isFullPlayerOpen: false,
+          isQueueOpen: false,
           currentTime: 0,
           streamStatus: 'idle',
           downloadPercent: 0,
           downloadedBytes: 0,
           totalBytes: 0,
           downloadError: null,
+          skipCountdown: null,
         })
       },
       
-      openFullPlayer: () => set({ isFullPlayerOpen: true }),
+      openFullPlayer: () => {
+        if (get().activeTrack) set({ isFullPlayerOpen: true })
+      },
       closeFullPlayer: () => set({ isFullPlayerOpen: false }),
 
       retryStream: () => {
+        clearSkipTimer()
         const { activeTrack } = get()
         if (activeTrack) {
-          set({ streamStatus: 'idle', downloadPercent: 0, downloadError: null })
+          set({ streamStatus: 'idle', downloadPercent: 0, downloadError: null, skipCountdown: null })
           get()._play(activeTrack, true)
         }
       },
@@ -779,6 +996,7 @@ export const usePlayerStore = create<PlayerStore>()(
         isMuted: s.isMuted,
         shuffle: s.shuffle,
         repeat: s.repeat,
+        autoplay: s.autoplay,
       }),
     }
   )

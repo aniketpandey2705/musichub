@@ -8,18 +8,21 @@
 // ─── Colors ───────────────────────────────────────────────────────────────────
 
 export const Colors = {
-  // Base backgrounds
+  // Base backgrounds (matches frontend/src/index.css)
   bgBase: '#000000',
-  bgSurface: 'rgba(255,255,255,0.04)',     // glass card / list surface
-  bgElevated: 'rgba(255,255,255,0.08)',    // elevated glass (modals, inputs)
+  bgSurface: 'rgba(255,255,255,0.03)',     // glass card / list surface
+  bgElevated: 'rgba(255,255,255,0.06)',    // elevated glass (modals, inputs)
   bgSheet: '#12121A',                      // bottom sheets — sleek dark glass
   bgOverlay: 'rgba(0,0,0,0.70)',           // dimmer behind sheets/modals
   bgTabBar: '#000000',                     // jet black bottom bar
+  cardPanelBg: 'rgba(0,0,0,0.62)',         // hero card bottom frosted panel
+  cardEmptyBg: '#1C1C1E',
 
-
-  // Accent — lime-green, used ONLY for: active tab, play button, active pill, seek bar
-  accent: '#C6F135',
-  accentInk: '#0A0A0F',                   // text on accent-filled surfaces
+  // Accent — Premium Apple Music Red/Pink (#FF2D55) matching web app
+  accent: '#FF2D55',
+  accentMuted: 'rgba(255,45,85,0.14)',
+  accentGlow: 'rgba(255,45,85,0.35)',
+  accentInk: '#FFFFFF',                   // white text on accent-filled surfaces
 
   // Text
   textPrimary: '#F0F0F5',

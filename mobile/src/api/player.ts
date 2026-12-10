@@ -24,6 +24,19 @@ export const playerApi = {
         { params: { title, artist } }
       )
       .then((r) => r.data),
+
+  getHighlights: (video_id: string) =>
+    apiClient
+      .get<{ timestamp: number; count: number; is_liked_by_me?: boolean }[]>(
+        `/player/${video_id}/highlights`
+      )
+      .then((r) => r.data),
+
+  markHighlight: (video_id: string, timestamp: number) =>
+    apiClient.post(`/player/${video_id}/highlights`, { timestamp }).then((r) => r.data),
+
+  removeHighlight: (video_id: string, timestamp: number) =>
+    apiClient.delete(`/player/${video_id}/highlights/${timestamp}`).then((r) => r.data),
 }
 
 
