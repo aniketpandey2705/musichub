@@ -91,8 +91,11 @@ export async function getSearchSuggestions(query: string): Promise<string[]> {
   return data
 }
 
-export async function getArtistDetails(channelId: string): Promise<ArtistDetailResponse> {
-  const { data } = await apiClient.get<ArtistDetailResponse>(`/search/artist/${encodeURIComponent(channelId)}`)
+export async function getArtistDetails(channelId: string, name?: string): Promise<ArtistDetailResponse> {
+  const { data } = await apiClient.get<ArtistDetailResponse>(
+    `/search/artist/${encodeURIComponent(channelId)}`,
+    { params: name ? { name } : undefined },
+  )
   return data
 }
 

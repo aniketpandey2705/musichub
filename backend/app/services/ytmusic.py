@@ -401,7 +401,7 @@ def _normalize_track_item(
     artists_list = item.get("artists") or []
     artist_name = ", ".join(a.get("name", "") for a in artists_list if isinstance(a, dict) and a.get("name"))
     if not artist_name:
-        artist_name = item.get("author") or "Unknown Artist"
+        artist_name = item.get("artist") or item.get("author") or "Unknown Artist"
 
     album_info = item.get("album")
     if isinstance(album_info, dict):
@@ -476,16 +476,62 @@ def search_ytmusic_albums(query: str, limit: int = 15) -> list[dict]:
     return results
 
 
-def get_ytmusic_artist(channel_id: str) -> dict:
+def get_ytmusic_artist(channel_id: str, fallback_name: str | None = None) -> dict:
     """Fetch full artist profile, top songs, albums, and singles."""
-    data = _run_ytmusic(lambda c: c.get_artist(channel_id))
+    try:
+        data = _run_ytmusic(lambda c: c.get_artist(channel_id))
+    except Exception as exc:
+        if fallback_name:
+            logger.warning(f"get_artist({channel_id}) failed ({exc}); falling back to search for '{fallback_name}'")
+            raw_songs = search_ytmusic_songs(fallback_name, limit=15)
+            songs = [
+                {
+                    "video_id": s["id"],
+                    "title": s["title"],
+                    "channel": s["channel"],
+                    "thumbnail_url": s["thumbnail_url"],
+                    "duration": s["duration"],
+                    "view_count": s.get("view_count"),
+                    "published_date": s.get("upload_date"),
+                    "url": s["webpage_url"],
+                }
+                for s in raw_songs
+            ]
+            albums = search_ytmusic_albums(fallback_name, limit=10)
+            return {
+                "channel_id": channel_id,
+                "name": fallback_name,
+                "description": None,
+                "subscribers": None,
+                "views": None,
+                "thumbnail_url": get_artist_thumbnail(fallback_name) or "",
+                "songs": songs,
+                "albums": albums,
+                "singles": [],
+            }
+        raise
+
     thumb = _extract_best_thumbnail(data.get("thumbnails") or [])
 
     songs: list[dict] = []
-    for item in (data.get("songs") or {}).get("results") or []:
+    songs_section = data.get("songs") or {}
+    for item in songs_section.get("results") or []:
         norm = _normalize_track_item(item)
         if norm:
             songs.append(norm)
+
+    # If get_artist returned a songs playlist browseId with few/no inline results, fetch it
+    if len(songs) < 5 and songs_section.get("browseId"):
+        try:
+            pl = _run_ytmusic(lambda c: c.get_playlist(songs_section["browseId"], limit=15))
+            seen_ids = {s["video_id"] for s in songs}
+            for item in pl.get("tracks") or []:
+                norm = _normalize_track_item(item)
+                if norm and norm["video_id"] not in seen_ids:
+                    songs.append(norm)
+                    seen_ids.add(norm["video_id"])
+        except Exception:
+            pass
 
     def _parse_releases(key: str, default_type: str) -> list[dict]:
         items: list[dict] = []
@@ -503,16 +549,26 @@ def get_ytmusic_artist(channel_id: str) -> dict:
             })
         return items
 
+    albums = _parse_releases("albums", "Album")
+    singles = _parse_releases("singles", "Single")
+    artist_name = data.get("name") or fallback_name or "Unknown Artist"
+
+    if not albums and artist_name != "Unknown Artist":
+        try:
+            albums = search_ytmusic_albums(artist_name, limit=10)
+        except Exception:
+            pass
+
     return {
         "channel_id": channel_id,
-        "name": data.get("name") or "Unknown Artist",
+        "name": artist_name,
         "description": data.get("description"),
         "subscribers": data.get("subscribers"),
         "views": data.get("views"),
         "thumbnail_url": thumb,
         "songs": songs,
-        "albums": _parse_releases("albums", "Album"),
-        "singles": _parse_releases("singles", "Single"),
+        "albums": albums,
+        "singles": singles,
     }
 
 

@@ -91,15 +91,15 @@ async def search_suggestions(q: str = Query(..., min_length=1)):
 
 
 @router.get("/artist/{channel_id}", response_model=ArtistDetailResponse)
-async def get_artist_detail(channel_id: str):
+async def get_artist_detail(channel_id: str, name: str | None = Query(None)):
     """Fetch artist details, top songs, albums, and singles."""
     cache_key = f"ytm:artist:{channel_id}"
     cached = await get_cache(cache_key)
     if cached:
         return ArtistDetailResponse(**cached)
     try:
-        data = await asyncio.to_thread(get_ytmusic_artist, channel_id)
-        await set_cache(cache_key, data, ttl=1800)
+        data = await asyncio.to_thread(get_ytmusic_artist, channel_id, name)
+        await set_cache(cache_key, data, ttl_seconds=1800)
         return ArtistDetailResponse(**data)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Failed to load artist: {exc}")
@@ -114,7 +114,7 @@ async def get_album_detail(browse_id: str):
         return AlbumDetailResponse(**cached)
     try:
         data = await asyncio.to_thread(get_ytmusic_album, browse_id)
-        await set_cache(cache_key, data, ttl=3600)
+        await set_cache(cache_key, data, ttl_seconds=3600)
         return AlbumDetailResponse(**data)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Failed to load album: {exc}")
@@ -130,7 +130,7 @@ async def get_top_charts(country: str = Query("ZZ", min_length=2, max_length=2))
         return ChartsResponse(**cached)
     try:
         data = await asyncio.to_thread(get_ytmusic_charts, code)
-        await set_cache(cache_key, data, ttl=1800)
+        await set_cache(cache_key, data, ttl_seconds=1800)
         return ChartsResponse(**data)
     except Exception:
         return ChartsResponse(country=code, songs=[], artists=[])
