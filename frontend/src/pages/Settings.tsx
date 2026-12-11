@@ -23,7 +23,7 @@ import { useThemeStore } from '@/stores/themeStore'
 import { YouTubeIframeTester } from '@/components/YouTubeIframeTester'
 import { ShareProfileCardModal } from '@/components/ShareProfileCardModal'
 
-const APP_VERSION = '0.1.0'
+const APP_VERSION = '0.1.1'
 
 export function Settings() {
   const qc = useQueryClient()
@@ -1124,7 +1124,7 @@ export function Settings() {
         {/* Footer info */}
         <div className="mt-16 text-center pb-8">
           <p className={`text-[10px] font-black uppercase tracking-[0.2em] mb-3 ${isLight ? 'text-neutral-400' : 'text-white/20'}`}>Audixel Desktop · v{APP_VERSION}</p>
-          <div className="flex items-center justify-center gap-3 mb-4 text-xs font-semibold">
+          <div className="flex flex-wrap items-center justify-center gap-3 mb-4 text-xs font-semibold">
             <Link
               to="/legal?tab=terms"
               className={`hover:underline transition-colors ${isLight ? 'text-neutral-600 hover:text-neutral-900' : 'text-white/60 hover:text-white'}`}
@@ -1138,6 +1138,21 @@ export function Settings() {
             >
               Privacy &amp; Open-Source Policy
             </Link>
+            <span className={isLight ? 'text-neutral-300' : 'text-white/20'}>•</span>
+            <Link
+              to="/legal?tab=safety"
+              className={`hover:underline transition-colors ${isLight ? 'text-neutral-600 hover:text-neutral-900' : 'text-white/60 hover:text-white'}`}
+            >
+              Data Safety
+            </Link>
+            <span className={isLight ? 'text-neutral-300' : 'text-white/20'}>•</span>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('audixel:open-whats-new'))}
+              className={`hover:underline transition-colors ${isLight ? 'text-neutral-600 hover:text-neutral-900' : 'text-white/60 hover:text-white'}`}
+            >
+              What&apos;s New
+            </button>
           </div>
           <div className="flex flex-wrap justify-center gap-1.5 opacity-70">
             {['FastAPI', 'React', 'Zustand', 'yt-dlp', 'Supabase'].map((tech) => (

@@ -7,29 +7,29 @@ export const TOUR_REPLAY_EVENT = 'audixel:replay-tour'
 
 const TOUR_STEPS = [
   {
-    title: 'Welcome to Audixel',
-    body: 'Browse Home for daily picks, press Ctrl + K or / anytime to jump straight to Search, and organize your music in Library.',
-    highlights: ['Ctrl + K / / Search', 'Home', 'Library'],
+    title: 'Welcome to Audixel v0.1.1',
+    body: 'Browse Home for daily picks, press Ctrl + K or / anytime to search Songs, Artists, Albums, and Top Charts, and save albums straight to your playlists.',
+    highlights: ['Ctrl + K / / Search', 'Artists & Albums', 'Top Charts'],
   },
   {
-    title: 'Full Player & Experience Mode',
-    body: 'Click or scroll up on the bottom MiniPlayer to open the Full Player. Press L to toggle synced Lyrics and E to enter fullscreen Experience Mode.',
-    highlights: ['L — Lyrics', 'E — Experience', 'Esc — Close'],
+    title: 'Depth, Airplane & Experience Modes',
+    body: 'Click or scroll up on the MiniPlayer to open the Full Player. Press L for Lyrics and E for fullscreen — switch between Experience, Aura, Depth (glass refraction), and Airplane (3D flight).',
+    highlights: ['L — Lyrics', 'E — Fullscreen', 'Depth & Airplane'],
   },
   {
     title: 'Right-Click Song Menu',
     body: 'Right-click any song card or row to queue with Play Next or Add to Queue, toggle Like, or hover Download and Add to Playlist.',
-    highlights: ['Right-Click Song', 'Hover Download & Playlist'],
+    highlights: ['Right-Click Song', 'Queue & Playlist'],
   },
   {
     title: 'Floating Minimize Player',
-    body: 'Minimize the desktop window to reveal the compact Acrylic pill at top-center. Drag it anywhere, click the cover or title to expand, and click the card to collapse.',
+    body: 'Minimize the desktop window to reveal the compact pill at top-center. Drag it anywhere, click the cover or title to expand, and click the background to collapse.',
     highlights: ['Minimize Window', 'Click to Expand / Collapse'],
   },
   {
-    title: 'Shortcuts & Profile Card',
-    body: 'Control playback with Space, N / P, ← / → (seek 5s), and ↑ / ↓ (volume). Visit Settings to customize your Profile Card and export a shareable PNG.',
-    highlights: ['Space', 'N / P', '← / →', '↑ / ↓'],
+    title: 'Settings, Cookies & Low RAM Mode',
+    body: 'Control playback with Space, N / P, ← / →, and ↑ / ↓. Visit Settings to connect YouTube Account Cookies for age-restricted tracks or enable Low RAM Mode.',
+    highlights: ['YouTube Cookies', 'Low RAM Mode', 'Data Safety'],
   },
 ]
 
