@@ -63,12 +63,37 @@
 
 - **Latest Release**: `v0.1.1`
 
-### Option A: Desktop Installer (Windows)
+### Option A: For Users — Install & Sign In (Windows Desktop)
 
-1. Download or build `Audixel Setup 0.1.1.exe` (located in `frontend/release/` after building).
-2. Run the installer and launch **Audixel**.
-3. Sign in or create an account to sync your playlists, favorites, and listening history.
-4. _(Optional)_ To play age-restricted YouTube tracks, open **Settings → System Health → YouTube Account Cookies** and click **Connect YouTube** to sign in once locally.
+No coding tools or Python/Node setup required. Follow these steps to install **Audixel v0.1.1**:
+
+#### Step 1: Download the Installer
+1. Go to the **Releases** page (or use the shared `Audixel Setup 0.1.1.exe` file).
+2. Download **`Audixel Setup 0.1.1.exe`** to your computer (e.g., your `Downloads` folder).
+
+#### Step 2: Run the Installer
+1. Double-click **`Audixel Setup 0.1.1.exe`**.
+2. If Windows Defender SmartScreen shows *"Windows protected your PC"* (common for open-source apps without a paid code-signing certificate):
+   - Click **More info** → **Run anyway**.
+3. Wait a few seconds for the installer to finish — **Audixel** will launch automatically and add a shortcut to your Desktop / Start Menu.
+
+#### Step 3: Create an Account or Sign In
+1. On the welcome screen, choose **Sign Up** (if you are new) or **Sign In** (if you already have an account).
+2. For **Sign Up**:
+   - Enter your **Name**, **Username**, **Email**, and **Password**.
+   - Click **Create Account** (if email verification is enabled, check your inbox and confirm your email, then return and sign in).
+3. For **Sign In**:
+   - Enter your **Email** and **Password**, then click **Sign In**.
+   - Your session stays signed in automatically across app restarts until you explicitly log out.
+
+#### Step 4: Quick First-Time Setup (Inside the App)
+1. **Welcome Tour**: Follow or skip the short 5-step tour to learn shortcuts (`Ctrl + K` to search, `L` for lyrics, `E` for fullscreen modes).
+2. **Play Your First Song**: Click **Search** (or press `Ctrl + K`), type any song, artist, or album, and click to play.
+3. _(Optional)_ **Enable Age-Restricted Tracks**:
+   - Open **Settings → System Health → YouTube Account Cookies** and click **Connect YouTube**.
+   - Sign in with your Google/YouTube account in the popup window — your cookies stay 100% local on your PC.
+4. _(Optional)_ **Low-Memory PCs**:
+   - Open **Settings → System Health** and turn **Low RAM Mode** **On** to reduce memory usage.
 
 ### Option B: Run from Source (Development)
 
