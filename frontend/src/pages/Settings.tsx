@@ -211,6 +211,43 @@ export function Settings() {
   const retryStream = usePlayerStore((s) => s.retryStream)
   const hasElectronYtdlp = typeof window !== 'undefined' && Boolean((window as unknown as { electronAPI?: { getStreamUrl?: unknown } }).electronAPI?.getStreamUrl)
 
+  const [ytConnected, setYtConnected] = useState(false)
+  const [ytAuthBusy, setYtAuthBusy] = useState(false)
+
+  useEffect(() => {
+    window.electronAPI?.getYoutubeAuthStatus?.().then((res) => {
+      setYtConnected(Boolean(res?.connected))
+    }).catch(() => {})
+  }, [])
+
+  const handleConnectYoutube = async () => {
+    if (!window.electronAPI?.connectYoutubeAccount || ytAuthBusy) return
+    setYtAuthBusy(true)
+    try {
+      const res = await window.electronAPI.connectYoutubeAccount()
+      setYtConnected(Boolean(res?.connected))
+      if (res?.connected) {
+        pushToast('success', 'YouTube account connected for age-restricted tracks.')
+      }
+    } catch {
+      pushToast('error', 'Failed to connect YouTube account.')
+    } finally {
+      setYtAuthBusy(false)
+    }
+  }
+
+  const handleDisconnectYoutube = async () => {
+    if (!window.electronAPI?.disconnectYoutubeAccount || ytAuthBusy) return
+    setYtAuthBusy(true)
+    try {
+      await window.electronAPI.disconnectYoutubeAccount()
+      setYtConnected(false)
+      pushToast('info', 'YouTube cookies cleared.')
+    } finally {
+      setYtAuthBusy(false)
+    }
+  }
+
   const { data: quota, isLoading: isCheckingQuota } = useQuery({
     queryKey: ['systemQuota'],
     queryFn: getQuotaStatus,
@@ -940,6 +977,47 @@ export function Settings() {
             </div>
           </SettingRow>
 
+          <SettingRow
+            title="YouTube Account Cookies"
+            description="Sign in once so yt-dlp can stream age-restricted tracks"
+          >
+            {!hasElectronYtdlp ? (
+              <span className={`text-xs font-bold ${isLight ? 'text-neutral-400' : 'text-white/40'}`}>
+                Desktop Required
+              </span>
+            ) : (
+              <div className="flex items-center gap-3">
+                <span className={`flex items-center gap-1.5 text-xs font-bold ${
+                  ytConnected ? 'text-green-500' : isLight ? 'text-neutral-500' : 'text-white/45'
+                }`}>
+                  <span className={`w-2 h-2 rounded-full ${ytConnected ? 'bg-green-500' : 'bg-white/25'}`} />
+                  {ytConnected ? 'Connected' : 'Not connected'}
+                </span>
+                {ytConnected ? (
+                  <button
+                    onClick={handleDisconnectYoutube}
+                    disabled={ytAuthBusy}
+                    className={`flex h-8 items-center rounded-[8px] px-3.5 text-xs font-bold transition-all btn-press disabled:opacity-50 ${
+                      isLight
+                        ? 'bg-neutral-100 hover:bg-neutral-200 text-neutral-700'
+                        : 'bg-white/5 hover:bg-white/10 text-white/70 border border-white/10'
+                    }`}
+                  >
+                    Disconnect
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleConnectYoutube}
+                    disabled={ytAuthBusy}
+                    className="flex h-8 items-center rounded-[8px] px-3.5 text-xs font-bold bg-accent text-white hover:brightness-110 transition-all btn-press disabled:opacity-50"
+                  >
+                    {ytAuthBusy ? 'Signing in...' : 'Connect YouTube'}
+                  </button>
+                )}
+              </div>
+            )}
+          </SettingRow>
+
           <SettingRow title="YouTube Daily Quota" description="API search request allocation">
             <div className="flex flex-col items-end">
               {isCheckingQuota ? (
@@ -952,6 +1030,24 @@ export function Settings() {
                 <span className={`text-xs font-bold ${isLight ? 'text-neutral-400' : 'text-white/30'}`}>Unavailable</span>
               )}
             </div>
+          </SettingRow>
+
+          <SettingRow
+            title="Low RAM Mode"
+            description="Disables heavy WebGL glass shaders & edge visualizers to save memory"
+          >
+            <button
+              onClick={() => useThemeStore.getState().setLowRamMode(!useThemeStore.getState().lowRamMode)}
+              className={`flex h-8 items-center rounded-[8px] px-4 text-xs font-bold transition-all btn-press ${
+                useThemeStore((s) => s.lowRamMode)
+                  ? 'bg-accent text-white shadow-sm'
+                  : isLight
+                  ? 'bg-neutral-100 hover:bg-neutral-200 text-neutral-800'
+                  : 'bg-white/5 hover:bg-white/10 text-white/70 border border-white/10'
+              }`}
+            >
+              {useThemeStore((s) => s.lowRamMode) ? 'On' : 'Off'}
+            </button>
           </SettingRow>
         </Section>
 

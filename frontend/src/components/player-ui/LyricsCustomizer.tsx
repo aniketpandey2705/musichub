@@ -29,6 +29,8 @@ export const LyricsCustomizer = memo(function LyricsCustomizer({
   onLyricsOffsetChange,
   experienceVisualMode = 'streak',
   onVisualModeChange,
+  depthGlassEnabled = true,
+  onDepthGlassChange,
   primaryColor,
 }: LyricsCustomizerProps) {
   const isLight = useThemeStore((s) => s.theme === 'light')
@@ -99,16 +101,48 @@ export const LyricsCustomizer = memo(function LyricsCustomizer({
                 : 'bg-[#121215]/95 border-white/[0.09] shadow-[0_20px_50px_rgba(0,0,0,0.8)] text-white'
             }`}
           >
-            {lyricsMode === 'aura' || lyricsMode === 'depth' ? (
-              <div
-                className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-[11px] font-medium ${trackCls} ${
-                  isLight ? 'text-neutral-700' : 'text-white/75'
-                }`}
-              >
-                <span>{lyricsMode === 'depth' ? 'Z-Axis Motion Blur' : 'Centered Stage'}</span>
-                <span className="text-[10px] uppercase tracking-wider opacity-55">
-                  {lyricsMode === 'depth' ? 'Art Glow' : 'Word Sync'}
-                </span>
+            {lyricsMode === 'aura' || lyricsMode === 'depth' || lyricsMode === 'airplane' ? (
+              <div className="flex flex-col gap-2">
+                <div
+                  className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-[11px] font-medium ${trackCls} ${
+                    isLight ? 'text-neutral-700' : 'text-white/75'
+                  }`}
+                >
+                  <span>
+                    {lyricsMode === 'depth'
+                      ? 'Z-Axis Motion Blur'
+                      : lyricsMode === 'airplane'
+                        ? '3D Multi-Direction Flight'
+                        : 'Centered Stage'}
+                  </span>
+                  <span className="text-[10px] uppercase tracking-wider opacity-55">
+                    {lyricsMode === 'depth'
+                      ? 'Art Glow'
+                      : lyricsMode === 'airplane'
+                        ? 'Airplane'
+                        : 'Word Sync'}
+                  </span>
+                </div>
+                {(lyricsMode === 'depth' || lyricsMode === 'airplane') && onDepthGlassChange && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={labelCls}>Glass Ripples</span>
+                    <button
+                      type="button"
+                      onClick={() => onDepthGlassChange(!depthGlassEnabled)}
+                      className={`px-3 py-1 rounded-md text-xs font-semibold border transition-all ${
+                        depthGlassEnabled
+                          ? isLight
+                            ? 'bg-neutral-900 text-white border-neutral-900'
+                            : 'bg-white/20 text-white border-white/25'
+                          : isLight
+                            ? 'bg-neutral-100 text-neutral-500 border-neutral-200'
+                            : 'bg-white/[0.04] text-white/45 border-white/10'
+                      }`}
+                    >
+                      {depthGlassEnabled ? 'On' : 'Off'}
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <>

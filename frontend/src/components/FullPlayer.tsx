@@ -7,6 +7,7 @@ import { getLyrics } from '@/api/player'
 import { SongActions } from './SongActions'
 import { getProxyImageUrl } from '@/utils/image'
 import { useSongColor } from '@/utils/useSongColor'
+import { useThemeStore } from '@/stores/themeStore'
 import { resumeAudioAnalyser } from '@/utils/audioAnalyser'
 import {
   ExperienceLyrics,
@@ -32,6 +33,7 @@ export function FullPlayer() {
   // ── Granular store selectors ──
   const track = usePlayerStore(s => s.activeTrack)
   const isPlaying = usePlayerStore(s => s.isPlaying)
+  const lowRamMode = useThemeStore(s => s.lowRamMode)
   const isQueueOpen = usePlayerStore(s => s.isQueueOpen)
   const streamStatus = usePlayerStore(s => s.streamStatus)
   const downloadPercent = usePlayerStore(s => s.downloadPercent)
@@ -43,7 +45,7 @@ export function FullPlayer() {
   const highlights = usePlayerStore(s => s.highlights)
 
   const [showLyrics, setShowLyrics] = useState(false)
-  const [lyricsMode, setLyricsMode] = useState<'experience' | 'aura' | 'depth' | 'classic'>('experience')
+  const [lyricsMode, setLyricsMode] = useState<'experience' | 'aura' | 'depth' | 'airplane' | 'classic'>('experience')
   const [isTransitioning, setIsTransitioning] = useState(false)
 
   // Experience Mode Lyrics Arrangement & Customization
@@ -62,6 +64,30 @@ export function FullPlayer() {
     const saved = localStorage.getItem('experience_visual_mode')
     return saved === 'aura' ? 'aura' : 'streak'
   })
+
+  const [depthGlassEnabled, setDepthGlassEnabled] = useState<boolean>(() => {
+    return localStorage.getItem('depth_glass_ripples') !== 'false'
+  })
+
+  const [clockNow, setClockNow] = useState<Date>(() => new Date())
+
+  useEffect(() => {
+    const id = window.setInterval(() => setClockNow(new Date()), 10_000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  const [clockHours, clockMinutes] = useMemo(() => {
+    const raw = clockNow
+      .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      .replace(/\s?(AM|PM)$/i, '')
+    const [h = '00', m = '00'] = raw.split(':')
+    return [h, m]
+  }, [clockNow])
+
+  const handleDepthGlassChange = useCallback((enabled: boolean) => {
+    setDepthGlassEnabled(enabled)
+    localStorage.setItem('depth_glass_ripples', String(enabled))
+  }, [])
 
   const handleTextColorChange = useCallback((color: string) => {
     setLyricsTextColor(color)
@@ -243,34 +269,37 @@ export function FullPlayer() {
     >
       {/* Moving Ambient Fluid Aurora Background ONLY in Experience Streak Mode */}
       <ExperienceAmbientBackground
-        active={isImmersive && showLyrics && lyricsMode === 'experience' && experienceVisualMode === 'streak'}
+        active={!lowRamMode && isImmersive && showLyrics && lyricsMode === 'experience' && experienceVisualMode === 'streak'}
         primaryColor={songPalette.primary}
         secondaryColor={songPalette.secondary}
       />
 
-      {/* Edge Light Streak in Experience Streak Mode (steady) AND Depth Mode (audio-reactive) */}
+      {/* Edge Light Streak in Experience Streak Mode (steady) AND Depth/Airplane Mode (audio-reactive) */}
       <EdgeLightStreak
         active={
+          !lowRamMode &&
           isImmersive &&
           showLyrics &&
-          (lyricsMode === 'depth' || (lyricsMode === 'experience' && experienceVisualMode === 'streak'))
+          (lyricsMode === 'depth' || lyricsMode === 'airplane' || (lyricsMode === 'experience' && experienceVisualMode === 'streak'))
         }
-        audioReactive={lyricsMode === 'depth'}
+        audioReactive={lyricsMode === 'depth' || lyricsMode === 'airplane'}
         primaryColor={songPalette.primary}
         secondaryColor={songPalette.secondary}
       />
 
-      {/* Blurred Artcover + Music-Reactive Flowing Dot Gradients in Depth Mode */}
+      {/* Blurred Artcover + Music-Reactive Flowing Curve Glass Refraction in Depth & Airplane Modes */}
       <ArtBlurDotBackground
-        active={isImmersive && showLyrics && lyricsMode === 'depth'}
+        active={isImmersive && showLyrics && (lyricsMode === 'depth' || lyricsMode === 'airplane')}
         thumbnailUrl={track.thumbnail_url}
         primaryColor={songPalette.primary}
         secondaryColor={songPalette.secondary}
+        glassRipplesEnabled={depthGlassEnabled && !lowRamMode}
       />
 
       {/* Sound-Reactive Plasma Edge Aura in Aura Mode or Experience Aura Edge Mode */}
       <EdgeSoundAura
         active={
+          !lowRamMode &&
           isImmersive &&
           showLyrics &&
           (lyricsMode === 'aura' || (lyricsMode === 'experience' && experienceVisualMode === 'aura'))
@@ -288,6 +317,7 @@ export function FullPlayer() {
           showLyrics &&
           (lyricsMode === 'aura' ||
             lyricsMode === 'depth' ||
+            lyricsMode === 'airplane' ||
             (lyricsMode === 'experience' && experienceVisualMode === 'aura'))
             ? 'opacity-0'
             : isImmersive && showLyrics && lyricsMode === 'experience'
@@ -303,10 +333,10 @@ export function FullPlayer() {
         }}
       />
 
-      {/* Black Gradient Overlay from Right to Left (hidden in Depth mode so artcover fills 100% of screen) */}
+      {/* Black Gradient Overlay from Right to Left (hidden in Depth & Airplane modes so artcover fills 100% of screen) */}
       <div
         className={`absolute inset-0 pointer-events-none transition-[opacity,background-position] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
-          showLyrics && !(isImmersive && lyricsMode === 'depth') ? 'opacity-100' : 'opacity-0'
+          showLyrics && !(isImmersive && (lyricsMode === 'depth' || lyricsMode === 'airplane')) ? 'opacity-100' : 'opacity-0'
         }`}
         style={{
           background: 'linear-gradient(to left, var(--bg-base) 0%, var(--bg-base) 40%, color-mix(in srgb, var(--bg-base) 70%, transparent) 70%, transparent 100%)',
@@ -431,6 +461,8 @@ export function FullPlayer() {
             handleLyricsOffsetChange={handleLyricsOffsetChange}
             experienceVisualMode={experienceVisualMode}
             handleVisualModeChange={handleVisualModeChange}
+            depthGlassEnabled={depthGlassEnabled}
+            handleDepthGlassChange={handleDepthGlassChange}
             primaryColor={songPalette.primary}
           />
         </div>
@@ -464,7 +496,7 @@ export function FullPlayer() {
               <span className="text-sm font-bold">Loading lyrics...</span>
             </div>
           ) : syncedLines.length > 0 ? (
-            isImmersive && (lyricsMode === 'experience' || lyricsMode === 'aura' || lyricsMode === 'depth') ? (
+            isImmersive && (lyricsMode === 'experience' || lyricsMode === 'aura' || lyricsMode === 'depth' || lyricsMode === 'airplane') ? (
               <ExperienceLyrics
                 syncedLines={syncedLines}
                 seek={seek}
@@ -477,7 +509,9 @@ export function FullPlayer() {
                     ? 'center'
                     : lyricsMode === 'depth'
                       ? 'depth'
-                      : lyricsArrangement
+                      : lyricsMode === 'airplane'
+                        ? 'airplane'
+                        : lyricsArrangement
                 }
                 textColor={lyricsTextColor}
                 trackTitle={track.title}
@@ -640,6 +674,72 @@ export function FullPlayer() {
           </div>
         </div>
       </div>
+
+      {/* Top-Left Bold Liquid Glass Refracting Clock (Depth & Airplane Modes, no date) */}
+      {isImmersive && showLyrics && (lyricsMode === 'depth' || lyricsMode === 'airplane') && (
+        <div
+          className={`fixed z-40 pointer-events-none select-none transition-all duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
+            showControls
+              ? 'top-20 left-10 opacity-95'
+              : 'top-10 left-12 opacity-100'
+          }`}
+        >
+          {/* SVG displacement filter so the digits genuinely refract background light */}
+          <svg width="0" height="0" className="absolute pointer-events-none" aria-hidden="true">
+            <defs>
+              <filter id="clock-liquid-refract" x="-15%" y="-15%" width="130%" height="130%">
+                <feTurbulence
+                  type="fractalNoise"
+                  baseFrequency="0.016 0.024"
+                  numOctaves="2"
+                  seed="7"
+                  result="noise"
+                />
+                <feDisplacementMap
+                  in="SourceGraphic"
+                  in2="noise"
+                  scale="14"
+                  xChannelSelector="R"
+                  yChannelSelector="G"
+                />
+              </filter>
+            </defs>
+          </svg>
+
+          <div className="relative inline-flex items-baseline gap-1 text-6xl sm:text-7xl lg:text-[84px] font-bold tracking-[-0.04em] tabular-nums leading-none">
+            {/* Layer 1: Refracted & magnified background artwork inside the digits */}
+            <div
+              className="inline-flex items-baseline gap-1 bg-clip-text text-transparent"
+              style={{
+                backgroundImage: `url(${getProxyImageUrl(track.thumbnail_url)})`,
+                backgroundSize: '125% 125%',
+                backgroundPosition: '18% 22%',
+                backgroundAttachment: 'fixed',
+                filter: 'url(#clock-liquid-refract) saturate(1.55) brightness(1.35) contrast(1.15)',
+                WebkitBackgroundClip: 'text',
+              }}
+              aria-hidden="true"
+            >
+              <span>{clockHours}</span>
+              <span className="-translate-y-1 opacity-70">:</span>
+              <span>{clockMinutes}</span>
+            </div>
+
+            {/* Layer 2: Specular glass sheen, chromatic rim & inner highlight */}
+            <div
+              className="absolute inset-0 inline-flex items-baseline gap-1 bg-gradient-to-b from-white/85 via-white/20 to-white/55 bg-clip-text text-transparent mix-blend-screen"
+              style={{
+                WebkitTextStroke: '1px rgba(255, 255, 255, 0.34)',
+                filter: `drop-shadow(0 6px 24px rgba(0,0,0,0.45)) drop-shadow(0 0 16px ${songPalette.primary}55)`,
+              }}
+            >
+              <span>{clockHours}</span>
+              <span className="-translate-y-1 opacity-75">:</span>
+              <span>{clockMinutes}</span>
+            </div>
+          </div>
+        </div>
+      )}
     </motion.div>
   )
 }

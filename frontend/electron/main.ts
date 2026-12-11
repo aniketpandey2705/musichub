@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, protocol, screen } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, protocol, screen, session } from 'electron'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'projectsong-media', privileges: { bypassCSP: true, stream: true, supportFetchAPI: true, corsEnabled: true } }
@@ -39,9 +39,54 @@ process.env.PATH = `${ffmpegDir}${delimiter}${ffprobeDir}${delimiter}${process.e
 // Set up local folders
 const DOWNLOADS_DIR = join(app.getPath('music'), 'ProjectSong')
 const CACHE_DIR = join(app.getPath('userData'), 'StreamCache')
+const YT_COOKIES_PATH = join(app.getPath('userData'), 'yt-cookies.txt')
 
 fs.ensureDirSync(DOWNLOADS_DIR)
 fs.ensureDirSync(CACHE_DIR)
+
+function getValidCookiesPath(): string | null {
+  try {
+    if (fs.existsSync(YT_COOKIES_PATH) && fs.statSync(YT_COOKIES_PATH).size > 32) {
+      return YT_COOKIES_PATH
+    }
+  } catch {}
+  return null
+}
+
+async function exportYoutubeCookiesToNetscape(ses: Electron.Session): Promise<boolean> {
+  const allCookies = await ses.cookies.get({})
+  const ytCookies = allCookies.filter((c) => {
+    const d = (c.domain || '').toLowerCase()
+    return d.endsWith('youtube.com') || d.endsWith('google.com') || d.endsWith('googlevideo.com')
+  })
+
+  // Require actual YouTube-domain auth cookies (not just google.com) so yt-dlp's youtube.com requests are authenticated
+  const ytDomainAuthNames = new Set([
+    'LOGIN_INFO',
+    'SAPISID',
+    '__Secure-1PSID',
+    '__Secure-3PSID',
+    'SID',
+  ])
+  const hasYoutubeDomainAuth = ytCookies.some((c) => {
+    const d = (c.domain || '').toLowerCase()
+    return d.endsWith('youtube.com') && ytDomainAuthNames.has(c.name) && Boolean(c.value)
+  })
+  if (!hasYoutubeDomainAuth) return false
+
+  const lines = ['# Netscape HTTP Cookie File']
+  for (const c of ytCookies) {
+    const domain = c.domain || ''
+    const includeSubdomains = domain.startsWith('.') ? 'TRUE' : 'FALSE'
+    const path = c.path || '/'
+    const secure = c.secure ? 'TRUE' : 'FALSE'
+    const expires = c.expirationDate ? Math.floor(c.expirationDate) : Math.floor(Date.now() / 1000) + 86400 * 180
+    lines.push(`${domain}\t${includeSubdomains}\t${path}\t${secure}\t${expires}\t${c.name}\t${c.value}`)
+  }
+
+  await fs.writeFile(YT_COOKIES_PATH, lines.join('\n') + '\n', 'utf8')
+  return true
+}
 
 function cleanOldCache() {
   try {
@@ -101,9 +146,9 @@ function cacheStreamInBackground(videoId: string) {
   if (fs.existsSync(cacheFile) || fs.existsSync(join(CACHE_DIR, `${videoId}.m4a`)) || fs.existsSync(join(CACHE_DIR, `${videoId}.mp3`))) return;
 
   console.log(`\n⬇️ [Cache] Background caching stream for ${videoId}...`)
+  const cacheCookies = getValidCookiesPath()
   youtubedl(url, {
-    format: 'bestaudio/best',
-    extractorArgs: 'youtube:player_client=android',
+    format: 'bestaudio[ext=webm]/bestaudio/best',
     socketTimeout: 10,
     retries: 3,
     fragmentRetries: 3,
@@ -111,6 +156,7 @@ function cacheStreamInBackground(videoId: string) {
     noWarnings: true,
     quiet: true,
     noPlaylist: true,
+    ...(cacheCookies ? { cookies: cacheCookies } : {}),
   } as any).then(() => {
     console.log(`✅ [Cache] Background cache finished for ${videoId}`)
   }).catch((err: any) => {
@@ -185,6 +231,14 @@ function createMiniWidgetWindow() {
   })
 
   return miniWidgetWindow
+}
+
+function destroyMiniWidgetWindow() {
+  if (miniWidgetWindow && !miniWidgetWindow.isDestroyed()) {
+    miniWidgetWindow.destroy()
+  }
+  miniWidgetWindow = null
+  miniWidgetExpanded = false
 }
 
 function createWindow() {
@@ -273,25 +327,22 @@ function createWindow() {
   })
 
   mainWindow.on('restore', () => {
-    if (miniWidgetWindow && !miniWidgetWindow.isDestroyed()) {
-      miniWidgetWindow.hide()
-    }
+    destroyMiniWidgetWindow()
   })
 
   mainWindow.on('show', () => {
-    if (miniWidgetWindow && !miniWidgetWindow.isDestroyed()) {
-      miniWidgetWindow.hide()
-    }
+    destroyMiniWidgetWindow()
   })
 
   mainWindow.on('closed', () => {
-    if (miniWidgetWindow && !miniWidgetWindow.isDestroyed()) {
-      miniWidgetWindow.close()
-    }
-    miniWidgetWindow = null
+    destroyMiniWidgetWindow()
     mainWindow = null
   })
 }
+
+// Cap renderer V8 heap & Chromium disk cache to keep RAM low
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=512')
+app.commandLine.appendSwitch('disk-cache-size', String(50 * 1024 * 1024))
 
 app.whenReady().then(() => {
   // Register custom protocol for local media playback bypassing CORS
@@ -353,18 +404,36 @@ ipcMain.handle('getStreamUrl', async (_, videoId: string) => {
 
     console.log(`\n🎵 [Local yt-dlp] Downloading audio for ${videoId} to cache...`)
 
-    const maxRetries = 2
-    const retryIntervalMs = 1500
+    // Refresh cookies from persistent auth session in case YouTube cookies settled after login
+    try {
+      await exportYoutubeCookiesToNetscape(session.fromPartition('persist:yt-auth'))
+    } catch {}
+
+    const streamCookies = getValidCookiesPath()
+    const maxRetries = 3
+    const retryIntervalMs = 1000
     const attemptTimeoutMs = 45_000
+    // Use cookie-compatible clients (web, mweb, default) when signed in; android_vr ignores cookies
+    const clientFallbackArgs: Array<string | undefined> = streamCookies
+      ? [
+          'youtube:player_client=web,mweb',
+          undefined,
+          'youtube:player_client=tv,web',
+        ]
+      : [
+          undefined,
+          'youtube:player_client=tv,web',
+          'youtube:player_client=android_vr',
+        ]
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       let stderrLog = ''
       let subprocess: any = null
       let timeoutId: ReturnType<typeof setTimeout> | null = null
+      const extractorArgs = clientFallbackArgs[attempt - 1]
       try {
-        subprocess = youtubedl.exec(url, {
-          format: 'bestaudio/best',
-          extractorArgs: 'youtube:player_client=android',
+        const ytdlpOpts: Record<string, any> = {
+          format: attempt === 1 ? 'bestaudio[ext=webm]/bestaudio/best' : 'bestaudio/best',
           socketTimeout: 10,
           retries: 2,
           fragmentRetries: 2,
@@ -373,7 +442,14 @@ ipcMain.handle('getStreamUrl', async (_, videoId: string) => {
           noPlaylist: true,
           newline: true,
           progressTemplate: '%(progress)j',
-        } as any)
+        }
+        if (extractorArgs) {
+          ytdlpOpts.extractorArgs = extractorArgs
+        }
+        if (streamCookies) {
+          ytdlpOpts.cookies = streamCookies
+        }
+        subprocess = youtubedl.exec(url, ytdlpOpts)
 
         let lastPercent = 0
 
@@ -527,9 +603,9 @@ ipcMain.handle('downloadAudio', async (_, { videoId, title }: { videoId: string,
       console.log('Could not download thumbnail', err);
     }
 
+    const dlCookies = getValidCookiesPath()
     await youtubedl(url, {
       format: 'bestaudio/best',
-      extractorArgs: 'youtube:player_client=android',
       extractAudio: true,
       audioFormat: 'mp3',
       audioQuality: 0,
@@ -540,6 +616,7 @@ ipcMain.handle('downloadAudio', async (_, { videoId, title }: { videoId: string,
       noWarnings: true,
       quiet: true,
       noPlaylist: true,
+      ...(dlCookies ? { cookies: dlCookies } : {}),
     } as any)
     
     console.log(`✅ [Local yt-dlp] Download finished successfully!`)
@@ -733,7 +810,83 @@ ipcMain.on('mini-widget-restore', () => {
     mainWindow.show()
     mainWindow.focus()
   }
-  if (miniWidgetWindow && !miniWidgetWindow.isDestroyed()) {
-    miniWidgetWindow.hide()
+  destroyMiniWidgetWindow()
+})
+
+// ── YouTube Account Cookie Auth (for age-restricted tracks) ─────────────
+ipcMain.handle('getYoutubeAuthStatus', async () => {
+  return { connected: Boolean(getValidCookiesPath()) }
+})
+
+ipcMain.handle('disconnectYoutubeAccount', async () => {
+  try {
+    if (fs.existsSync(YT_COOKIES_PATH)) {
+      await fs.unlink(YT_COOKIES_PATH)
+    }
+    const authSes = session.fromPartition('persist:yt-auth')
+    await authSes.clearStorageData()
+  } catch (err) {
+    console.error('Failed to disconnect YouTube cookies:', err)
   }
+  return { connected: false }
+})
+
+ipcMain.handle('connectYoutubeAccount', async () => {
+  return await new Promise<{ connected: boolean; canceled?: boolean }>((resolve) => {
+    const authWin = new BrowserWindow({
+      title: 'Sign in to YouTube',
+      width: 520,
+      height: 680,
+      parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
+      modal: Boolean(mainWindow && !mainWindow.isDestroyed()),
+      autoHideMenuBar: true,
+      backgroundColor: '#0f0f12',
+      webPreferences: {
+        partition: 'persist:yt-auth',
+        nodeIntegration: false,
+        contextIsolation: true,
+      },
+    })
+
+    let settled = false
+    let exportTimer: ReturnType<typeof setTimeout> | null = null
+    const finish = (result: { connected: boolean; canceled?: boolean }) => {
+      if (settled) return
+      settled = true
+      if (exportTimer) clearTimeout(exportTimer)
+      if (!authWin.isDestroyed()) authWin.close()
+      resolve(result)
+    }
+
+    const tryExport = (urlStr: string) => {
+      if (settled) return
+      if (!urlStr.includes('youtube.com')) return
+      if (exportTimer) clearTimeout(exportTimer)
+      // Wait briefly after YouTube loads so Set-Cookie headers finish writing
+      exportTimer = setTimeout(async () => {
+        if (settled) return
+        try {
+          const ok = await exportYoutubeCookiesToNetscape(authWin.webContents.session)
+          if (ok) {
+            finish({ connected: true })
+          }
+        } catch (err) {
+          console.error('Cookie export failed:', err)
+        }
+      }, 900)
+    }
+
+    authWin.webContents.on('did-finish-load', () => {
+      tryExport(authWin.webContents.getURL())
+    })
+    authWin.on('closed', () => {
+      if (exportTimer) clearTimeout(exportTimer)
+      if (!settled) {
+        settled = true
+        resolve({ connected: Boolean(getValidCookiesPath()), canceled: true })
+      }
+    })
+
+    authWin.loadURL('https://accounts.google.com/ServiceLogin?service=youtube&continue=https://www.youtube.com/')
+  })
 })

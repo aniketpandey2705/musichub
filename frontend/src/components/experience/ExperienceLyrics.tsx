@@ -5,6 +5,7 @@ import { generateWordPositions, generateRandomZone } from './lyricsUtils'
 import { SingleLyricsView } from './SingleLyricsView'
 import { CenterLyricsView } from './CenterLyricsView'
 import { DepthLyricsView } from './DepthLyricsView'
+import { AirplaneLyricsView } from './AirplaneLyricsView'
 import { ChatboxLyricsView } from './ChatboxLyricsView'
 import { ScatterLyricsView } from './ScatterLyricsView'
 
@@ -254,6 +255,21 @@ export const ExperienceLyrics = memo(function ExperienceLyrics({
   if (arrangement === 'depth') {
     return (
       <DepthLyricsView
+        processedLines={processedLines}
+        activeLineIdx={activeLineIdx}
+        activeWordIdx={activeWordIdx}
+        lyricsOffset={lyricsOffset}
+        seek={seek}
+        textColor={textColor}
+        songColor={songColor}
+        songSecondaryColor={songSecondaryColor}
+      />
+    )
+  }
+
+  if (arrangement === 'airplane') {
+    return (
+      <AirplaneLyricsView
         processedLines={processedLines}
         activeLineIdx={activeLineIdx}
         activeWordIdx={activeWordIdx}

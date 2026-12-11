@@ -10,8 +10,35 @@ export const apiClient = axios.create({
   withCredentials: true,
 })
 
-apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('auth_token')
+function isTokenExpiringSoon(token: string, bufferSeconds = 60): boolean {
+  try {
+    const parts = token.split('.')
+    if (parts.length !== 3) return false
+    const payloadJson = atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'))
+    const payload = JSON.parse(payloadJson) as { exp?: number }
+    if (!payload.exp) return false
+    return Date.now() >= (payload.exp - bufferSeconds) * 1000
+  } catch {
+    return false
+  }
+}
+
+export { isTokenExpiringSoon }
+
+apiClient.interceptors.request.use(async (config) => {
+  const url = config.url ?? ''
+  const isAuthEndpoint =
+    url.includes('/auth/login') ||
+    url.includes('/auth/signup') ||
+    url.includes('/auth/refresh') ||
+    url.includes('/auth/logout')
+
+  let token = localStorage.getItem('auth_token')
+  if (!isAuthEndpoint && (!token || isTokenExpiringSoon(token)) && localStorage.getItem('refresh_token')) {
+    const refreshed = await refreshAccessToken()
+    if (refreshed) token = refreshed
+  }
+
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -35,7 +62,7 @@ export async function refreshAccessToken(): Promise<string | null> {
       }>(
         `${baseURL}/auth/refresh`,
         refreshToken ? { refresh_token: refreshToken } : {},
-        { withCredentials: true, timeout: 15_000 }
+        { withCredentials: true, timeout: 35_000 }
       )
 
       if (data?.token) {
@@ -47,8 +74,12 @@ export async function refreshAccessToken(): Promise<string | null> {
         return data.token
       }
       return null
-    } catch {
-      // Never auto-logout on refresh failure; keep user signed in until explicit logout
+    } catch (err: any) {
+      // If the refresh token itself is permanently expired/revoked (401), clear zombie session
+      if (err?.response?.status === 401) {
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'))
+      }
+      // On network/timeout/5xx errors, keep user signed in and retry later
       return null
     } finally {
       refreshPromise = null

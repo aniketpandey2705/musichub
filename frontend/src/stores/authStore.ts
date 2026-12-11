@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { authApi, User } from '../api/auth'
-import { refreshAccessToken } from '../api/client'
+import { isTokenExpiringSoon, refreshAccessToken } from '../api/client'
 
 interface AuthState {
   user: User | null
@@ -140,6 +140,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     
     set({ isLoading: true })
     try {
+      // Proactively refresh expired access token before calling getMe()
+      const currentToken = localStorage.getItem('auth_token')
+      if ((!currentToken || isTokenExpiringSoon(currentToken)) && localStorage.getItem('refresh_token')) {
+        await refreshAccessToken()
+      }
       const user = await authApi.getMe()
       if (user.name || user.username || user.bio) {
         try {

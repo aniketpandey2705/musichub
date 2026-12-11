@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   clearAllLocalData: () => ipcRenderer.invoke('clearAllLocalData'),
   saveImageFile: (dataUrl: string, defaultName: string) => ipcRenderer.invoke('saveImageFile', { dataUrl, defaultName }),
   copyImageToClipboard: (dataUrl: string) => ipcRenderer.invoke('copyImageToClipboard', { dataUrl }),
+  getYoutubeAuthStatus: () => ipcRenderer.invoke('getYoutubeAuthStatus'),
+  connectYoutubeAccount: () => ipcRenderer.invoke('connectYoutubeAccount'),
+  disconnectYoutubeAccount: () => ipcRenderer.invoke('disconnectYoutubeAccount'),
 
   // Real-time download progress listeners (returns unsubscribe function)
   onStreamProgress: (callback: (data: { videoId: string; percent: number; downloadedBytes: number; totalBytes: number }) => void) => {

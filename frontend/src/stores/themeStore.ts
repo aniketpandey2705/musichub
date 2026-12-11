@@ -5,12 +5,16 @@ interface ThemeState {
   theme: 'dark' | 'light'
   setTheme: (theme: 'dark' | 'light') => void
   toggleTheme: () => void
+  lowRamMode: boolean
+  setLowRamMode: (enabled: boolean) => void
 }
 
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
       theme: 'dark',
+      lowRamMode: false,
+      setLowRamMode: (enabled) => set({ lowRamMode: enabled }),
       setTheme: (theme) => {
         set({ theme })
         if (theme === 'light') {

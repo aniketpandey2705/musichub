@@ -5,10 +5,11 @@ import { useThemeStore } from '@/stores/themeStore'
 import type { FullPlayerHeaderProps } from './types'
 import { LyricsCustomizer } from './LyricsCustomizer'
 
-const MODE_OPTIONS: { id: 'experience' | 'aura' | 'depth' | 'classic'; label: string; title: string }[] = [
+const MODE_OPTIONS: { id: 'experience' | 'aura' | 'depth' | 'airplane' | 'classic'; label: string; title: string }[] = [
   { id: 'experience', label: 'Experience', title: 'Experience Mode (Dynamic Layouts)' },
   { id: 'aura', label: 'Aura', title: 'Aura Mode (Centered Lyrics + Sound Aura)' },
   { id: 'depth', label: 'Depth', title: 'Depth Mode (Z-Axis Motion Blur + Art Glow)' },
+  { id: 'airplane', label: 'Airplane', title: 'Airplane Mode (Multi-Direction 3D Flight)' },
   { id: 'classic', label: 'Classic', title: 'Classic Synced Lyrics' },
 ]
 
@@ -32,6 +33,8 @@ export const FullPlayerHeader = memo(function FullPlayerHeader({
   handleLyricsOffsetChange,
   experienceVisualMode,
   handleVisualModeChange,
+  depthGlassEnabled = true,
+  handleDepthGlassChange,
   primaryColor,
 }: FullPlayerHeaderProps) {
   const isLight = useThemeStore((s) => s.theme === 'light')
@@ -85,7 +88,7 @@ export const FullPlayerHeader = memo(function FullPlayerHeader({
       <div
         className={`pointer-events-auto flex items-center gap-1 px-1.5 py-1 rounded-full backdrop-blur-xl border ${glassSurface}`}
       >
-        {showLyrics && (lyricsMode === 'experience' || lyricsMode === 'aura' || lyricsMode === 'depth') && (
+        {showLyrics && (lyricsMode === 'experience' || lyricsMode === 'aura' || lyricsMode === 'depth' || lyricsMode === 'airplane') && (
           <>
             <LyricsCustomizer
               lyricsMode={lyricsMode}
@@ -97,6 +100,8 @@ export const FullPlayerHeader = memo(function FullPlayerHeader({
               onLyricsOffsetChange={handleLyricsOffsetChange}
               experienceVisualMode={experienceVisualMode}
               onVisualModeChange={handleVisualModeChange}
+              depthGlassEnabled={depthGlassEnabled}
+              onDepthGlassChange={handleDepthGlassChange}
               primaryColor={primaryColor}
             />
             <div className={`w-px h-4 mx-0.5 ${isLight ? 'bg-black/15' : 'bg-white/15'}`} />

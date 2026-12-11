@@ -37,6 +37,9 @@ interface Window {
     clearAllLocalData: () => Promise<{ success: boolean; error?: string }>
     saveImageFile?: (dataUrl: string, defaultName: string) => Promise<{ success: boolean; canceled?: boolean; filePath?: string; error?: string }>
     copyImageToClipboard?: (dataUrl: string) => Promise<{ success: boolean; error?: string }>
+    getYoutubeAuthStatus?: () => Promise<{ connected: boolean }>
+    connectYoutubeAccount?: () => Promise<{ connected: boolean; canceled?: boolean }>
+    disconnectYoutubeAccount?: () => Promise<{ connected: boolean }>
     onStreamProgress: (callback: (data: StreamProgressData) => void) => any
     onStreamError: (callback: (data: StreamErrorData) => void) => any
     removeStreamListeners: () => void

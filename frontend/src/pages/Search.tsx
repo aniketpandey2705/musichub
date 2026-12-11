@@ -15,6 +15,9 @@ import {
   Play,
   Flame,
   ChevronRight,
+  ListPlus,
+  Plus,
+  Check,
 } from 'lucide-react'
 import {
   searchMusic,
@@ -24,9 +27,11 @@ import {
   getTopCharts,
   type SearchFilters,
 } from '@/api/search'
+import { createPlaylist, getPlaylists, addSongToPlaylist } from '@/api/playlists'
 import { getSearchHistory, clearSearchHistory } from '@/api/history'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useAuthStore } from '@/stores/authStore'
+import { useToastStore } from '@/stores/toastStore'
 import { SongCard } from '@/components/SongCard'
 import type {
   AlbumSearchResult,
@@ -87,13 +92,17 @@ export function Search() {
   const [chartCountry, setChartCountry] = useState<string>('ZZ')
   const [isFocused, setIsFocused] = useState(false)
   const [activeDetail, setActiveDetail] = useState<ActiveDetail>(null)
+  const [showSaveMenu, setShowSaveMenu] = useState(false)
+  const [isSavingAlbum, setIsSavingAlbum] = useState(false)
 
   const inputRef = useRef<HTMLInputElement>(null)
   const debounceTimerRef = useRef<number | null>(null)
   const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
+  const activeTrack = usePlayerStore((s) => s.activeTrack)
   const playTrack = usePlayerStore((s) => s.playTrack)
   const addToQueue = usePlayerStore((s) => s.addToQueue)
+  const pushToast = useToastStore((s) => s.pushToast)
 
   const loadingQuirk = useMemo(() => {
     return LOADING_QUIRKS[Math.floor(Math.random() * LOADING_QUIRKS.length)]
@@ -176,8 +185,8 @@ export function Search() {
         duration as SearchFilters['duration'],
       ),
     enabled: !!submittedQuery && !activeDetail,
-    staleTime: 1000 * 60 * 15,
-    gcTime: 1000 * 60 * 60,
+    staleTime: 1000 * 60 * 5,
+    gcTime: 1000 * 60 * 5,
   })
 
   const {
@@ -205,6 +214,17 @@ export function Search() {
     enabled: activeDetail?.kind === 'album',
     staleTime: 1000 * 60 * 60,
   })
+
+  const { data: userPlaylists = [] } = useQuery({
+    queryKey: ['playlists'],
+    queryFn: getPlaylists,
+    enabled: !!user && showSaveMenu,
+    staleTime: 30_000,
+  })
+
+  useEffect(() => {
+    setShowSaveMenu(false)
+  }, [activeDetail])
 
   const runImmediateSearch = useCallback(
     (rawQuery: string) => {
@@ -260,6 +280,53 @@ export function Search() {
         thumbnail_url: track.thumbnail_url,
         duration: track.duration,
       })
+    }
+  }
+
+  const handleSaveAlbumToPlaylist = async (target: { id: string; title: string } | 'new') => {
+    if (!albumDetail || !albumDetail.tracks.length || isSavingAlbum) return
+    if (!user) {
+      pushToast('info', 'Sign in to save albums to a playlist.')
+      return
+    }
+
+    setIsSavingAlbum(true)
+    try {
+      let playlistId: string
+      let playlistTitle: string
+
+      if (target === 'new') {
+        const created = await createPlaylist(albumDetail.title)
+        playlistId = created.id
+        playlistTitle = created.title
+      } else {
+        playlistId = target.id
+        playlistTitle = target.title
+      }
+
+      let added = 0
+      for (const track of albumDetail.tracks) {
+        try {
+          await addSongToPlaylist(playlistId, {
+            video_id: track.video_id,
+            title: track.title,
+            channel: track.channel,
+            thumbnail_url: track.thumbnail_url,
+            duration: track.duration,
+          })
+          added += 1
+        } catch {
+          // Skip duplicate or individual track failure and continue
+        }
+      }
+
+      queryClient.invalidateQueries({ queryKey: ['playlists'] })
+      setShowSaveMenu(false)
+      pushToast('success', `Saved ${added} ${added === 1 ? 'track' : 'tracks'} to "${playlistTitle}"`)
+    } catch {
+      pushToast('error', 'Failed to save album to playlist.')
+    } finally {
+      setIsSavingAlbum(false)
     }
   }
 
@@ -400,7 +467,7 @@ export function Search() {
       </div>
 
       {/* Main Scroll Area */}
-      <div className="flex-1 overflow-y-auto px-6 pb-8 relative z-10">
+      <div className={`flex-1 overflow-y-auto px-6 relative z-10 ${activeTrack ? 'pb-32' : 'pb-10'}`}>
         {/* ── Artist Detail View ───────────────────────────────────── */}
         {activeDetail?.kind === 'artist' && (
           <div className="mt-2 space-y-6">
@@ -569,13 +636,67 @@ export function Search() {
                         {albumDetail.track_count ? ` · ${albumDetail.track_count} tracks` : ''}
                       </p>
                       {albumDetail.tracks.length > 0 && (
-                        <button
-                          onClick={() => playTrackList(albumDetail.tracks)}
-                          className="mt-4 inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#FF2D55] text-white text-xs font-bold shadow-[0_0_20px_rgba(255,45,85,0.35)] hover:brightness-110 transition-all btn-press"
-                        >
-                          <Play className="h-3.5 w-3.5 fill-current" />
-                          Play Album
-                        </button>
+                        <div className="mt-4 flex flex-wrap items-center gap-3 relative">
+                          <button
+                            onClick={() => playTrackList(albumDetail.tracks)}
+                            className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#FF2D55] text-white text-xs font-bold shadow-[0_0_20px_rgba(255,45,85,0.35)] hover:brightness-110 transition-all btn-press"
+                          >
+                            <Play className="h-3.5 w-3.5 fill-current" />
+                            Play Album
+                          </button>
+
+                          <div className="relative">
+                            <button
+                              onClick={() => {
+                                if (!user) {
+                                  pushToast('info', 'Sign in to save albums to a playlist.')
+                                  return
+                                }
+                                setShowSaveMenu((v) => !v)
+                              }}
+                              disabled={isSavingAlbum}
+                              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white text-xs font-bold transition-all btn-press disabled:opacity-50"
+                            >
+                              {isSavingAlbum ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <ListPlus className="h-3.5 w-3.5" />
+                              )}
+                              {isSavingAlbum ? 'Saving...' : 'Save to Playlist'}
+                            </button>
+
+                            {showSaveMenu && (
+                              <div className="absolute left-0 mt-2 w-64 rounded-2xl bg-neutral-900/95 backdrop-blur-xl border border-white/15 shadow-2xl p-2 z-40">
+                                <button
+                                  onClick={() => handleSaveAlbumToPlaylist('new')}
+                                  disabled={isSavingAlbum}
+                                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold text-[#FF2D55] hover:bg-white/10 transition-colors"
+                                >
+                                  <Plus className="h-4 w-4 flex-shrink-0" />
+                                  <span className="truncate">New playlist: &quot;{albumDetail.title}&quot;</span>
+                                </button>
+
+                                {userPlaylists.length > 0 && (
+                                  <div className="my-1.5 border-t border-white/10" />
+                                )}
+
+                                <div className="max-h-48 overflow-y-auto space-y-0.5">
+                                  {userPlaylists.map((pl) => (
+                                    <button
+                                      key={pl.id}
+                                      onClick={() => handleSaveAlbumToPlaylist({ id: pl.id, title: pl.title })}
+                                      disabled={isSavingAlbum}
+                                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs font-semibold text-white/80 hover:bg-white/10 hover:text-white transition-colors"
+                                    >
+                                      <span className="truncate">{pl.title}</span>
+                                      <Check className="h-3.5 w-3.5 text-white/25 flex-shrink-0" />
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       )}
                     </div>
                   </div>

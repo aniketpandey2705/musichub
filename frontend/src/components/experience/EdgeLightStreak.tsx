@@ -55,7 +55,7 @@ export const EdgeLightStreak = memo(function EdgeLightStreak({
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect()
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      const dpr = 1
       width = Math.max(1, Math.floor(rect.width))
       height = Math.max(1, Math.floor(rect.height))
       canvas.width = Math.floor(width * dpr)

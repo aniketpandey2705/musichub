@@ -8,8 +8,8 @@ export interface SyncedLine {
 
 export interface FullPlayerHeaderProps {
   showLyrics: boolean
-  lyricsMode: 'experience' | 'aura' | 'depth' | 'classic'
-  setLyricsMode: (mode: 'experience' | 'aura' | 'depth' | 'classic') => void
+  lyricsMode: 'experience' | 'aura' | 'depth' | 'airplane' | 'classic'
+  setLyricsMode: (mode: 'experience' | 'aura' | 'depth' | 'airplane' | 'classic') => void
   toggleLyrics: () => void
   toggleFullscreen: () => void
   lyricsArrangement: LyricsArrangement
@@ -20,11 +20,13 @@ export interface FullPlayerHeaderProps {
   handleLyricsOffsetChange: (offset: number) => void
   experienceVisualMode: ExperienceVisualMode
   handleVisualModeChange: (mode: ExperienceVisualMode) => void
+  depthGlassEnabled?: boolean
+  handleDepthGlassChange?: (enabled: boolean) => void
   primaryColor?: string
 }
 
 export interface LyricsCustomizerProps {
-  lyricsMode?: 'experience' | 'aura' | 'depth' | 'classic'
+  lyricsMode?: 'experience' | 'aura' | 'depth' | 'airplane' | 'classic'
   lyricsArrangement: LyricsArrangement
   onArrangementChange: (arr: LyricsArrangement) => void
   textColor: string
@@ -33,6 +35,8 @@ export interface LyricsCustomizerProps {
   onLyricsOffsetChange: (offset: number) => void
   experienceVisualMode?: ExperienceVisualMode
   onVisualModeChange?: (mode: ExperienceVisualMode) => void
+  depthGlassEnabled?: boolean
+  onDepthGlassChange?: (enabled: boolean) => void
   primaryColor?: string
 }
 
