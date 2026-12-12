@@ -262,7 +262,7 @@ export function FullPlayer() {
         if (!isImmersive && e.deltaY > 10) closeFullPlayer()
       }}
       onMouseMove={handleMouseMove}
-      className={`fixed inset-0 z-50 flex flex-col overflow-hidden bg-black/60 backdrop-blur-2xl text-text-primary font-player select-none ${isImmersive && !showControls ? 'cursor-none' : 'cursor-auto'}`}
+      className={`fixed inset-0 z-[60] flex flex-col overflow-hidden bg-black/60 backdrop-blur-2xl text-text-primary font-player select-none ${isImmersive && !showControls ? 'cursor-none' : 'cursor-auto'}`}
       role="dialog"
       aria-modal="true"
       aria-label="Now playing full player"

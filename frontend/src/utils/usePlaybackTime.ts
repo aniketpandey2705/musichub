@@ -64,12 +64,26 @@ export function subscribeToPlaybackTime(callback: TimeSubscriber): () => void {
   return () => { subscribers.delete(callback) }
 }
 
+function syncOnceFromAudio() {
+  const time = audio.currentTime || 0
+  const duration = audio.duration || 0
+  playbackTimeRef.current = time
+  playbackDurationRef.current = duration
+  for (const sub of subscribers) {
+    sub(time, duration)
+  }
+}
+
 // Listen to audio play/pause to start/stop the RAF loop
 // This runs once at module init and stays forever (singleton audio element)
 audio.addEventListener('play', startLoop)
 audio.addEventListener('playing', startLoop)
 audio.addEventListener('pause', stopLoop)
 audio.addEventListener('ended', stopLoop)
+audio.addEventListener('timeupdate', syncOnceFromAudio)
+audio.addEventListener('seeked', syncOnceFromAudio)
+audio.addEventListener('loadedmetadata', syncOnceFromAudio)
+audio.addEventListener('emptied', syncOnceFromAudio)
 
 /**
  * Hook: Attaches RAF-driven progress updates to DOM refs.
@@ -178,13 +192,15 @@ export function useLyricsSync(
     }
   }, [syncedLines])
 
-  // Immediate evaluation when offset changes (useful when paused or stepping)
+  // Immediate evaluation when offset or lyrics change (use live audio.currentTime so stale ref never leaks from previous track)
   useEffect(() => {
     if (syncedLines.length === 0) return
     const lines = linesRef.current
     if (lines.length === 0) return
 
-    const effectiveTime = playbackTimeRef.current - offsetSeconds
+    const liveTime = audio.currentTime || 0
+    playbackTimeRef.current = liveTime
+    const effectiveTime = liveTime - offsetSeconds
     let active = 0
     for (let i = 0; i < lines.length; i++) {
       if (effectiveTime >= lines[i].time) {

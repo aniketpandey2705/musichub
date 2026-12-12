@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowUpRight, ShieldCheck, Sparkles, Compass, Keyboard, Layers } from 'lucide-react'
+import { ArrowUpRight, ShieldCheck, Sparkles, Compass, Keyboard, Layers, LogOut } from 'lucide-react'
 import { useThemeStore } from '@/stores/themeStore'
+import { useAuthStore } from '@/stores/authStore'
 import { TOUR_REPLAY_EVENT } from '@/components/OnboardingTour'
 import { APP_VERSION, WHATS_NEW_OPEN_EVENT } from '@/components/WhatsNewModal'
 
@@ -106,8 +107,14 @@ const SHORTCUTS = [
 
 export function Guide() {
   const navigate = useNavigate()
+  const logout = useAuthStore((s) => s.logout)
   const isLight = useThemeStore((s) => s.theme === 'light')
   const [activeTab, setActiveTab] = useState<GuideSection>('all')
+
+  const handleRelogin = () => {
+    logout()
+    navigate('/auth')
+  }
 
   const showSection = (section: Exclude<GuideSection, 'all'>) =>
     activeTab === 'all' || activeTab === section
@@ -342,6 +349,28 @@ export function Guide() {
             </div>
           </section>
         )}
+
+        {/* Funky Quick Fix Note */}
+        <section className={`rounded-2xl border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${surface}`}>
+          <div className="space-y-1">
+            <h3 className="text-sm font-bold text-text-primary">
+              Track acting shy or page looking empty? :)
+            </h3>
+            <p className="text-xs text-text-secondary leading-relaxed">
+              If a song fails to play, smash the <strong className="text-text-primary">Retry</strong> button right on the player! And if content isn&apos;t visible when you open the app, just log out &amp; log back in — works like magic :)
+            </p>
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button
+              type="button"
+              onClick={handleRelogin}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-semibold text-white transition-all btn-press"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Log Out &amp; In</span>
+            </button>
+          </div>
+        </section>
 
         {/* Minimal Footer */}
         <footer className="pt-4 border-t border-white/[0.07] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-text-tertiary">

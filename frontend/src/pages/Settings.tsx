@@ -23,7 +23,7 @@ import { useThemeStore } from '@/stores/themeStore'
 import { YouTubeIframeTester } from '@/components/YouTubeIframeTester'
 import { ShareProfileCardModal } from '@/components/ShareProfileCardModal'
 
-const APP_VERSION = '0.1.1'
+const APP_VERSION = '0.1.2'
 
 export function Settings() {
   const qc = useQueryClient()

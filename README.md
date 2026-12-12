@@ -5,7 +5,7 @@
 
   <p>
     <a href="#overview">Overview</a> •
-    <a href="#screenshots">Screenshots</a> •
+    <a href="#app-screenshots">App Screenshots</a> •
     <a href="#install--setup">Install &amp; Setup</a> •
     <a href="#data-safety--privacy">Data Safety</a> •
     <a href="#architecture">Architecture</a> •
@@ -13,7 +13,7 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/Version-v0.1.1-FF2D55" alt="Current Version v0.1.1" />
+    <img src="https://img.shields.io/badge/Version-v0.1.2-FF2D55" alt="Current Version v0.1.2" />
     <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" />
     <img src="https://img.shields.io/badge/Frontend-React%20%7C%20TypeScript%20%7C%20Electron-61DAFB" alt="Frontend Stack" />
     <img src="https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.11%2B-009688" alt="Backend Stack" />
@@ -24,7 +24,7 @@
 
 ## Overview
 
-**Audixel** (`v0.1.1`) is an open-source desktop and web music player built around immersive playback experiences, kinetic lyrics, and personal listening analytics — powered exclusively by open-source tools.
+**Audixel** (`v0.1.2`) is an open-source desktop and web music player built around immersive playback experiences, kinetic lyrics, and personal listening analytics — powered exclusively by open-source tools.
 
 ### Core Capabilities
 
@@ -43,17 +43,35 @@
 
 ---
 
-## Screenshots
+## App Screenshots
 
-> Add your screenshots to `docs/screenshots/` using the filenames below to populate this showcase.
+| Home Dashboard | My Music Library |
+| :---: | :---: |
+| ![Home Dashboard](docs/screenshots/home.jpg) | ![My Music Library](docs/screenshots/library.jpg) |
 
-|               Home & Discovery               |              Enhanced Search & Charts               |
-| :------------------------------------------: | :-------------------------------------------------: |
-| ![Home Dashboard](docs/screenshots/home.png) | ![Search & Top Charts](docs/screenshots/search.png) |
+| Artist Profile &amp; Discovery Search | Liked Songs Collection |
+| :---: | :---: |
+| ![Artist Profile &amp; Discovery Search](docs/screenshots/artist-discovery.jpg) | ![Liked Songs Collection](docs/screenshots/liked-songs.jpg) |
 
-|     Depth Mode (Glass Refraction & Clock)      |           Airplane Mode (3D Flight Lyrics)           |
-| :--------------------------------------------: | :--------------------------------------------------: |
-| ![Depth Mode](docs/screenshots/depth-mode.png) | ![Airplane Mode](docs/screenshots/airplane-mode.png) |
+| Now Playing — Full Player | Full Player with Synced Lyrics |
+| :---: | :---: |
+| ![Now Playing — Full Player](docs/screenshots/full-player.jpg) | ![Full Player with Synced Lyrics](docs/screenshots/full-player-lyrics.jpg) |
+
+| Depth Mode (Glass Refraction &amp; Clock) | Aura Mode (Word-Synced Lyrics &amp; Edge Glow) |
+| :---: | :---: |
+| ![Depth Mode (Glass Refraction &amp; Clock)](docs/screenshots/depth-mode.jpg) | ![Aura Mode (Word-Synced Lyrics &amp; Edge Glow)](docs/screenshots/aura-mode.png) |
+
+| Experience Mode — Chatbox Lyrics | Up Next Queue Drawer &amp; Smart Autoplay |
+| :---: | :---: |
+| ![Experience Mode — Chatbox Lyrics](docs/screenshots/experience-chatbox.png) | ![Up Next Queue Drawer &amp; Smart Autoplay](docs/screenshots/queue-drawer.jpg) |
+
+| Playlists &amp; YT / Spotify Import | Profile &amp; Listening Stats |
+| :---: | :---: |
+| ![Playlists &amp; YT / Spotify Import](docs/screenshots/playlists.jpg) | ![Profile &amp; Listening Stats](docs/screenshots/profile-settings.jpg) |
+
+| Sign In / Authentication |
+| :---: |
+| ![Sign In / Authentication](docs/screenshots/auth-login.jpg) |
 
 ---
 
@@ -61,23 +79,23 @@
 
 ### Current Version
 
-- **Latest Release**: `v0.1.1`
+- **Latest Release**: `v0.1.2`
 
 ### Option A: Desktop Installer (Windows)
 ### Option A: For Users — Install & Sign In (Windows Desktop)
 
-1. Download or build `Audixel Setup 0.1.1.exe` (located in `frontend/release/` after building).
+1. Download or build `Audixel Setup 0.1.2.exe` (located in `frontend/release/` after building).
 2. Run the installer and launch **Audixel**.
 3. Sign in or create an account to sync your playlists, favorites, and listening history.
 4. _(Optional)_ To play age-restricted YouTube tracks, open **Settings → System Health → YouTube Account Cookies** and click **Connect YouTube** to sign in once locally.
-No coding tools or Python/Node setup required. Follow these steps to install **Audixel v0.1.1**:
+No coding tools or Python/Node setup required. Follow these steps to install **Audixel v0.1.2**:
 
 #### Step 1: Download the Installer
-1. Go to the **Releases** page (or use the shared `Audixel Setup 0.1.1.exe` file).
-2. Download **`Audixel Setup 0.1.1.exe`** to your computer (e.g., your `Downloads` folder).
+1. Go to the **Releases** page (or use the shared `Audixel Setup 0.1.2.exe` file).
+2. Download **`Audixel Setup 0.1.2.exe`** to your computer (e.g., your `Downloads` folder).
 
 #### Step 2: Run the Installer
-1. Double-click **`Audixel Setup 0.1.1.exe`**.
+1. Double-click **`Audixel Setup 0.1.2.exe`**.
 2. If Windows Defender SmartScreen shows *"Windows protected your PC"* (common for open-source apps without a paid code-signing certificate):
    - Click **More info** → **Run anyway**.
 3. Wait a few seconds for the installer to finish — **Audixel** will launch automatically and add a shortcut to your Desktop / Start Menu.
@@ -219,7 +237,7 @@ Contributions are welcome! Please follow these guidelines:
 
 ## License & Legal Notice
 
-Audixel (`v0.1.1`) is open-source software distributed under the **[MIT License](./LICENSE)**.
+Audixel (`v0.1.2`) is open-source software distributed under the **[MIT License](./LICENSE)**.
 
 - **No Copyright Infringement**: Audixel does not host, distribute, sell, or sponsor copyright infringement or piracy. Users are solely responsible for ensuring they have the right to access any media played through the client.
 

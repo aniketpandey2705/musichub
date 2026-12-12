@@ -74,6 +74,7 @@ export function Home() {
   const songPalette = useSongColor(currentTrack?.thumbnail_url, currentTrack?.video_id)
   const { data: favorites = [] } = useQuery({ queryKey: ['favorites'], queryFn: favoritesApi.getFavorites })
   const user = useAuthStore(s => s.user)
+  const logout = useAuthStore(s => s.logout)
   const [isGeneratingMix, setIsGeneratingMix] = useState(false)
 
   const { data: recentPlays = [], isLoading: playsLoading } = useQuery({
@@ -669,6 +670,23 @@ export function Home() {
             </LiquidGlassButton>
         </section>
       )}
+
+      {/* ── Helpful Note ───────────────────────────────────────────────── */}
+      <div className="px-4 md:px-8 pt-2 pb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-white/40">
+        <span>
+          Song acting shy? Smash Retry on the player! Page looking empty when you open the app? Just log out &amp; log back in :)
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            logout()
+            navigate('/auth')
+          }}
+          className="px-3 py-1 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-white/65 hover:text-white font-semibold transition-all btn-press"
+        >
+          Log out &amp; in
+        </button>
+      </div>
     </div>
   )
 }

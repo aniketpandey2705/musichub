@@ -205,15 +205,15 @@ export function Player() {
       <AnimatePresence>{isFullPlayerOpen && <FullPlayer />}</AnimatePresence>
 
       {/* ── Floating MiniPlayer Island — Dynamic Island Redesign ─── */}
-      {currentTrack && !isFullPlayerOpen && (
-        <AnimatePresence>
+      <AnimatePresence>
+        {currentTrack && !isFullPlayerOpen && (
           <motion.div
             key="mini-player"
             initial={{ y: '100%', opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: '100%', opacity: 0 }}
             transition={{ type: 'spring', damping: 30, stiffness: 240, mass: 0.8 }}
-            className={`fixed bottom-0 left-0 right-0 md:left-[240px] z-50 pointer-events-none transition-transform duration-300 ${!isQueueOpen ? 'translate-y-0' : 'translate-y-full md:translate-y-0'}`}
+            className={`fixed bottom-0 left-0 right-0 md:left-[240px] z-40 pointer-events-none transition-transform duration-300 ${!isQueueOpen ? 'translate-y-0' : 'translate-y-full md:translate-y-0'}`}
           >
             <div 
               className="w-full flex justify-center pointer-events-auto"
@@ -283,8 +283,8 @@ export function Player() {
               </div>
             </div>
           </motion.div>
-        </AnimatePresence>
-      )}
+        )}
+      </AnimatePresence>
     </>
   )
 }

@@ -5,7 +5,7 @@ import { useThemeStore } from '@/stores/themeStore'
 import { useAuthStore } from '@/stores/authStore'
 import { TOUR_STORAGE_KEY } from './OnboardingTour'
 
-export const APP_VERSION = '0.1.1'
+export const APP_VERSION = '0.1.2'
 export const WHATS_NEW_STORAGE_KEY = 'audixel_whats_new_version'
 export const WHATS_NEW_OPEN_EVENT = 'audixel:open-whats-new'
 

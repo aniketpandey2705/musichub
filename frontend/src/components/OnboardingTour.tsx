@@ -7,7 +7,7 @@ export const TOUR_REPLAY_EVENT = 'audixel:replay-tour'
 
 const TOUR_STEPS = [
   {
-    title: 'Welcome to Audixel v0.1.1',
+    title: 'Welcome to Audixel v0.1.2',
     body: 'Browse Home for daily picks, press Ctrl + K or / anytime to search Songs, Artists, Albums, and Top Charts, and save albums straight to your playlists.',
     highlights: ['Ctrl + K / / Search', 'Artists & Albums', 'Top Charts'],
   },

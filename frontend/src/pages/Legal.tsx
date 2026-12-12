@@ -56,7 +56,7 @@ export function Legal() {
           </button>
 
           <span className={`text-[11px] font-semibold tracking-wider uppercase ${isLight ? 'text-neutral-400' : 'text-white/35'}`}>
-            Audixel v0.1.1 · MIT License
+            Audixel v0.1.2 · MIT License
           </span>
         </div>
 
@@ -225,7 +225,7 @@ export function Legal() {
                 3. Zero Third-Party Trackers
               </h2>
               <p>
-                Audixel v0.1.1 includes zero advertising SDKs, zero behavioral ad trackers, and zero third-party data
+                Audixel v0.1.2 includes zero advertising SDKs, zero behavioral ad trackers, and zero third-party data
                 brokers. You can clear local caches, disconnect YouTube cookies, or delete your account anytime in{' '}
                 Settings.
               </p>
