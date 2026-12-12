@@ -288,36 +288,56 @@ function PlaylistCard({
   return (
     <button
       onClick={onClick}
-      className="group flex flex-col text-left rounded-xl overflow-hidden bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.08] hover:border-white/20 transition-all duration-200 btn-press"
+      className="group relative h-[212px] flex flex-col justify-end text-left rounded-[18px] overflow-hidden bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.2] shadow-lg transition-all duration-300 btn-press"
     >
-      <div className="relative w-full aspect-[16/10] bg-[#111116] overflow-hidden">
-        {thumbnailUrl ? (
-          <img
-            src={getProxyImageUrl(thumbnailUrl)}
-            alt={title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-            loading="lazy"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <ListMusic className="h-9 w-9 text-white/15" />
-          </div>
-        )}
-
-        <div
-          className={`absolute bottom-2.5 right-2.5 w-9 h-9 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 ${
-            isFeatured
-              ? 'bg-accent text-accent-ink opacity-95 group-hover:scale-105'
-              : 'bg-accent text-accent-ink opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0'
-          }`}
-        >
-          <Play className="h-4 w-4 ml-0.5" fill="currentColor" />
+      {/* Full-bleed artwork */}
+      {thumbnailUrl ? (
+        <img
+          src={getProxyImageUrl(thumbnailUrl)}
+          alt={title}
+          className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          loading="lazy"
+        />
+      ) : (
+        <div className="absolute inset-0 w-full h-full flex items-center justify-center pb-12 bg-white/[0.03]">
+          <ListMusic className="h-10 w-10 text-white/20" />
         </div>
+      )}
+
+      {/* Diffused bottom-to-up blur glass transition (rises upward on hover) */}
+      <div
+        className="absolute inset-x-0 bottom-0 h-[54%] group-hover:h-[78%] transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none"
+        style={{
+          backdropFilter: 'blur(18px)',
+          WebkitBackdropFilter: 'blur(18px)',
+          maskImage:
+            'linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 46%, rgba(0,0,0,0.42) 74%, rgba(0,0,0,0) 100%)',
+          WebkitMaskImage:
+            'linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 46%, rgba(0,0,0,0.42) 74%, rgba(0,0,0,0) 100%)',
+        }}
+      />
+
+      {/* Diffused contrast scrim fading from bottom to up */}
+      <div
+        className="absolute inset-x-0 bottom-0 h-[58%] group-hover:h-[82%] transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none"
+        style={{
+          background:
+            'linear-gradient(to top, rgba(8,8,12,0.90) 0%, rgba(8,8,12,0.58) 48%, rgba(8,8,12,0.16) 78%, transparent 100%)',
+        }}
+      />
+
+      {/* Hover play CTA */}
+      <div className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-accent text-white flex items-center justify-center shadow-lg opacity-0 -translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">
+        <Play className="h-4 w-4 ml-0.5 fill-current" />
       </div>
 
-      <div className="px-3.5 py-3">
-        <p className="text-sm font-bold text-white truncate">{title}</p>
-        <p className="text-xs font-medium text-white/50 truncate mt-0.5">{subtitle}</p>
+      {/* Details over diffused glass */}
+      <div className="relative z-10 px-4 pb-3.5 pt-6 w-full min-w-0">
+        <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-white/55 truncate">
+          {isFeatured ? 'Most Played' : 'Playlist'}
+        </span>
+        <p className="text-[15px] font-bold text-white truncate mt-0.5 drop-shadow-sm">{title}</p>
+        <p className="text-xs font-medium text-white/65 truncate mt-0.5">{subtitle}</p>
       </div>
     </button>
   )

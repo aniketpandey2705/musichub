@@ -21,38 +21,47 @@ export function History() {
   })
 
   return (
-    <div className="h-full flex flex-col bg-bg-base">
+    <div className="h-full flex flex-col bg-black">
 
       {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div className="flex-none flex items-center gap-3 px-4 pt-12 pb-4">
-        <button className="circle-btn btn-press" onClick={() => navigate(-1)} aria-label="Back">
-          <ChevronLeft className="h-5 w-5 text-text-primary" />
-        </button>
-        <h1 className="flex-1 text-center text-xl font-bold text-text-primary">Listening History</h1>
+      <div className="flex-none flex items-end justify-between gap-4 px-4 md:px-8 pt-10 pb-5 border-b border-white/[0.08]">
+        <div className="flex items-start gap-3">
+          <button
+            className="mt-1 p-2 rounded-lg bg-transparent border border-transparent text-white/55 hover:text-white hover:bg-white/[0.08] hover:border-white/15 transition-all btn-press"
+            onClick={() => navigate(-1)}
+            aria-label="Back"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <div>
+            <div className="w-8 h-[3px] bg-accent rounded-full mb-3" />
+            <h1 className="text-3xl md:text-4xl font-black text-white tracking-tight">Listening History</h1>
+            <p className="text-xs md:text-sm font-medium text-white/45 mt-1">
+              {data.length > 0
+                ? `${data.length} recently played ${data.length === 1 ? 'track' : 'tracks'}`
+                : 'Your recently played tracks'}
+            </p>
+          </div>
+        </div>
         {data.length > 0 && (
           <button
             onClick={() => clearMut.mutate()}
             disabled={clearMut.isPending}
-            className="circle-btn btn-press"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-transparent border border-transparent text-white/55 hover:text-danger hover:bg-white/[0.06] hover:border-danger/30 transition-all btn-press"
             title="Clear history"
             aria-label="Clear history"
           >
             {clearMut.isPending
-              ? <Loader2 className="h-4 w-4 text-text-tertiary animate-spin" />
-              : <Trash2 className="h-4 w-4 text-text-tertiary" />
+              ? <Loader2 className="h-4 w-4 animate-spin" />
+              : <Trash2 className="h-4 w-4" />
             }
+            <span>Clear</span>
           </button>
         )}
       </div>
 
-      {data.length > 0 && (
-        <p className="flex-none px-6 pb-3 text-xs font-medium text-text-tertiary">
-          {data.length} recently played {data.length === 1 ? 'track' : 'tracks'}
-        </p>
-      )}
-
       {/* ── Content ─────────────────────────────────────────────────────── */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto px-2 md:px-6 pt-4 pb-28">
         {isLoading && (
           <div className="flex flex-col gap-1 px-2 mt-2">
             {Array.from({ length: 8 }).map((_, i) => (

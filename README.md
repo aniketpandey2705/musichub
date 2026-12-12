@@ -63,8 +63,13 @@
 
 - **Latest Release**: `v0.1.1`
 
+### Option A: Desktop Installer (Windows)
 ### Option A: For Users — Install & Sign In (Windows Desktop)
 
+1. Download or build `Audixel Setup 0.1.1.exe` (located in `frontend/release/` after building).
+2. Run the installer and launch **Audixel**.
+3. Sign in or create an account to sync your playlists, favorites, and listening history.
+4. _(Optional)_ To play age-restricted YouTube tracks, open **Settings → System Health → YouTube Account Cookies** and click **Connect YouTube** to sign in once locally.
 No coding tools or Python/Node setup required. Follow these steps to install **Audixel v0.1.1**:
 
 #### Step 1: Download the Installer

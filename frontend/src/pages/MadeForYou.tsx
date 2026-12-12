@@ -26,19 +26,20 @@ export function MadeForYou() {
   }
 
   return (
-    <div className="h-full flex flex-col bg-bg-base">
+    <div className="h-full flex flex-col bg-black">
       {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div className="flex-none px-6 pt-12 pb-6">
-        <h1 className="text-3xl font-extrabold text-text-primary mb-2">Made for You</h1>
-        <p className="text-sm font-medium text-text-tertiary">
+      <div className="flex-none px-4 md:px-8 pt-10 pb-5 border-b border-white/[0.08]">
+        <div className="w-8 h-[3px] bg-accent rounded-full mb-3" />
+        <h1 className="text-3xl md:text-4xl font-black text-white tracking-tight">Made for You</h1>
+        <p className="text-xs md:text-sm font-medium text-white/45 mt-1">
           A personalized collection of your top 50 most played tracks.
         </p>
         
-        <div className="flex items-center gap-3 mt-6">
+        <div className="flex items-center gap-3 mt-5">
           <button 
             onClick={handlePlayAll} 
             disabled={songs.length === 0} 
-            className="flex h-10 items-center gap-2 rounded-full bg-accent px-6 text-sm font-extrabold text-accent-ink shadow-accent-glow hover:scale-105 transition-all btn-press disabled:opacity-50"
+            className="flex h-9 items-center gap-2 rounded-full bg-accent px-5 text-xs font-bold text-accent-ink shadow-accent-glow hover:scale-105 transition-all btn-press disabled:opacity-50"
           >
             <Play className="h-4 w-4 fill-current" />
             Play
@@ -46,16 +47,16 @@ export function MadeForYou() {
           <button 
             onClick={handleShuffleAll} 
             disabled={songs.length === 0} 
-            className="flex h-10 items-center gap-2 rounded-full bg-white/[0.06] border border-glass-border px-5 text-sm font-semibold text-text-primary hover:bg-white/10 transition-all btn-press disabled:opacity-50"
+            className="flex h-9 items-center gap-2 rounded-full bg-transparent border border-transparent px-4 text-xs font-semibold text-white/65 hover:text-white hover:bg-white/[0.08] hover:border-white/15 transition-all btn-press disabled:opacity-50"
           >
-            <Shuffle className="h-4 w-4" />
+            <Shuffle className="h-3.5 w-3.5" />
             Shuffle
           </button>
         </div>
       </div>
 
       {/* ── Content ─────────────────────────────────────────────────────── */}
-      <div className="flex-1  px-4 pb-12">
+      <div className="flex-1 overflow-y-auto px-4 md:px-8 pt-4 pb-28">
         {isLoading && (
           <div className="flex flex-col gap-2">
             {Array.from({ length: 8 }).map((_, i) => (

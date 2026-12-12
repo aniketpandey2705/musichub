@@ -131,8 +131,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
               className="w-8 h-8 md:w-9 md:h-9 object-contain rounded-xl drop-shadow-sm shadow-sm" 
               style={{ WebkitAppRegion: 'no-drag' } as any}
             />
-            <div className="hidden md:block min-w-0">
-              <span className="block text-xl font-black tracking-tight text-white drop-shadow-md">Audixel</span>
+            <div className="hidden md:flex items-center gap-2 min-w-0">
+              <span className="text-xl font-black tracking-tight text-white drop-shadow-md">Audixel</span>
+              <span className="px-1.5 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.08] text-[9px] font-bold uppercase tracking-wider text-white/45">
+                0.1.1
+              </span>
             </div>
           </div>
 
@@ -163,77 +166,113 @@ export function Layout({ children }: { children: React.ReactNode }) {
               ))}
             </div>
 
-            {/* 2. Desktop-only Navigation (Apple Music Clone) */}
-            <div className="hidden md:flex flex-col flex-1 px-3 pb-6 gap-6 mt-1">
+            {/* 2. Desktop Navigation (Audixel Studio) */}
+            <div className="hidden md:flex flex-col flex-1 pb-6 gap-5 mt-1">
               
               {/* Search Box */}
-              <div className="px-1">
+              <div className="px-4">
                 <div 
-                  className="flex items-center gap-2 bg-white/[0.06] hover:bg-white/[0.09] rounded-[8px] px-2.5 py-1.5 border border-white/[0.04] transition-all cursor-text"
+                  className="flex items-center justify-between gap-2 bg-white/[0.04] hover:bg-white/[0.08] rounded-[10px] px-3 py-2 border border-white/[0.06] transition-all cursor-text"
                   onClick={() => {
                     navigate('/search')
                     setTimeout(() => document.getElementById('search-input')?.focus(), 50)
                   }}
                 >
-                  <Search className="h-3.5 w-3.5 text-text-tertiary" />
-                  <span className="text-[13px] text-text-tertiary font-medium">Search</span>
+                  <div className="flex items-center gap-2">
+                    <Search className="h-3.5 w-3.5 text-white/45" />
+                    <span className="text-[13px] text-white/45 font-medium">Search</span>
+                  </div>
+                  <kbd className="text-[10px] font-bold text-white/30 px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.06]">
+                    Ctrl K
+                  </kbd>
                 </div>
               </div>
 
               {/* Main Nav */}
               <div className="flex flex-col gap-0.5">
-                <NavLink to="/" end className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
-                  {({ isActive }) => (<><Home className={`h-[18px] w-[18px] ${isActive ? 'text-accent' : ''}`} /><span className="text-[13px] font-medium">Home</span></>)}
+                <NavLink to="/" end className={({ isActive }) => `group flex items-center gap-2.5 px-5 py-2.5 transition-all btn-press ${isActive ? 'bg-accent/15 text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  {({ isActive }) => (
+                    <>
+                      <Home className={`h-[17px] w-[17px] transition-colors ${isActive ? 'text-accent' : 'text-white/40 group-hover:text-white/80'}`} />
+                      <span className="text-[13px] font-semibold">Home</span>
+                    </>
+                  )}
                 </NavLink>
-                <NavLink to="/search" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
-                  {({ isActive }) => (<><Grid className={`h-[18px] w-[18px] ${isActive ? 'text-accent' : ''}`} /><span className="text-[13px] font-medium">New</span></>)}
+                <NavLink to="/search" className={({ isActive }) => `group flex items-center gap-2.5 px-5 py-2.5 transition-all btn-press ${isActive ? 'bg-accent/15 text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  {({ isActive }) => (
+                    <>
+                      <Grid className={`h-[17px] w-[17px] transition-colors ${isActive ? 'text-accent' : 'text-white/40 group-hover:text-white/80'}`} />
+                      <span className="text-[13px] font-semibold">Discover</span>
+                    </>
+                  )}
                 </NavLink>
-                <NavLink to="/library" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
-                  {({ isActive }) => (<><Radio className={`h-[18px] w-[18px] ${isActive ? 'text-accent' : ''}`} /><span className="text-[13px] font-medium">Radio</span></>)}
-                </NavLink>
-              </div>
-
-              {/* Library Section */}
-              <div className="flex flex-col gap-0.5">
-                <h3 className="px-3 text-[11px] font-bold text-white/40 mb-1">Library</h3>
-                <NavLink to="/history" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
-                  <History className="h-[18px] w-[18px] text-accent" />
-                  <span className="text-[13px] font-medium">Recently Added</span>
-                </NavLink>
-                <NavLink to="/top-artists" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
-                  <Mic2 className="h-[18px] w-[18px] text-accent" />
-                  <span className="text-[13px] font-medium">Artists</span>
-                </NavLink>
-                <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press text-text-secondary hover:bg-white/[0.04] hover:text-white cursor-pointer" onClick={() => navigate('/library')}>
-                  <Disc3 className="h-[18px] w-[18px] text-accent" />
-                  <span className="text-[13px] font-medium">Albums</span>
-                </div>
-                <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press text-text-secondary hover:bg-white/[0.04] hover:text-white cursor-pointer" onClick={() => navigate('/library')}>
-                  <Music2 className="h-[18px] w-[18px] text-accent" />
-                  <span className="text-[13px] font-medium">Songs</span>
-                </div>
-                <NavLink to="/made-for-you" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
-                  <Star className="h-[18px] w-[18px] text-accent" />
-                  <span className="text-[13px] font-medium">Made for You</span>
+                <NavLink to="/library" className={({ isActive }) => `group flex items-center gap-2.5 px-5 py-2.5 transition-all btn-press ${isActive ? 'bg-accent/15 text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  {({ isActive }) => (
+                    <>
+                      <Radio className={`h-[17px] w-[17px] transition-colors ${isActive ? 'text-accent' : 'text-white/40 group-hover:text-white/80'}`} />
+                      <span className="text-[13px] font-semibold">Library</span>
+                    </>
+                  )}
                 </NavLink>
               </div>
 
-              {/* Playlists Section */}
+              {/* Your Library Section */}
               <div className="flex flex-col gap-0.5">
-                <h3 className="px-3 text-[11px] font-bold text-white/40 mb-1">Playlists</h3>
-                <NavLink to="/playlists" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
-                  <ListMusic className="h-[18px] w-[18px] text-accent" />
-                  <span className="text-[13px] font-medium">All Playlists</span>
+                <h3 className="px-5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/35 mb-1.5">Your Library</h3>
+                <NavLink to="/history" className={({ isActive }) => `group flex items-center gap-2.5 px-5 py-2 transition-all btn-press ${isActive ? 'bg-accent/15 text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  {({ isActive }) => (
+                    <>
+                      <History className={`h-[17px] w-[17px] transition-colors ${isActive ? 'text-accent' : 'text-white/40 group-hover:text-white/80'}`} />
+                      <span className="text-[13px] font-medium">Play History</span>
+                    </>
+                  )}
                 </NavLink>
-                <NavLink to="/favorites" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
-                  <Star className="h-[18px] w-[18px] text-accent" />
-                  <span className="text-[13px] font-medium">Favorite Songs</span>
+                <NavLink to="/top-artists" className={({ isActive }) => `group flex items-center gap-2.5 px-5 py-2 transition-all btn-press ${isActive ? 'bg-accent/15 text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  {({ isActive }) => (
+                    <>
+                      <Mic2 className={`h-[17px] w-[17px] transition-colors ${isActive ? 'text-accent' : 'text-white/40 group-hover:text-white/80'}`} />
+                      <span className="text-[13px] font-medium">Top Artists</span>
+                    </>
+                  )}
                 </NavLink>
-                <NavLink to="/downloads" className={({ isActive }) => `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${isActive ? 'bg-white/[0.08] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
-                  <Download className="h-[18px] w-[18px] text-accent" />
-                  <span className="text-[13px] font-medium flex-1">Downloads</span>
-                  {activeCount > 0 && (
-                    <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-black text-accent-ink">{activeCount}</span>
+                <NavLink to="/made-for-you" className={({ isActive }) => `group flex items-center gap-2.5 px-5 py-2 transition-all btn-press ${isActive ? 'bg-accent/15 text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  {({ isActive }) => (
+                    <>
+                      <Star className={`h-[17px] w-[17px] transition-colors ${isActive ? 'text-accent' : 'text-white/40 group-hover:text-white/80'}`} />
+                      <span className="text-[13px] font-medium">Made for You</span>
+                    </>
+                  )}
+                </NavLink>
+              </div>
+
+              {/* Collections Section */}
+              <div className="flex flex-col gap-0.5">
+                <h3 className="px-5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/35 mb-1.5">Collections</h3>
+                <NavLink to="/playlists" className={({ isActive }) => `group flex items-center gap-2.5 px-5 py-2 transition-all btn-press ${isActive ? 'bg-accent/15 text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  {({ isActive }) => (
+                    <>
+                      <ListMusic className={`h-[17px] w-[17px] transition-colors ${isActive ? 'text-accent' : 'text-white/40 group-hover:text-white/80'}`} />
+                      <span className="text-[13px] font-medium">All Playlists</span>
+                    </>
+                  )}
+                </NavLink>
+                <NavLink to="/favorites" className={({ isActive }) => `group flex items-center gap-2.5 px-5 py-2 transition-all btn-press ${isActive ? 'bg-accent/15 text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  {({ isActive }) => (
+                    <>
+                      <Heart className={`h-[17px] w-[17px] transition-colors ${isActive ? 'text-accent' : 'text-white/40 group-hover:text-white/80'}`} />
+                      <span className="text-[13px] font-medium">Liked Songs</span>
+                    </>
+                  )}
+                </NavLink>
+                <NavLink to="/downloads" className={({ isActive }) => `group flex items-center gap-2.5 px-5 py-2 transition-all btn-press ${isActive ? 'bg-accent/15 text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}>
+                  {({ isActive }) => (
+                    <>
+                      <Download className={`h-[17px] w-[17px] transition-colors ${isActive ? 'text-accent' : 'text-white/40 group-hover:text-white/80'}`} />
+                      <span className="text-[13px] font-medium flex-1">Downloads</span>
+                      {activeCount > 0 && (
+                        <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-black text-accent-ink">{activeCount}</span>
+                      )}
+                    </>
                   )}
                 </NavLink>
 
@@ -245,15 +284,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         key={pl.id}
                         to={`/playlists?active=${pl.id}`}
                         className={({ isActive }) =>
-                          `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${
+                          `group flex items-center gap-2.5 px-5 py-2 transition-all btn-press ${
                             isActive && location.search.includes(pl.id)
-                              ? 'bg-white/[0.08] text-white'
+                              ? 'bg-accent/15 text-white'
                               : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'
                           }`
                         }
                       >
-                        <ListMusic className="h-[18px] w-[18px] text-accent flex-shrink-0" />
-                        <span className="text-[13px] font-medium truncate flex-1">{pl.title}</span>
+                        {({ isActive }) => {
+                          const active = isActive && location.search.includes(pl.id)
+                          return (
+                            <>
+                              <ListMusic className={`h-[17px] w-[17px] flex-shrink-0 transition-colors ${active ? 'text-accent' : 'text-white/40 group-hover:text-white/80'}`} />
+                              <span className="text-[13px] font-medium truncate flex-1">{pl.title}</span>
+                            </>
+                          )
+                        }}
                       </NavLink>
                     ))}
                   </>
@@ -268,16 +314,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <NavLink
                   to="/guide"
                   className={({ isActive }) =>
-                    `flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press ${
-                      isActive ? 'bg-white/[0.08] text-white' : 'text-text-tertiary hover:bg-white/[0.04] hover:text-white'
+                    `group flex items-center gap-2.5 px-5 py-2 transition-all btn-press ${
+                      isActive ? 'bg-accent/15 text-white' : 'text-text-tertiary hover:bg-white/[0.04] hover:text-white'
                     }`
                   }
                 >
-                  <BookOpen className="h-[18px] w-[18px] text-accent" />
-                  <span className="text-[13px] font-medium">App Guide</span>
+                  {({ isActive }) => (
+                    <>
+                      <BookOpen className={`h-[17px] w-[17px] transition-colors ${isActive ? 'text-accent' : 'text-white/40 group-hover:text-white/80'}`} />
+                      <span className="text-[13px] font-medium">App Guide</span>
+                    </>
+                  )}
                 </NavLink>
-                <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-[8px] transition-colors btn-press text-text-tertiary hover:text-white cursor-pointer" onClick={() => window.open('https://github.com/aniketpandey2705/musichub', '_blank')}>
-                  <ExternalLink className="h-[18px] w-[18px]" />
+                <div className="group flex items-center gap-2.5 px-5 py-2 transition-colors btn-press text-text-tertiary hover:bg-white/[0.04] hover:text-white cursor-pointer" onClick={() => window.open('https://github.com/aniketpandey2705/musichub', '_blank')}>
+                  <ExternalLink className="h-[17px] w-[17px] text-white/40 group-hover:text-white/80 transition-colors" />
                   <span className="text-[13px] font-medium">Open Web Version ↗</span>
                 </div>
               </div>

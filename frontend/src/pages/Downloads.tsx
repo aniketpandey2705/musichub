@@ -305,7 +305,7 @@ function DownloadRow({
             onClick={onCancel}
             aria-label={`Cancel ${item.title}`}
             title="Cancel download"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-glass-border bg-white/[0.04] text-text-tertiary hover:text-danger transition-colors btn-press"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-transparent bg-transparent text-text-tertiary hover:bg-white/[0.06] hover:border-danger/40 hover:text-danger transition-all btn-press"
           >
             <X className="h-4 w-4" />
           </button>
@@ -316,7 +316,7 @@ function DownloadRow({
             onClick={onRemove}
             aria-label={`Remove ${item.title}`}
             title="Remove from list"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-glass-border bg-white/[0.04] text-text-tertiary hover:text-danger transition-colors btn-press"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-transparent bg-transparent text-text-tertiary hover:bg-white/[0.06] hover:border-danger/40 hover:text-danger transition-all btn-press"
           >
             <Trash2 className="h-4 w-4" />
           </button>

@@ -154,8 +154,8 @@ export function Favorites() {
                       onClick={handleShufflePlay}
                       className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold transition-all btn-press border ${
                         isLight
-                          ? 'bg-[#ffffff] hover:bg-neutral-50 border-neutral-200 text-neutral-800 shadow-sm'
-                          : 'bg-white/[0.06] hover:bg-white/[0.11] border-white/10 text-[#ffffff]'
+                          ? 'bg-transparent border-transparent text-neutral-700 hover:bg-neutral-100 hover:border-neutral-200 hover:shadow-sm'
+                          : 'bg-transparent border-transparent text-white/75 hover:text-white hover:bg-white/[0.09] hover:border-white/15'
                       }`}
                     >
                       <Shuffle className="h-3.5 w-3.5" />

@@ -370,7 +370,7 @@ export function Search() {
                   className={`px-3.5 py-1.5 rounded-[8px] font-bold text-[12px] transition-all duration-200 whitespace-nowrap border ${
                     duration === val
                       ? 'bg-[#FF2D55] text-white border-[#FF2D55] shadow-[0_0_15px_rgba(255,45,85,0.3)]'
-                      : 'bg-black/20 text-white/50 border-white/5 hover:bg-white/[0.05] hover:text-white/80'
+                      : 'bg-transparent border-transparent text-white/50 hover:bg-white/[0.07] hover:border-white/10 hover:text-white'
                   } btn-press`}
                   onClick={() => setDuration(val)}
                 >
@@ -453,10 +453,10 @@ export function Search() {
               <button
                 key={tab.id}
                 onClick={() => setCategory(tab.id)}
-                className={`px-4 py-1.5 rounded-full text-[12px] font-bold transition-all btn-press ${
+                className={`px-4 py-1.5 rounded-full text-[12px] font-bold transition-all border btn-press ${
                   category === tab.id
-                    ? 'bg-white text-black shadow-sm'
-                    : 'bg-white/[0.05] text-white/55 border border-white/5 hover:bg-white/[0.1] hover:text-white'
+                    ? 'bg-white text-black border-white shadow-sm'
+                    : 'bg-transparent border-transparent text-white/55 hover:bg-white/[0.08] hover:border-white/15 hover:text-white'
                 }`}
               >
                 {tab.label}
@@ -756,10 +756,10 @@ export function Search() {
                     <button
                       key={c.code}
                       onClick={() => setChartCountry(c.code)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all whitespace-nowrap ${
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all whitespace-nowrap border ${
                         chartCountry === c.code
-                          ? 'bg-[#FF2D55] text-white shadow-[0_0_12px_rgba(255,45,85,0.3)]'
-                          : 'bg-white/[0.04] border border-white/5 text-white/55 hover:bg-white/[0.09] hover:text-white'
+                          ? 'bg-[#FF2D55] border-[#FF2D55] text-white shadow-[0_0_12px_rgba(255,45,85,0.3)]'
+                          : 'bg-transparent border-transparent text-white/55 hover:bg-white/[0.08] hover:border-white/15 hover:text-white'
                       }`}
                     >
                       {c.label}

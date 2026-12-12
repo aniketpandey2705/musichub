@@ -241,16 +241,65 @@ export function Playlists() {
   }
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] bg-bg-base">
-      <aside className="border-b border-glass-border md:border-b-0 md:border-r border-glass-border bg-black overflow-y-auto flex flex-col">
-        <div className="flex items-center justify-between px-5 pt-12 pb-2">
-          <h3 className="text-xs font-bold tracking-wider text-text-tertiary uppercase">Playlists</h3>
-          <div className="flex items-center gap-1 text-text-tertiary">
-            <Tooltip content="Import playlist"><button onClick={() => setShowImportInput(!showImportInput)} className={`p-1 rounded transition-all ${showImportInput ? 'text-accent bg-accent/10' : 'hover:text-white hover:bg-white/10'}`}><Import className="h-4 w-4" /></button></Tooltip>
-            <button onClick={() => setIsCreating(!isCreating)} className={`p-1 rounded transition-all ${isCreating ? 'text-white bg-white/10' : 'hover:text-white hover:bg-white/10'}`}><Plus className="h-4 w-4" /></button>
-            <button onClick={() => setViewMode('list')} className={`p-1 rounded transition-all ${viewMode === 'list' ? 'text-white bg-white/10' : 'hover:text-white hover:bg-white/10'}`}><ListIcon className="h-4 w-4" /></button>
-            <button onClick={() => setViewMode('grid')} className={`p-1 rounded transition-all ${viewMode === 'grid' ? 'text-white bg-white/10' : 'hover:text-white hover:bg-white/10'}`}><LayoutGrid className="h-4 w-4" /></button>
+    <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[270px_minmax(0,1fr)] bg-black">
+      <aside className="border-b border-white/[0.08] md:border-b-0 md:border-r md:border-white/[0.08] bg-black overflow-y-auto flex flex-col">
+        <div className="flex items-end justify-between px-5 pt-10 pb-3">
+          <div>
+            <div className="w-6 h-[3px] bg-accent rounded-full mb-2.5" />
+            <h3 className="text-xl font-black text-white tracking-tight">Playlists</h3>
           </div>
+          <div className="flex items-center gap-1 text-white/45 pb-0.5">
+            <button
+              onClick={() => setViewMode('list')}
+              className={`p-1.5 rounded-lg border transition-all ${
+                viewMode === 'list'
+                  ? 'text-white bg-white/[0.12] border-white/20'
+                  : 'bg-transparent border-transparent hover:text-white hover:bg-white/[0.08] hover:border-white/15'
+              }`}
+              aria-label="List view"
+              title="List view"
+            >
+              <ListIcon className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => setViewMode('grid')}
+              className={`p-1.5 rounded-lg border transition-all ${
+                viewMode === 'grid'
+                  ? 'text-white bg-white/[0.12] border-white/20'
+                  : 'bg-transparent border-transparent hover:text-white hover:bg-white/[0.08] hover:border-white/15'
+              }`}
+              aria-label="Grid view"
+              title="Grid view"
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="px-4 pb-3 flex items-center gap-2">
+          <button
+            onClick={() => setIsCreating(!isCreating)}
+            className={`flex-1 flex items-center justify-center gap-1.5 h-8 rounded-full text-xs font-semibold border transition-all btn-press ${
+              isCreating
+                ? 'text-white bg-white/[0.14] border-white/25'
+                : 'bg-white/[0.05] border-white/[0.1] text-white/80 hover:text-white hover:bg-white/[0.1] hover:border-white/20'
+            }`}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>New</span>
+          </button>
+          <button
+            onClick={() => setShowImportInput(!showImportInput)}
+            className={`flex-[1.45] flex items-center justify-center gap-1.5 h-8 rounded-full text-xs font-semibold border transition-all btn-press ${
+              showImportInput
+                ? 'text-accent bg-accent/15 border-accent/35'
+                : 'bg-white/[0.05] border-white/[0.1] text-white/80 hover:text-white hover:bg-white/[0.1] hover:border-white/20'
+            }`}
+            title="Import YouTube Music or Spotify playlist"
+          >
+            <Import className="h-3.5 w-3.5" />
+            <span>YT / Spotify</span>
+          </button>
         </div>
 
         <AnimatePresence>
@@ -262,7 +311,7 @@ export function Playlists() {
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <div className="px-3 pb-3">
+              <div className="px-4 pb-3 space-y-1.5">
                 <form className="flex gap-2" onSubmit={handleImport}>
                   <div className="relative flex-1">
                     <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/30" />
@@ -276,6 +325,9 @@ export function Playlists() {
                     />
                   </div>
                 </form>
+                <p className="text-[11px] text-white/40 px-1">
+                  Paste any public YouTube Music or Spotify playlist link and press Enter.
+                </p>
               </div>
             </motion.div>
           )}
@@ -358,14 +410,14 @@ export function Playlists() {
           </div>
         )}
 
-        <div className={`pb-4 overflow-y-auto ${viewMode === 'grid' ? 'grid grid-cols-2 gap-2 px-2' : 'flex flex-col'}`}>
+        <div className={`pb-28 overflow-y-auto ${viewMode === 'grid' ? 'grid grid-cols-2 gap-2 px-3' : 'flex flex-col gap-0.5 px-2.5'}`}>
           {playlists.map((playlist) => (
             <div
               key={playlist.id}
               onClick={() => setActiveId(playlist.id)}
-              className={`group flex items-center gap-3 cursor-pointer transition-all ${
-                viewMode === 'grid' ? 'flex-col items-start p-2 rounded-xl' : 'px-5 py-2.5'
-              } ${active?.id === playlist.id ? 'bg-white/[0.1] text-white' : 'text-text-secondary hover:bg-white/[0.04] hover:text-white'}`}
+              className={`group flex items-center gap-3 cursor-pointer rounded-xl transition-all ${
+                viewMode === 'grid' ? 'flex-col items-start p-2.5' : 'px-3 py-2.5'
+              } ${active?.id === playlist.id ? 'bg-white/[0.1] text-white' : 'text-white/60 hover:bg-white/[0.04] hover:text-white'}`}
             >
               {viewMode === 'grid' && (
                 <div className="w-full aspect-square rounded-lg overflow-hidden bg-white/5 flex items-center justify-center shadow-md">
@@ -388,7 +440,7 @@ export function Playlists() {
         </div>
       </aside>
 
-      <section className="min-h-0 overflow-y-auto relative bg-bg-base">
+      <section className="min-h-0 overflow-y-auto relative bg-black pb-28">
         {!active ? (
           <EmptyState 
             icon={<ListIcon className="h-10 w-10 text-text-tertiary" />}
@@ -397,10 +449,10 @@ export function Playlists() {
           />
         ) : (
           <>
-            <div className="sticky top-0 z-10 bg-black/80 backdrop-blur-xl border-b border-glass-border px-8 py-6 flex items-center gap-6">
-              <div className="w-28 h-28 shrink-0 rounded-2xl border border-glass-border overflow-hidden bg-white/[0.04] shadow-float">
+            <div className="sticky top-0 z-10 bg-black/85 backdrop-blur-xl border-b border-white/[0.08] px-6 md:px-8 pt-10 pb-6 flex items-center gap-6">
+              <div className="w-28 h-28 shrink-0 rounded-2xl border border-white/[0.1] overflow-hidden bg-white/[0.04] shadow-2xl">
                 {active.songs.length === 0 ? (
-                  <div className="w-full h-full flex items-center justify-center text-text-tertiary">
+                  <div className="w-full h-full flex items-center justify-center text-white/30">
                     <ListIcon className="h-10 w-10" />
                   </div>
                 ) : (
@@ -408,7 +460,8 @@ export function Playlists() {
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold tracking-wider text-accent uppercase mb-1">{(active as any).isSystem ? 'Auto Playlist' : 'Playlist'}</p>
+                <div className="w-8 h-[3px] bg-accent rounded-full mb-2.5" />
+                <p className="text-[11px] font-bold tracking-wider text-accent uppercase mb-1">{(active as any).isSystem ? 'Auto Playlist' : 'Playlist'}</p>
                 {editingId === active.id && !(active as any).isSystem ? (
                   <div className="flex items-center gap-2 mb-2">
                     <input 
@@ -416,30 +469,30 @@ export function Playlists() {
                       value={editName}
                       onChange={e => setEditName(e.target.value)}
                       onKeyDown={e => e.key === 'Enter' && submitEdit(active.id)}
-                      className="bg-black/80 text-2xl font-extrabold text-text-primary px-3 py-1 rounded-xl outline-none border border-accent"
+                      className="bg-black/80 text-2xl md:text-3xl font-black text-white px-3 py-1 rounded-xl outline-none border border-accent"
                     />
                     <button onClick={() => submitEdit(active.id)} className="p-2 rounded-xl bg-accent text-accent-ink shadow-accent-glow btn-press"><Check className="w-4 h-4" /></button>
-                    <button onClick={() => setEditingId(null)} className="p-2 rounded-xl bg-white/10 text-text-primary btn-press"><X className="w-4 h-4" /></button>
+                    <button onClick={() => setEditingId(null)} className="p-2 rounded-xl bg-white/10 text-white btn-press"><X className="w-4 h-4" /></button>
                   </div>
                 ) : (
                   <h2 
                     onClick={() => !(active as any).isSystem && startEditing(active)} 
-                    className={`truncate text-3xl font-extrabold text-text-primary mb-1 ${(active as any).isSystem ? '' : 'cursor-pointer hover:text-accent transition-colors'}`}
+                    className={`truncate text-3xl md:text-4xl font-black text-white tracking-tight mb-1 ${(active as any).isSystem ? '' : 'cursor-pointer hover:text-accent transition-colors'}`}
                   >
                     {active.title}
                   </h2>
                 )}
-                <p className="text-xs font-medium text-text-tertiary mb-4">{active.songs.length} track{active.songs.length !== 1 ? 's' : ''}</p>
+                <p className="text-xs md:text-sm font-medium text-white/45 mb-4">{active.songs.length} track{active.songs.length !== 1 ? 's' : ''}</p>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <button onClick={handlePlayAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-2 rounded-[8px] bg-accent px-5 text-xs font-bold text-accent-ink shadow-accent-glow hover:scale-105 transition-all btn-press disabled:opacity-50">
+                  <button onClick={handlePlayAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-2 rounded-full bg-accent px-5 text-xs font-bold text-accent-ink shadow-accent-glow hover:scale-105 transition-all btn-press disabled:opacity-50">
                     <Play className="h-4 w-4 fill-current" />
                     Play
                   </button>
-                  <button onClick={handleShuffleAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-2 rounded-[8px] bg-white/[0.06] border border-glass-border px-4 text-xs font-semibold text-text-primary hover:bg-white/10 transition-all btn-press disabled:opacity-50">
+                  <button onClick={handleShuffleAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-2 rounded-full bg-transparent border border-transparent px-4 text-xs font-semibold text-white/65 hover:text-white hover:bg-white/[0.08] hover:border-white/15 transition-all btn-press disabled:opacity-50">
                     <Shuffle className="h-3.5 w-3.5" />
                     Shuffle
                   </button>
-                  <button onClick={handleDownloadAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-2 rounded-[8px] bg-white/[0.06] border border-glass-border px-4 text-xs font-semibold text-text-primary hover:bg-white/10 transition-all btn-press disabled:opacity-50">
+                  <button onClick={handleDownloadAll} disabled={active.songs.length === 0} className="flex h-9 items-center gap-2 rounded-full bg-transparent border border-transparent px-4 text-xs font-semibold text-white/65 hover:text-white hover:bg-white/[0.08] hover:border-white/15 transition-all btn-press disabled:opacity-50">
                     <DownloadCloud className="h-3.5 w-3.5" />
                     Download All
                   </button>
@@ -450,10 +503,10 @@ export function Playlists() {
                   <Tooltip content={pinnedPlaylistIds.includes(active.id) ? "Unpin from sidebar" : "Pin to sidebar"} position="bottom">
                     <button
                       onClick={() => togglePlaylist(active.id)}
-                      className={`flex h-10 w-10 items-center justify-center rounded-xl border border-glass-border transition-all btn-press focus:outline-none ${
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl border transition-all btn-press focus:outline-none ${
                         pinnedPlaylistIds.includes(active.id)
                           ? 'text-accent border-accent/40 bg-accent/10'
-                          : 'bg-white/[0.04] text-text-tertiary hover:border-white/20 hover:text-white'
+                          : 'bg-transparent border-transparent text-text-tertiary hover:bg-white/[0.06] hover:border-white/20 hover:text-white'
                       }`}
                       aria-label="Toggle pin to sidebar"
                     >
@@ -463,7 +516,7 @@ export function Playlists() {
                   <Tooltip content="Delete playlist" position="bottom">
                     <button
                       onClick={() => setIsConfirmOpen(true)}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl border border-glass-border bg-white/[0.04] text-text-tertiary hover:border-danger/40 hover:text-danger transition-all btn-press focus:outline-none"
+                      className="flex h-10 w-10 items-center justify-center rounded-xl border border-transparent bg-transparent text-text-tertiary hover:bg-white/[0.06] hover:border-danger/40 hover:text-danger transition-all btn-press focus:outline-none"
                       aria-label={`Delete ${active.title}`}
                     >
                       <Trash2 className="h-4 w-4" />

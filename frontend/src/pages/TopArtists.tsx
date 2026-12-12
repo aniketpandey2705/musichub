@@ -13,21 +13,23 @@ export function TopArtists() {
   })
 
   return (
-    <div className="h-full overflow-y-auto bg-bg-base relative">
-      <div className="sticky top-0 z-10 bg-black/80 backdrop-blur-xl border-b border-white/5 px-6 py-4 flex items-center gap-4">
+    <div className="h-full overflow-y-auto bg-black relative">
+      <div className="sticky top-0 z-10 bg-black/85 backdrop-blur-xl border-b border-white/[0.08] px-4 md:px-8 pt-10 pb-5 flex items-start gap-3">
         <button
           onClick={() => navigate(-1)}
-          className="p-2 rounded-full hover:bg-white/10 text-white/70 hover:text-white transition-colors"
+          className="mt-1 p-2 rounded-lg bg-transparent border border-transparent text-white/55 hover:text-white hover:bg-white/[0.08] hover:border-white/15 transition-all"
+          aria-label="Back"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div>
-          <h1 className="text-xl font-bold text-white">Your Top Artists</h1>
-          <p className="text-xs text-white/50">{artists.length} artists based on your listening history</p>
+          <div className="w-8 h-[3px] bg-accent rounded-full mb-3" />
+          <h1 className="text-3xl md:text-4xl font-black text-white tracking-tight">Your Top Artists</h1>
+          <p className="text-xs md:text-sm font-medium text-white/45 mt-1">{artists.length} artists based on your listening history</p>
         </div>
       </div>
 
-      <div className="p-6 max-w-7xl mx-auto">
+      <div className="p-6 md:px-8 pb-28 max-w-7xl mx-auto">
         {isLoading ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
             {Array.from({ length: 10 }).map((_, i) => (
