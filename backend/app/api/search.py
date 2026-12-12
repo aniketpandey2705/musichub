@@ -1,5 +1,6 @@
 import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -16,6 +17,7 @@ from app.services.ytmusic import (
     get_ytmusic_artist,
     get_ytmusic_charts,
     get_ytmusic_suggestions,
+    recommend_multi_seed,
     recommend_ytmusic_songs,
     search_ytmusic_albums,
     search_ytmusic_artists,
@@ -163,4 +165,26 @@ async def get_recommendations(video_id: str = Query(..., min_length=1), limit: i
         return {"tracks": results}
     except Exception:
         return {"tracks": []}
+
+
+class MultiRecommendRequest(BaseModel):
+    video_ids: list[str] = Field(default_factory=list, max_length=20)
+    artists: list[str] = Field(default_factory=list, max_length=20)
+    track_limit: int = Field(default=15, ge=1, le=30)
+    album_limit: int = Field(default=10, ge=1, le=20)
+
+
+@router.post("/recommend-multi")
+async def get_multi_recommendations(payload: MultiRecommendRequest):
+    """Fetch recommended songs and albums seeded by up to 20 top tracks."""
+    try:
+        return await asyncio.to_thread(
+            recommend_multi_seed,
+            payload.video_ids,
+            payload.artists,
+            payload.track_limit,
+            payload.album_limit,
+        )
+    except Exception:
+        return {"tracks": [], "albums": []}
 

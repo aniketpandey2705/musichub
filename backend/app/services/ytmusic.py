@@ -272,6 +272,152 @@ def recommend_ytmusic_songs(video_id: str, limit: int = 20) -> list[dict]:
     results = [r for r in results if r["id"] != video_id]
     return results[:limit]
 
+
+def recommend_multi_seed(
+    video_ids: list[str],
+    artists: list[str] | None = None,
+    track_limit: int = 15,
+    album_limit: int = 10,
+) -> dict:
+    """Recommend songs and albums using up to 20 top seed tracks and their artists."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    clean_ids: list[str] = []
+    seen_input: set[str] = set()
+    for vid in video_ids[:20]:
+        v = (vid or "").strip()
+        if v and v not in seen_input:
+            seen_input.add(v)
+            clean_ids.append(v)
+
+    if not clean_ids:
+        return {"tracks": [], "albums": []}
+
+    # Pick up to 6 diverse seeds spread across the top 20 (prioritizing distinct artists)
+    artist_list = [a.strip() for a in (artists or []) if a and a.strip()]
+    chosen_seeds: list[str] = []
+    used_artists: set[str] = set()
+    for idx, vid in enumerate(clean_ids):
+        art = artist_list[idx].lower() if idx < len(artist_list) else ""
+        if art and art not in used_artists:
+            used_artists.add(art)
+            chosen_seeds.append(vid)
+        if len(chosen_seeds) >= 6:
+            break
+
+    if len(chosen_seeds) < min(6, len(clean_ids)):
+        step = max(1, len(clean_ids) // 6)
+        for vid in clean_ids[::step]:
+            if vid not in chosen_seeds:
+                chosen_seeds.append(vid)
+            if len(chosen_seeds) >= 6:
+                break
+
+    def _fetch_radio(vid: str) -> list[dict]:
+        try:
+            client = get_ytmusic_client()
+            res = client.get_watch_playlist(videoId=vid, limit=20)
+            return res.get("tracks", []) or []
+        except Exception:
+            try:
+                res = YTMusic().get_watch_playlist(videoId=vid, limit=20)
+                return res.get("tracks", []) or []
+            except Exception:
+                return []
+
+    radio_batches: list[list[dict]] = []
+    with ThreadPoolExecutor(max_workers=min(5, len(chosen_seeds))) as pool:
+        radio_batches = list(pool.map(_fetch_radio, chosen_seeds))
+
+    track_scores: dict[str, dict] = {}
+    album_candidates: dict[str, dict] = {}
+
+    for batch in radio_batches:
+        for pos, item in enumerate(batch):
+            vid = item.get("videoId")
+            if not vid or vid in seen_input:
+                continue
+
+            artists_meta = item.get("artists") or []
+            artist_name = ", ".join(a.get("name", "") for a in artists_meta if isinstance(a, dict) and a.get("name"))
+            if not artist_name:
+                artist_name = item.get("byline") or "Unknown Artist"
+
+            thumbnails = item.get("thumbnails") or item.get("thumbnail") or []
+            thumb = _extract_best_thumbnail(thumbnails) or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+            duration_sec = _parse_duration_seconds(item.get("length")) or 0
+
+            album_info = item.get("album") or {}
+            album_name = album_info.get("name") if isinstance(album_info, dict) else None
+            album_id = album_info.get("id") if isinstance(album_info, dict) else None
+
+            if album_id and album_name and album_id not in album_candidates:
+                album_candidates[album_id] = {
+                    "browse_id": album_id,
+                    "title": album_name,
+                    "artist": artist_name,
+                    "year": None,
+                    "type": "Album",
+                    "thumbnail_url": thumb,
+                    "_hits": 1,
+                }
+            elif album_id and album_id in album_candidates:
+                album_candidates[album_id]["_hits"] += 1
+
+            if vid not in track_scores:
+                track_scores[vid] = {
+                    "id": vid,
+                    "title": item.get("title") or "Unknown Title",
+                    "channel": artist_name,
+                    "artist_name": artist_name,
+                    "album_name": album_name,
+                    "thumbnail_url": thumb,
+                    "thumbnails": [{"url": thumb}],
+                    "duration": int(duration_sec),
+                    "view_count": None,
+                    "upload_date": None,
+                    "webpage_url": f"https://youtube.com/watch?v={vid}",
+                    "_score": 100 - pos,
+                }
+            else:
+                # Boost tracks recommended across multiple top-20 seeds
+                track_scores[vid]["_score"] += 120 - pos
+
+    ranked_tracks = sorted(track_scores.values(), key=lambda t: t["_score"], reverse=True)[:track_limit]
+    for t in ranked_tracks:
+        t.pop("_score", None)
+
+    # Enrich album recommendations using top distinct artists if needed
+    unique_artist_queries: list[str] = []
+    seen_art_q: set[str] = set()
+    for a in artist_list:
+        key = a.lower()
+        if key not in seen_art_q and key != "unknown artist":
+            seen_art_q.add(key)
+            unique_artist_queries.append(a)
+        if len(unique_artist_queries) >= 3:
+            break
+
+    if unique_artist_queries:
+        def _fetch_albums(artist_q: str) -> list[dict]:
+            try:
+                return search_ytmusic_albums(artist_q, limit=4)
+            except Exception:
+                return []
+
+        with ThreadPoolExecutor(max_workers=len(unique_artist_queries)) as pool:
+            for albs in pool.map(_fetch_albums, unique_artist_queries):
+                for alb in albs:
+                    bid = alb.get("browse_id")
+                    if bid and bid not in album_candidates:
+                        album_candidates[bid] = {**alb, "_hits": 2}
+
+    ranked_albums = sorted(album_candidates.values(), key=lambda a: a.get("_hits", 0), reverse=True)[:album_limit]
+    for a in ranked_albums:
+        a.pop("_hits", None)
+
+    return {"tracks": ranked_tracks, "albums": ranked_albums}
+
 def _clean_track_title(title: str) -> str:
     """Clean track title by stripping YouTube metadata junk."""
     if not title:

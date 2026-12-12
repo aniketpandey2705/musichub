@@ -1,6 +1,7 @@
 import { apiClient } from './client'
 import type {
   AlbumDetailResponse,
+  AlbumSearchResult,
   ArtistDetailResponse,
   ChartsResponse,
   MusicSearchResponse,
@@ -64,6 +65,24 @@ export async function getRecommendations(videoId: string, limit = 20): Promise<{
   const { data } = await apiClient.get<{ tracks: any[] }>('/search/recommend', {
     params: { video_id: videoId, limit }
   })
+  return data
+}
+
+export async function getMultiSeedRecommendations(
+  videoIds: string[],
+  artists: string[] = [],
+  trackLimit = 15,
+  albumLimit = 10,
+): Promise<{ tracks: any[]; albums: AlbumSearchResult[] }> {
+  const { data } = await apiClient.post<{ tracks: any[]; albums: AlbumSearchResult[] }>(
+    '/search/recommend-multi',
+    {
+      video_ids: videoIds.slice(0, 20),
+      artists: artists.slice(0, 20),
+      track_limit: trackLimit,
+      album_limit: albumLimit,
+    },
+  )
   return data
 }
 

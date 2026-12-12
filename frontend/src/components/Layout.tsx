@@ -1,9 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Disc3, Download, Heart, History, ListMusic, LogOut, Settings, Home, Search,
-  Radio, Mic2, Music2, Star, Grid, ExternalLink, ChevronDown, BookOpen
+  Radio, Mic2, Music2, Star, Grid, ExternalLink, ChevronDown, BookOpen, X
 } from 'lucide-react'
 import { DownloadQueue } from './DownloadQueue'
 import { DownloadModal } from './DownloadModal'
@@ -37,8 +37,47 @@ const libraryItems = [
 export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
-  
+  const sidebarSearchRef = useRef<HTMLInputElement>(null)
+  const sidebarDebounceRef = useRef<number | null>(null)
+  const [sidebarQuery, setSidebarQuery] = useState('')
+
   useEffect(() => {
+    if (location.pathname === '/search') {
+      const q = new URLSearchParams(location.search).get('q') ?? ''
+      setSidebarQuery(q)
+    }
+  }, [location.pathname, location.search])
+
+  const submitSidebarSearch = (raw: string) => {
+    const trimmed = raw.trim()
+    if (!trimmed) {
+      navigate('/search')
+      return
+    }
+    navigate(`/search?q=${encodeURIComponent(trimmed)}`)
+  }
+
+  useEffect(() => {
+    const focusSearch = () => {
+      navigate('/search')
+      // Try focusing #search-input across frames in case /search is lazy-loading
+      let attempts = 0
+      const tryFocus = () => {
+        const searchInput = document.getElementById('search-input') as HTMLInputElement | null
+        if (searchInput) {
+          searchInput.focus()
+          return
+        }
+        attempts += 1
+        if (attempts < 10) {
+          window.setTimeout(tryFocus, 40)
+        } else {
+          sidebarSearchRef.current?.focus()
+        }
+      }
+      window.setTimeout(tryFocus, 30)
+    }
+
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement
       const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA'
@@ -46,20 +85,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
       // Handle Ctrl+K or Cmd+K
       if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) {
         e.preventDefault()
-        navigate('/search')
-        setTimeout(() => {
-          const searchInput = document.getElementById('search-input')
-          if (searchInput) searchInput.focus()
-        }, 50)
-      } 
+        focusSearch()
+      }
       // Handle forward slash '/'
       else if (e.key === '/' && !isInput) {
         e.preventDefault()
-        navigate('/search')
-        setTimeout(() => {
-          const searchInput = document.getElementById('search-input')
-          if (searchInput) searchInput.focus()
-        }, 50)
+        focusSearch()
       }
     }
     window.addEventListener('keydown', handleKeyDown, { capture: true })
@@ -170,22 +201,68 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div className="hidden md:flex flex-col flex-1 pb-6 gap-5 mt-1">
               
               {/* Search Box */}
-              <div className="px-4">
-                <div 
-                  className="flex items-center justify-between gap-2 bg-white/[0.04] hover:bg-white/[0.08] rounded-[10px] px-3 py-2 border border-white/[0.06] transition-all cursor-text"
-                  onClick={() => {
-                    navigate('/search')
-                    setTimeout(() => document.getElementById('search-input')?.focus(), 50)
+              <div className="px-3.5">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (sidebarDebounceRef.current !== null) {
+                      window.clearTimeout(sidebarDebounceRef.current)
+                    }
+                    submitSidebarSearch(sidebarQuery)
                   }}
+                  className="group flex items-center justify-between gap-2 bg-white/[0.05] hover:bg-white/[0.08] focus-within:bg-white/[0.09] rounded-full px-3.5 py-2 border border-white/[0.09] hover:border-white/[0.15] focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/15 transition-all duration-200"
                 >
-                  <div className="flex items-center gap-2">
-                    <Search className="h-3.5 w-3.5 text-white/45" />
-                    <span className="text-[13px] text-white/45 font-medium">Search</span>
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <Search className="h-3.5 w-3.5 text-white/40 group-focus-within:text-accent transition-colors flex-shrink-0" />
+                    <input
+                      ref={sidebarSearchRef}
+                      type="text"
+                      value={sidebarQuery}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setSidebarQuery(val)
+                        if (sidebarDebounceRef.current !== null) {
+                          window.clearTimeout(sidebarDebounceRef.current)
+                        }
+                        if (val.trim()) {
+                          sidebarDebounceRef.current = window.setTimeout(() => {
+                            submitSidebarSearch(val)
+                          }, 350)
+                        } else if (location.pathname === '/search') {
+                          navigate('/search')
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          setSidebarQuery('')
+                          if (location.pathname === '/search') navigate('/search')
+                          sidebarSearchRef.current?.blur()
+                        }
+                      }}
+                      placeholder="Search music…"
+                      aria-label="Search music"
+                      className="w-full min-w-0 bg-transparent text-[12.5px] font-medium text-white placeholder:text-white/40 outline-none"
+                    />
                   </div>
-                  <kbd className="text-[10px] font-bold text-white/30 px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.06]">
-                    Ctrl K
-                  </kbd>
-                </div>
+                  {sidebarQuery ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSidebarQuery('')
+                        if (location.pathname === '/search') navigate('/search')
+                        sidebarSearchRef.current?.focus()
+                      }}
+                      className="p-0.5 rounded-full text-white/45 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
+                      aria-label="Clear search"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  ) : (
+                    <kbd className="text-[10px] font-mono font-semibold text-white/35 px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.07] flex-shrink-0 select-none">
+                      Ctrl K
+                    </kbd>
+                  )}
+                </form>
               </div>
 
               {/* Main Nav */}

@@ -83,6 +83,7 @@ type ActiveDetail =
 export function Search() {
   const [searchParams, setSearchParams] = useSearchParams()
   const initialQuery = searchParams.get('q') ?? ''
+  const initialAlbumId = searchParams.get('album') ?? ''
 
   const [localValue, setLocalValue] = useState(initialQuery)
   const [submittedQuery, setSubmittedQuery] = useState(initialQuery)
@@ -113,11 +114,17 @@ export function Search() {
   }, [])
 
   useEffect(() => {
-    if (initialQuery && !submittedQuery) {
+    if (initialQuery !== submittedQuery) {
       setLocalValue(initialQuery)
       setSubmittedQuery(initialQuery)
     }
-  }, [initialQuery, submittedQuery])
+  }, [initialQuery])
+
+  useEffect(() => {
+    if (initialAlbumId) {
+      setActiveDetail({ kind: 'album', id: initialAlbumId })
+    }
+  }, [initialAlbumId])
 
   // Debounce typing: only fire API after user pauses typing for DEBOUNCE_MS
   useEffect(() => {
@@ -367,7 +374,7 @@ export function Search() {
               {DURATION_OPTS.map(([val, label]) => (
                 <button
                   key={val}
-                  className={`px-3.5 py-1.5 rounded-[8px] font-bold text-[12px] transition-all duration-200 whitespace-nowrap border ${
+                  className={`px-3.5 py-1.5 rounded-full font-bold text-[12px] transition-all duration-200 whitespace-nowrap border ${
                     duration === val
                       ? 'bg-[#FF2D55] text-white border-[#FF2D55] shadow-[0_0_15px_rgba(255,45,85,0.3)]'
                       : 'bg-transparent border-transparent text-white/50 hover:bg-white/[0.07] hover:border-white/10 hover:text-white'
@@ -384,16 +391,16 @@ export function Search() {
         {/* Hero Search Bar + Debounced Suggestions Dropdown */}
         <div className="relative">
           <div
-            className={`flex items-center gap-4 px-5 h-14 rounded-[12px] transition-all duration-300 shadow-lg ${
+            className={`flex items-center gap-3.5 px-6 h-14 rounded-full border transition-all duration-200 ${
               isFocused
-                ? 'bg-[#FF2D55]/[0.08] border border-[#FF2D55]/40 shadow-[0_0_30px_rgba(255,45,85,0.1)]'
-                : 'bg-[#FF2D55]/[0.04] border border-[#FF2D55]/20 hover:bg-[#FF2D55]/[0.08]'
+                ? 'bg-white/[0.08] border-accent/55 ring-4 ring-accent/10 shadow-[0_8px_32px_rgba(0,0,0,0.45)]'
+                : 'bg-white/[0.04] border-white/[0.1] hover:bg-white/[0.07] hover:border-white/[0.18]'
             }`}
           >
             {isLoading || isFetching ? (
-              <Loader2 className="h-5 w-5 text-accent animate-spin flex-shrink-0" />
+              <Loader2 className="h-[18px] w-[18px] text-accent animate-spin flex-shrink-0" />
             ) : (
-              <SearchIcon className="h-5 w-5 flex-shrink-0 text-[#FF2D55]" />
+              <SearchIcon className={`h-[18px] w-[18px] flex-shrink-0 transition-colors ${isFocused ? 'text-accent' : 'text-white/45'}`} />
             )}
             <input
               ref={inputRef}
@@ -428,7 +435,7 @@ export function Search() {
 
           {/* Suggestions Dropdown */}
           {isFocused && suggestions.length > 0 && localValue.trim().length >= 2 && (
-            <div className="absolute left-0 right-0 mt-2 rounded-xl bg-neutral-900/95 backdrop-blur-xl border border-white/10 shadow-2xl overflow-hidden z-30">
+            <div className="absolute left-0 right-0 mt-2 rounded-2xl bg-black/90 backdrop-blur-2xl border border-white/[0.1] shadow-2xl overflow-hidden z-30">
               {suggestions.slice(0, 6).map((s) => (
                 <button
                   key={s}
@@ -747,19 +754,18 @@ export function Search() {
 
             <section className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <Flame className="h-5 w-5 text-[#FF2D55]" />
+                <div>
                   <h2 className="text-[18px] font-black text-white tracking-tight">Top Charts</h2>
                 </div>
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
                   {CHART_COUNTRIES.map((c) => (
                     <button
                       key={c.code}
                       onClick={() => setChartCountry(c.code)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all whitespace-nowrap border ${
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all whitespace-nowrap border ${
                         chartCountry === c.code
-                          ? 'bg-[#FF2D55] border-[#FF2D55] text-white shadow-[0_0_12px_rgba(255,45,85,0.3)]'
-                          : 'bg-transparent border-transparent text-white/55 hover:bg-white/[0.08] hover:border-white/15 hover:text-white'
+                          ? 'bg-[#FF2D55] border-[#FF2D55] text-white'
+                          : 'bg-transparent border-transparent text-white/50 hover:bg-white/[0.08] hover:border-white/15 hover:text-white'
                       }`}
                     >
                       {c.label}
@@ -1156,26 +1162,28 @@ function ArtistCard({
   return (
     <button
       onClick={onSelect}
-      className="group flex flex-col items-center text-center p-4 rounded-[16px] bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.05] hover:border-white/[0.12] transition-all duration-300 btn-press"
+      className="group flex flex-col items-center text-center p-3 rounded-2xl bg-transparent border border-transparent hover:bg-white/[0.05] hover:border-white/[0.1] transition-all duration-200 btn-press"
     >
-      <div className="relative w-24 h-24 rounded-full overflow-hidden bg-white/10 mb-3 shadow-lg ring-2 ring-transparent group-hover:ring-[#FF2D55]/40 transition-all duration-300">
-        <SafeImage
-          src={artist.thumbnail_url}
-          alt={artist.name}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          fallback={
-            <div className="w-full h-full flex items-center justify-center">
-              <UserIcon className="h-8 w-8 text-white/30" />
-            </div>
-          }
-        />
+      <div className="relative w-24 h-24 md:w-28 md:h-28 mb-3">
+        <div className="w-full h-full rounded-full overflow-hidden bg-white/[0.06] ring-1 ring-white/10 group-hover:ring-white/25 shadow-lg transition-all duration-300">
+          <SafeImage
+            src={artist.thumbnail_url}
+            alt={artist.name}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            fallback={
+              <div className="w-full h-full flex items-center justify-center">
+                <UserIcon className="h-8 w-8 text-white/30" />
+              </div>
+            }
+          />
+        </div>
         {artist.rank && (
-          <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-full bg-black/85 text-[10px] font-black text-[#FF2D55] border border-white/10">
+          <span className="absolute -bottom-0.5 right-0.5 px-2 py-0.5 rounded-full bg-black/95 text-[10px] font-black tabular-nums text-white border border-white/15 shadow-md">
             #{artist.rank}
           </span>
         )}
       </div>
-      <span className="text-[13px] font-bold text-white truncate w-full group-hover:text-[#FF2D55] transition-colors">
+      <span className="text-[13px] font-bold text-white truncate w-full">
         {artist.name}
       </span>
       <span className="text-[11px] font-medium text-white/45 truncate w-full mt-0.5">
