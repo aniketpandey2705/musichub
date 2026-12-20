@@ -1,4 +1,4 @@
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
 
@@ -9,6 +9,14 @@ class PlayRequest(BaseModel):
     channel: str
     thumbnail_url: str
     duration: int  # seconds
+    context: Optional[str] = "app"
+    tz_offset_min: Optional[int] = None
+
+
+class PlayProgressUpdate(BaseModel):
+    listened_seconds: int
+    completed: bool = False
+    skipped: bool = False
 
 
 class PlayStatus(BaseModel):
@@ -22,6 +30,7 @@ class PlayStatus(BaseModel):
     status: str  # pending | downloading | converting | ready | error
     progress: float
     error_message: Optional[str] = None
+    play_event_id: Optional[int] = None
     created_at: datetime
 
     model_config = {"from_attributes": True}

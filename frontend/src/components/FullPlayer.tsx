@@ -1,23 +1,26 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown, Loader2, Music2, Mic2, Maximize2 } from 'lucide-react'
-import { usePlayerStore, LOADING_MESSAGES } from '@/stores/playerStore'
+import { usePlayerStore, LOADING_MESSAGES, audio } from '@/stores/playerStore'
 import { useQuery } from '@tanstack/react-query'
 import { getLyrics } from '@/api/player'
 import { SongActions } from './SongActions'
 import { getProxyImageUrl } from '@/utils/image'
 import { useSongColor } from '@/utils/useSongColor'
 import { useThemeStore } from '@/stores/themeStore'
+import { useToastStore } from '@/stores/toastStore'
 import { resumeAudioAnalyser } from '@/utils/audioAnalyser'
 import {
   ExperienceLyrics,
   EdgeLightStreak,
   EdgeSoundAura,
   ArtBlurDotBackground,
+  GlitchSketchBackground,
   ExperienceAmbientBackground,
   LyricsSyncTweak,
   type LyricsArrangement,
   type ExperienceVisualMode,
+  type ExperienceBackgroundMode,
 } from './experience'
 import {
   parseLrcLyrics,
@@ -26,8 +29,9 @@ import {
   FullPlayerArtwork,
   FullPlayerScrubber,
   FullPlayerTransport,
+  BackgroundVideoModal,
 } from './player-ui'
-import { IconButton, QueueIcon } from './playerControls'
+import { QueueIcon } from './playerControls'
 
 export function FullPlayer() {
   // ── Granular store selectors ──
@@ -45,6 +49,7 @@ export function FullPlayer() {
   const highlights = usePlayerStore(s => s.highlights)
 
   const [showLyrics, setShowLyrics] = useState(false)
+  const lyricsGlitchRef = useRef<HTMLDivElement | null>(null)
   const [lyricsMode, setLyricsMode] = useState<'experience' | 'aura' | 'depth' | 'airplane' | 'classic'>('experience')
   const [isTransitioning, setIsTransitioning] = useState(false)
 
@@ -64,6 +69,116 @@ export function FullPlayer() {
     const saved = localStorage.getItem('experience_visual_mode')
     return saved === 'aura' ? 'aura' : 'streak'
   })
+
+  const [experienceBackgroundMode, setExperienceBackgroundMode] = useState<ExperienceBackgroundMode>(() => {
+    const saved = localStorage.getItem('experience_background_mode')
+    return (saved === 'black' || saved === 'gradient' || saved === 'artcover' || saved === 'glitch') ? saved : 'artcover'
+  })
+
+  const handleBackgroundModeChange = useCallback((mode: ExperienceBackgroundMode) => {
+    setExperienceBackgroundMode(mode)
+    localStorage.setItem('experience_background_mode', mode)
+  }, [])
+
+  const [backgroundVideoUrl, setBackgroundVideoUrl] = useState<string | null>(null)
+  const [backgroundVideoName, setBackgroundVideoName] = useState<string | null>(null)
+  const [isBgVideoModalOpen, setIsBgVideoModalOpen] = useState(false)
+  const [readyBgVideo, setReadyBgVideo] = useState<{ url: string; name: string } | null>(null)
+  const backgroundVideoUrlRef = useRef<string | null>(null)
+  const sharedBgVideoRef = useRef<HTMLVideoElement | null>(null)
+  const pushToast = useToastStore((s) => s.pushToast)
+
+  const handleSelectBackgroundVideo = useCallback((file: File) => {
+    if (backgroundVideoUrlRef.current?.startsWith('blob:')) {
+      URL.revokeObjectURL(backgroundVideoUrlRef.current)
+    }
+    const nextUrl = URL.createObjectURL(file)
+    backgroundVideoUrlRef.current = nextUrl
+    setBackgroundVideoUrl(nextUrl)
+    setBackgroundVideoName(file.name)
+    setReadyBgVideo(null)
+    // In video mode only Blur ('artcover') and Glitch ('glitch') are available
+    setExperienceBackgroundMode((prev) => (prev === 'glitch' ? 'glitch' : 'artcover'))
+  }, [])
+
+  const handleStartBackgroundVideoDownload = useCallback(async (item: { video_id: string; title: string }) => {
+    if (!window.electronAPI?.getBackgroundVideoUrl) return
+    pushToast('info', `Preparing "${item.title}" in the background... keep vibing :)`)
+    try {
+      const url = await window.electronAPI.getBackgroundVideoUrl(item.video_id)
+      if (!url) {
+        pushToast('error', 'Couldn\'t grab that video — try another one :)')
+        return
+      }
+      setReadyBgVideo({ url, name: item.title })
+      pushToast('success', 'Popcorn\'s ready! Your video backdrop is live — tap Switch to turn it on :)')
+    } catch {
+      pushToast('error', 'Video prep tripped — try another clip :)')
+    }
+  }, [pushToast])
+
+  const handleApplyReadyVideo = useCallback(() => {
+    if (!readyBgVideo) return
+    if (backgroundVideoUrlRef.current?.startsWith('blob:')) {
+      URL.revokeObjectURL(backgroundVideoUrlRef.current)
+    }
+    backgroundVideoUrlRef.current = readyBgVideo.url
+    setBackgroundVideoUrl(readyBgVideo.url)
+    setBackgroundVideoName(readyBgVideo.name)
+    setReadyBgVideo(null)
+    setExperienceBackgroundMode((prev) => (prev === 'glitch' ? 'glitch' : 'artcover'))
+  }, [readyBgVideo])
+
+  const handleClearBackgroundVideo = useCallback(() => {
+    if (backgroundVideoUrlRef.current?.startsWith('blob:')) {
+      URL.revokeObjectURL(backgroundVideoUrlRef.current)
+    }
+    backgroundVideoUrlRef.current = null
+    setBackgroundVideoUrl(null)
+    setBackgroundVideoName(null)
+  }, [])
+
+  // Sync background video start/seek timestamp with song audio (never pause video when song pauses)
+  useEffect(() => {
+    if (!backgroundVideoUrl) return
+    const vid = sharedBgVideoRef.current
+    if (!vid) return
+
+    const syncToAudio = () => {
+      if (!Number.isFinite(vid.duration) || vid.duration <= 0) return
+      const target = Math.max(0, audio.currentTime || 0) % vid.duration
+      if (Math.abs(vid.currentTime - target) > 0.35) {
+        vid.currentTime = target
+      }
+    }
+
+    if (vid.readyState >= 1) {
+      syncToAudio()
+    }
+    const ensurePlaying = () => {
+      if (vid.paused) vid.play().catch(() => {})
+    }
+    ensurePlaying()
+    vid.addEventListener('loadedmetadata', syncToAudio)
+    vid.addEventListener('canplay', ensurePlaying)
+    vid.addEventListener('pause', ensurePlaying)
+    audio.addEventListener('seeked', syncToAudio)
+    return () => {
+      vid.removeEventListener('loadedmetadata', syncToAudio)
+      vid.removeEventListener('canplay', ensurePlaying)
+      vid.removeEventListener('pause', ensurePlaying)
+      audio.removeEventListener('seeked', syncToAudio)
+    }
+  }, [backgroundVideoUrl, experienceBackgroundMode, lyricsMode])
+
+  useEffect(() => {
+    return () => {
+      if (backgroundVideoUrlRef.current?.startsWith('blob:')) {
+        URL.revokeObjectURL(backgroundVideoUrlRef.current)
+      }
+      backgroundVideoUrlRef.current = null
+    }
+  }, [])
 
   const [depthGlassEnabled, setDepthGlassEnabled] = useState<boolean>(() => {
     return localStorage.getItem('depth_glass_ripples') !== 'false'
@@ -262,81 +377,176 @@ export function FullPlayer() {
         if (!isImmersive && e.deltaY > 10) closeFullPlayer()
       }}
       onMouseMove={handleMouseMove}
-      className={`fixed inset-0 z-[60] flex flex-col overflow-hidden bg-black/60 backdrop-blur-2xl text-text-primary font-player select-none ${isImmersive && !showControls ? 'cursor-none' : 'cursor-auto'}`}
+      className={`fixed inset-0 z-[60] flex flex-col overflow-hidden ${
+        isImmersive && showLyrics && (lyricsMode === 'aura' || experienceBackgroundMode === 'black')
+          ? 'bg-black'
+          : 'bg-black/60 backdrop-blur-2xl'
+      } text-text-primary font-player select-none ${isImmersive && !showControls ? 'cursor-none' : 'cursor-auto'}`}
       role="dialog"
       aria-modal="true"
       aria-label="Now playing full player"
     >
-      {/* Moving Ambient Fluid Aurora Background ONLY in Experience Streak Mode */}
+      {/* Moving Ambient Fluid Aurora Background ONLY in customizable Gradient + Edge Line mode */}
       <ExperienceAmbientBackground
-        active={!lowRamMode && isImmersive && showLyrics && lyricsMode === 'experience' && experienceVisualMode === 'streak'}
+        active={
+          !lowRamMode &&
+          isImmersive &&
+          showLyrics &&
+          lyricsMode !== 'aura' &&
+          experienceBackgroundMode === 'gradient' &&
+          experienceVisualMode === 'streak'
+        }
         primaryColor={songPalette.primary}
         secondaryColor={songPalette.secondary}
       />
 
-      {/* Edge Light Streak in Experience Streak Mode (steady) AND Depth/Airplane Mode (audio-reactive) */}
+      {/* Edge Light Streak across customizable modes when Edge Line is selected */}
       <EdgeLightStreak
         active={
           !lowRamMode &&
           isImmersive &&
           showLyrics &&
-          (lyricsMode === 'depth' || lyricsMode === 'airplane' || (lyricsMode === 'experience' && experienceVisualMode === 'streak'))
+          lyricsMode !== 'aura' &&
+          (lyricsMode === 'experience' || lyricsMode === 'depth' || lyricsMode === 'airplane') &&
+          experienceVisualMode === 'streak'
         }
         audioReactive={lyricsMode === 'depth' || lyricsMode === 'airplane'}
         primaryColor={songPalette.primary}
         secondaryColor={songPalette.secondary}
       />
 
-      {/* Blurred Artcover + Music-Reactive Flowing Curve Glass Refraction in Depth & Airplane Modes */}
+      {/* Clean background video playing behind everything (no heavy WebGL/blur/glitch effects) */}
+      {backgroundVideoUrl && (
+        <video
+          ref={sharedBgVideoRef}
+          src={backgroundVideoUrl}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+          onError={(e) => {
+            const err = e.currentTarget.error
+            console.error('[BG Video] Playback error:', err?.code, err?.message, backgroundVideoUrl)
+            const msg =
+              err?.code === 2
+                ? 'Could not read video stream — try re-selecting the video :)'
+                : 'Video codec not supported in Electron — try a YouTube pick (WebM) or convert to .webm :)'
+            pushToast('error', msg)
+          }}
+          className={`fixed inset-0 w-full h-full object-cover pointer-events-none z-0 transition-opacity duration-500 ${
+            isImmersive && showLyrics && lyricsMode !== 'aura'
+              ? 'opacity-55'
+              : 'opacity-0'
+          }`}
+        />
+      )}
+
+      {/* Lightweight darkening veil so lyrics and controls stay crisp above the video */}
+      {backgroundVideoUrl && isImmersive && showLyrics && lyricsMode !== 'aura' && (
+        <div className="fixed inset-0 bg-black/25 pointer-events-none z-0" />
+      )}
+
+      {/* Blurred Artcover + Glass Refraction (disabled when a background video is active) */}
       <ArtBlurDotBackground
-        active={isImmersive && showLyrics && (lyricsMode === 'depth' || lyricsMode === 'airplane')}
+        active={
+          !backgroundVideoUrl &&
+          isImmersive &&
+          showLyrics &&
+          lyricsMode !== 'aura' &&
+          experienceBackgroundMode === 'artcover' &&
+          (lyricsMode === 'experience' || lyricsMode === 'depth' || lyricsMode === 'airplane')
+        }
         thumbnailUrl={track.thumbnail_url}
         primaryColor={songPalette.primary}
         secondaryColor={songPalette.secondary}
         glassRipplesEnabled={depthGlassEnabled && !lowRamMode}
       />
 
-      {/* Sound-Reactive Plasma Edge Aura in Aura Mode or Experience Aura Edge Mode */}
+      {/* Music-Reactive Glitch + Invert Background (disabled when a background video is active) */}
+      <GlitchSketchBackground
+        active={
+          !backgroundVideoUrl &&
+          isImmersive &&
+          showLyrics &&
+          lyricsMode !== 'aura' &&
+          experienceBackgroundMode === 'glitch' &&
+          (lyricsMode === 'experience' || lyricsMode === 'depth' || lyricsMode === 'airplane')
+        }
+        thumbnailUrl={track.thumbnail_url}
+        primaryColor={songPalette.primary}
+        secondaryColor={songPalette.secondary}
+        textTargetRef={lyricsGlitchRef}
+      />
+
+      {/* Sound-Reactive Plasma Edge Aura: ALWAYS on in locked Aura Mode, or when Sound Aura is chosen */}
       <EdgeSoundAura
         active={
           !lowRamMode &&
           isImmersive &&
           showLyrics &&
-          (lyricsMode === 'aura' || (lyricsMode === 'experience' && experienceVisualMode === 'aura'))
+          (lyricsMode === 'aura' ||
+            ((lyricsMode === 'experience' || lyricsMode === 'depth' || lyricsMode === 'airplane') &&
+              experienceVisualMode === 'aura'))
         }
         primaryColor={songPalette.primary}
         secondaryColor={songPalette.secondary}
       />
 
-      {/* Blurred Artwork Background */}
-      <motion.div
-        animate={isImmersive ? { backgroundPosition: ['0% 0%', '100% 100%', '0% 100%', '100% 0%', '0% 0%'] } : {}}
-        transition={isImmersive ? { duration: 120, ease: "linear", repeat: Infinity } : {}}
-        className={`absolute inset-0 pointer-events-none transition-[background-position,opacity] duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
-          isImmersive &&
-          showLyrics &&
-          (lyricsMode === 'aura' ||
-            lyricsMode === 'depth' ||
-            lyricsMode === 'airplane' ||
-            (lyricsMode === 'experience' && experienceVisualMode === 'aura'))
-            ? 'opacity-0'
-            : isImmersive && showLyrics && lyricsMode === 'experience'
-              ? 'opacity-25'
-              : 'opacity-70'
-        }`}
-        style={{
-          backgroundImage: `url(${getProxyImageUrl(track.thumbnail_url)})`,
-          backgroundSize: isImmersive ? '150% 150%' : 'cover',
-          backgroundPosition: showLyrics ? '0% 50%' : '50% 50%',
-          filter: 'blur(80px) saturate(2)',
-          transform: 'scale(1.2) translateZ(0)',
-        }}
-      />
+      {/* Blurred Artwork Background (with center-outward dissolve on track change) */}
+      <AnimatePresence mode="sync" initial={false}>
+        <motion.div
+          key={track.video_id}
+          initial={{
+            opacity: 0,
+            scale: 1.15,
+            WebkitMaskImage: 'radial-gradient(circle at 50% 50%, black 100%, black 100%)',
+            maskImage: 'radial-gradient(circle at 50% 50%, black 100%, black 100%)',
+          }}
+          animate={{
+            opacity:
+              isImmersive && showLyrics
+                ? lyricsMode !== 'aura' && experienceBackgroundMode === 'gradient' && !backgroundVideoUrl
+                  ? 0.35
+                  : 0
+                : 0.7,
+            scale: 1.2,
+            WebkitMaskImage: 'radial-gradient(circle at 50% 50%, black 100%, black 100%)',
+            maskImage: 'radial-gradient(circle at 50% 50%, black 100%, black 100%)',
+            ...(isImmersive ? { backgroundPosition: ['0% 0%', '100% 100%', '0% 100%', '100% 0%', '0% 0%'] } : {}),
+          }}
+          exit={{
+            opacity: 0,
+            scale: 1.12,
+            WebkitMaskImage: 'radial-gradient(circle at 46% 54%, transparent 80%, black 115%)',
+            maskImage: 'radial-gradient(circle at 46% 54%, transparent 80%, black 115%)',
+            transition: { duration: 0.85, ease: [0.22, 1, 0.36, 1] },
+          }}
+          transition={
+            isImmersive
+              ? {
+                  opacity: { duration: 0.9, ease: [0.22, 1, 0.36, 1] },
+                  scale: { duration: 0.9, ease: [0.22, 1, 0.36, 1] },
+                  backgroundPosition: { duration: 120, ease: 'linear', repeat: Infinity },
+                }
+              : { duration: 0.85, ease: [0.22, 1, 0.36, 1] }
+          }
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundImage: `url(${getProxyImageUrl(track.thumbnail_url)})`,
+            backgroundSize: isImmersive ? '150% 150%' : 'cover',
+            backgroundPosition: showLyrics ? '0% 50%' : '50% 50%',
+            filter: 'blur(80px) saturate(2)',
+          }}
+        />
+      </AnimatePresence>
 
-      {/* Black Gradient Overlay from Right to Left (hidden in Depth & Airplane modes so artcover fills 100% of screen) */}
+      {/* Black Gradient Overlay from Right to Left */}
       <div
         className={`absolute inset-0 pointer-events-none transition-[opacity,background-position] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
-          showLyrics && !(isImmersive && (lyricsMode === 'depth' || lyricsMode === 'airplane')) ? 'opacity-100' : 'opacity-0'
+          showLyrics && (!isImmersive || (lyricsMode !== 'aura' && experienceBackgroundMode === 'gradient'))
+            ? 'opacity-100'
+            : 'opacity-0'
         }`}
         style={{
           background: 'linear-gradient(to left, var(--bg-base) 0%, var(--bg-base) 40%, color-mix(in srgb, var(--bg-base) 70%, transparent) 70%, transparent 100%)',
@@ -461,6 +671,13 @@ export function FullPlayer() {
             handleLyricsOffsetChange={handleLyricsOffsetChange}
             experienceVisualMode={experienceVisualMode}
             handleVisualModeChange={handleVisualModeChange}
+            experienceBackgroundMode={experienceBackgroundMode}
+            handleBackgroundModeChange={handleBackgroundModeChange}
+            backgroundVideoUrl={backgroundVideoUrl}
+            backgroundVideoName={backgroundVideoName}
+            onSelectBackgroundVideo={handleSelectBackgroundVideo}
+            onOpenBackgroundVideoModal={() => setIsBgVideoModalOpen(true)}
+            onClearBackgroundVideo={handleClearBackgroundVideo}
             depthGlassEnabled={depthGlassEnabled}
             handleDepthGlassChange={handleDepthGlassChange}
             primaryColor={songPalette.primary}
@@ -476,7 +693,8 @@ export function FullPlayer() {
       }`}>
         
         {/* Left Side: Lyrics Canvas */}
-        <div 
+        <div
+          ref={lyricsGlitchRef}
           className={`transition-[flex,padding,margin,width,opacity] duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
             showLyrics 
               ? (isImmersive ? 'absolute inset-0 z-10 pointer-events-auto flex flex-col justify-center overflow-hidden' : 'hidden lg:flex relative h-full flex-1 py-4 lg:pl-4 lg:pr-16 xl:pl-8 xl:pr-28 flex-col justify-center overflow-hidden') 
@@ -513,7 +731,7 @@ export function FullPlayer() {
                         ? 'airplane'
                         : lyricsArrangement
                 }
-                textColor={lyricsTextColor}
+                textColor={lyricsMode === 'aura' ? '#ffffff' : lyricsTextColor}
                 trackTitle={track.title}
                 trackArtist={track.channel}
                 trackThumbnail={track.thumbnail_url}
@@ -648,7 +866,7 @@ export function FullPlayer() {
                             {totalBytes > 0 && <span className="opacity-50">({formatBytes(totalBytes - downloadedBytes)} left)</span>}
                           </span>
                         </div>
-                      </motion.div>
+                        </motion.div>
                     ) : (
                       <FullPlayerScrubber
                         trackDuration={track.duration}
@@ -740,6 +958,46 @@ export function FullPlayer() {
           </div>
         </div>
       )}
+      {/* Non-blocking funky notification pill when background video finishes downloading */}
+      <AnimatePresence>
+        {readyBgVideo && (
+          <motion.div
+            initial={{ opacity: 0, y: 18, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 14, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[75] flex items-center gap-3 px-4 py-2.5 rounded-full bg-[#121216]/95 border border-white/15 backdrop-blur-2xl shadow-[0_18px_50px_rgba(0,0,0,0.75)]"
+          >
+            <span className="text-xs font-medium text-white/90 whitespace-nowrap">
+              Popcorn&apos;s ready! Video backdrop is cooked :)
+            </span>
+            <button
+              type="button"
+              onClick={handleApplyReadyVideo}
+              className="px-3 py-1 rounded-full bg-accent text-white text-xs font-bold hover:brightness-110 transition whitespace-nowrap"
+            >
+              Switch to Video
+            </button>
+            <button
+              type="button"
+              onClick={() => setReadyBgVideo(null)}
+              className="text-xs text-white/45 hover:text-white transition"
+              aria-label="Dismiss"
+            >
+              ×
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <BackgroundVideoModal
+        isOpen={isBgVideoModalOpen}
+        trackTitle={track.title}
+        trackArtist={track.channel}
+        onClose={() => setIsBgVideoModalOpen(false)}
+        onStartVideoDownload={handleStartBackgroundVideoDownload}
+        onSelectLocalFile={handleSelectBackgroundVideo}
+      />
     </motion.div>
   )
 }

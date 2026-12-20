@@ -3,8 +3,8 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.schemas.player import PlayRequest, PlayStatus, HighlightCreate, HighlightResponse
-from app.services.player_service import record_play
+from app.schemas.player import PlayRequest, PlayProgressUpdate, PlayStatus, HighlightCreate, HighlightResponse
+from app.services.player_service import record_play, update_play_event
 from app.api.deps import get_current_user
 from app.models.models import User
 
@@ -17,8 +17,8 @@ async def play(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> PlayStatus:
-    """Record a play session for history."""
-    await record_play(request, db, user.id)
+    """Record a play session for history and return its event ID for progress updates."""
+    event_id = await record_play(request, db, user.id)
     return PlayStatus(
         id="stream",
         video_id=request.video_id,
@@ -30,8 +30,21 @@ async def play(
         status="ready",
         progress=100.0,
         error_message=None,
+        play_event_id=event_id,
         created_at=datetime.utcnow(),
     )
+
+
+@router.patch("/events/{event_id}")
+async def update_play_progress(
+    event_id: int,
+    payload: PlayProgressUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Update real listening duration, completed, and skipped flags on a PlayEvent."""
+    updated = await update_play_event(db, user.id, event_id, payload)
+    return {"updated": updated, "event_id": event_id}
 
 
 @router.get("/lyrics/{video_id}")

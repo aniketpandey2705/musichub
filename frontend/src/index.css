@@ -365,7 +365,7 @@
   }
 
   .streak-beam-spin {
-    animation: streak-beam-spin 9.5s linear infinite;
+    animation: streak-beam-spin 5.2s linear infinite;
     will-change: transform;
   }
 

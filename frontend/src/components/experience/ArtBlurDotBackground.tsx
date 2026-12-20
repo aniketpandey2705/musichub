@@ -1,10 +1,12 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { getProxyImageUrl } from '@/utils/image'
 import { getAudioReactiveMetrics } from '@/utils/audioAnalyser'
 
 export interface ArtBlurDotBackgroundProps {
   active?: boolean
   thumbnailUrl?: string
+  videoUrl?: string
+  externalVideoRef?: RefObject<HTMLVideoElement | null>
   primaryColor?: string
   secondaryColor?: string
   glassRipplesEnabled?: boolean
@@ -228,12 +230,16 @@ function compileShader(gl: WebGLRenderingContext, type: number, source: string):
 export const ArtBlurDotBackground = memo(function ArtBlurDotBackground({
   active = true,
   thumbnailUrl,
+  videoUrl,
+  externalVideoRef,
   primaryColor = '#ff2d55',
   secondaryColor = '#ff9e00',
   glassRipplesEnabled = true,
 }: ArtBlurDotBackgroundProps) {
   const cameraWrapRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const internalVideoRef = useRef<HTMLVideoElement | null>(null)
+  const activeVideoRef = externalVideoRef ?? internalVideoRef
   const blurLayerRef = useRef<HTMLDivElement | null>(null)
   const gradientDiffuserRef = useRef<HTMLDivElement | null>(null)
   const colorsRef = useRef({ primaryColor, secondaryColor })
@@ -245,16 +251,16 @@ export const ArtBlurDotBackground = memo(function ArtBlurDotBackground({
   useEffect(() => {
     setUseFallbackSrc(false)
     setGlReady(false)
-  }, [thumbnailUrl])
+  }, [thumbnailUrl, videoUrl])
 
   const imageSrc = useMemo(() => {
-    if (!thumbnailUrl) return ''
+    if (videoUrl || !thumbnailUrl) return ''
     const target = useFallbackSrc ? thumbnailUrl : getHighResThumbnailUrl(thumbnailUrl)
     return getProxyImageUrl(target)
-  }, [thumbnailUrl, useFallbackSrc])
+  }, [thumbnailUrl, videoUrl, useFallbackSrc])
 
   useEffect(() => {
-    if (!active || !imageSrc) return
+    if (!active || (!imageSrc && !videoUrl)) return
     const canvas = glassRipplesEnabled ? canvasRef.current : null
     if (!glassRipplesEnabled) {
       setGlReady(false)
@@ -284,7 +290,8 @@ export const ArtBlurDotBackground = memo(function ArtBlurDotBackground({
 
     const handleResize = () => {
       if (!canvas || !gl) return
-      const dpr = 1
+      // Lower internal shader resolution for video (0.5x) cuts GPU load by ~75% with identical smooth glass look
+      const dpr = videoUrl ? 0.5 : 0.75
       const w = Math.max(1, Math.floor(canvas.clientWidth * dpr))
       const h = Math.max(1, Math.floor(canvas.clientHeight * dpr))
       if (canvas.width !== w || canvas.height !== h) {
@@ -332,27 +339,34 @@ export const ArtBlurDotBackground = memo(function ArtBlurDotBackground({
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
 
-            const img = new Image()
-            img.crossOrigin = 'anonymous'
-            img.onload = () => {
-              if (disposed || !gl || !texture) return
-              try {
-                gl.bindTexture(gl.TEXTURE_2D, texture)
-                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
-                texWidth = img.naturalWidth || 1
-                texHeight = img.naturalHeight || 1
-                hasTexture = true
-                setGlReady(true)
-              } catch {
-                hasTexture = false
+            if (videoUrl) {
+              const vid = activeVideoRef.current
+              if (vid) {
+                vid.play().catch(() => {})
               }
-            }
-            img.onerror = () => {
-              if (!disposed && !useFallbackSrc) {
-                setUseFallbackSrc(true)
+            } else {
+              const img = new Image()
+              img.crossOrigin = 'anonymous'
+              img.onload = () => {
+                if (disposed || !gl || !texture) return
+                try {
+                  gl.bindTexture(gl.TEXTURE_2D, texture)
+                  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
+                  texWidth = img.naturalWidth || 1
+                  texHeight = img.naturalHeight || 1
+                  hasTexture = true
+                  setGlReady(true)
+                } catch {
+                  hasTexture = false
+                }
               }
+              img.onerror = () => {
+                if (!disposed && !useFallbackSrc) {
+                  setUseFallbackSrc(true)
+                }
+              }
+              img.src = imageSrc
             }
-            img.src = imageSrc
             handleResize()
             window.addEventListener('resize', handleResize)
           } else {
@@ -370,6 +384,9 @@ export const ArtBlurDotBackground = memo(function ArtBlurDotBackground({
     let smoothMid = 0
     let flowTime = 0
     let lastNow = performance.now()
+    let lastVideoTime = -1
+    let lastUploadAt = 0
+    let lastMaskUpdateAt = 0
 
     const render = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) * 0.001))
@@ -397,6 +414,35 @@ export const ArtBlurDotBackground = memo(function ArtBlurDotBackground({
         cameraWrapRef.current.style.transform = `translate3d(${shakeX.toFixed(2)}px, ${shakeY.toFixed(2)}px, 0) rotate(${shakeRot.toFixed(2)}deg) scale(${breathScale.toFixed(4)})`
       }
 
+      // Upload video texture only when a new decoded frame is available (~25fps cap) to avoid GPU stalls
+      const vidEl = activeVideoRef.current
+      if (
+        videoUrl &&
+        gl &&
+        program &&
+        texture &&
+        vidEl &&
+        vidEl.readyState >= 2 &&
+        now - lastUploadAt >= 40 &&
+        vidEl.currentTime !== lastVideoTime
+      ) {
+        const vid = vidEl
+        lastVideoTime = vid.currentTime
+        lastUploadAt = now
+        try {
+          gl.bindTexture(gl.TEXTURE_2D, texture)
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vid)
+          texWidth = vid.videoWidth || 1
+          texHeight = vid.videoHeight || 1
+          if (!hasTexture) {
+            hasTexture = true
+            setGlReady(true)
+          }
+        } catch {
+          hasTexture = false
+        }
+      }
+
       if (hasTexture && gl && program && texture) {
         handleResize()
         const [pr, pg, pb] = hexToRgbNorm(colorsRef.current.primaryColor)
@@ -417,8 +463,9 @@ export const ArtBlurDotBackground = memo(function ArtBlurDotBackground({
         gl.drawArrays(gl.TRIANGLES, 0, 6)
       }
 
-      // Combine with the sound-reactive radial mesh blur + gradient diffuser
-      if (blurLayerRef.current) {
+      // Throttle expensive CSS mask-image & backdrop-filter updates to avoid 60fps full-screen blur re-rasterization
+      if (blurLayerRef.current && now - lastMaskUpdateAt >= 120) {
+        lastMaskUpdateAt = now
         const x1 = 30 + Math.sin(flowTime * 0.42) * 18
         const y1 = 32 + Math.cos(flowTime * 0.34) * 18
         const r1 = 52 + bassPulse * 30
@@ -431,25 +478,26 @@ export const ArtBlurDotBackground = memo(function ArtBlurDotBackground({
         const y3 = 52 + Math.cos(flowTime * 0.39 + 2.4) * 18
         const r3 = 46 + smoothMid * 26 + bassPulse * 20
 
-        const mask = [
-          `radial-gradient(circle ${r1.toFixed(1)}% at ${x1.toFixed(1)}% ${y1.toFixed(1)}%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 52%, rgba(0,0,0,0) 100%)`,
-          `radial-gradient(circle ${r2.toFixed(1)}% at ${x2.toFixed(1)}% ${y2.toFixed(1)}%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 52%, rgba(0,0,0,0) 100%)`,
-          `radial-gradient(circle ${r3.toFixed(1)}% at ${x3.toFixed(1)}% ${y3.toFixed(1)}%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.4) 50%, rgba(0,0,0,0) 100%)`,
-        ].join(', ')
+        // Skip expensive per-frame animated backdrop-filter masking when WebGL shader is already blurring the video
+        if (!(videoUrl && glReady)) {
+          const mask = [
+            `radial-gradient(circle ${r1.toFixed(1)}% at ${x1.toFixed(1)}% ${y1.toFixed(1)}%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 52%, rgba(0,0,0,0) 100%)`,
+            `radial-gradient(circle ${r2.toFixed(1)}% at ${x2.toFixed(1)}% ${y2.toFixed(1)}%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 52%, rgba(0,0,0,0) 100%)`,
+            `radial-gradient(circle ${r3.toFixed(1)}% at ${x3.toFixed(1)}% ${y3.toFixed(1)}%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.4) 50%, rgba(0,0,0,0) 100%)`,
+          ].join(', ')
 
-        blurLayerRef.current.style.maskImage = mask
-        blurLayerRef.current.style.webkitMaskImage = mask
-        blurLayerRef.current.style.opacity = `${(0.55 + bassPulse * 0.45).toFixed(2)}`
+          blurLayerRef.current.style.maskImage = mask
+          blurLayerRef.current.style.webkitMaskImage = mask
+          blurLayerRef.current.style.opacity = `${(0.55 + bassPulse * 0.45).toFixed(2)}`
+        }
 
         if (gradientDiffuserRef.current) {
           const { primaryColor: p, secondaryColor: s } = colorsRef.current
           const gx = 50 + Math.sin(flowTime * 0.35) * 22
           const gy = 50 + Math.cos(flowTime * 0.28) * 22
           const gradAngle = (flowTime * 18) % 360
-          gradientDiffuserRef.current.style.maskImage = mask
-          gradientDiffuserRef.current.style.webkitMaskImage = mask
-          gradientDiffuserRef.current.style.background = `radial-gradient(circle 75% at ${gx.toFixed(1)}% ${gy.toFixed(1)}%, ${p}55 0%, ${s}38 55%, transparent 100%), linear-gradient(${gradAngle.toFixed(0)}deg, ${p}33, ${s}28)`
-          gradientDiffuserRef.current.style.opacity = `${(0.3 + bassPulse * 0.3).toFixed(2)}`
+          gradientDiffuserRef.current.style.background = `radial-gradient(circle 75% at ${gx.toFixed(1)}% ${gy.toFixed(1)}%, ${p}48 0%, ${s}30 55%, transparent 100%), linear-gradient(${gradAngle.toFixed(0)}deg, ${p}2a, ${s}22)`
+          gradientDiffuserRef.current.style.opacity = `${(0.26 + bassPulse * 0.24).toFixed(2)}`
         }
       }
 
@@ -470,15 +518,40 @@ export const ArtBlurDotBackground = memo(function ArtBlurDotBackground({
         if (fs) gl.deleteShader(fs)
       }
     }
-  }, [active, imageSrc, useFallbackSrc, glassRipplesEnabled])
+  }, [active, imageSrc, videoUrl, useFallbackSrc, glassRipplesEnabled])
 
   if (!active) return null
 
+  const hasMedia = !!(imageSrc || videoUrl)
+
   return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden z-0 select-none bg-[#0a0a0d]">
+    <div
+      className={`absolute inset-0 pointer-events-none overflow-hidden z-0 select-none ${
+        externalVideoRef ? 'bg-transparent' : 'bg-[#0a0a0d]'
+      }`}
+    >
       <div ref={cameraWrapRef} className="absolute inset-0 will-change-transform" style={{ transform: 'scale(1.03)' }}>
+        {/* Live video source (only rendered internally if no external shared video ref is supplied) */}
+        {videoUrl && !externalVideoRef && (
+          <video
+            ref={internalVideoRef}
+            src={videoUrl}
+            autoPlay
+            loop
+            muted
+            playsInline
+            crossOrigin="anonymous"
+            className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${
+              glReady && glassRipplesEnabled ? 'opacity-0' : 'opacity-100'
+            }`}
+            style={{
+              filter: 'brightness(0.68)',
+            }}
+          />
+        )}
+
         {/* Fallback static high-res cover while WebGL texture loads */}
-        {imageSrc && (
+        {!videoUrl && imageSrc && (
           <img
             src={imageSrc}
             alt=""
@@ -502,22 +575,26 @@ export const ArtBlurDotBackground = memo(function ArtBlurDotBackground({
           }`}
         />
 
-        {/* Sound-Reactive Mesh Blur Layer */}
-        {imageSrc && (
+        {/* Sound-Reactive Mesh Blur Layer (disabled during WebGL video mode to prevent double-blur GPU stalls) */}
+        {hasMedia && (
           <div
             ref={blurLayerRef}
             className="absolute inset-0"
-            style={{
-              backdropFilter: 'blur(16px)',
-              WebkitBackdropFilter: 'blur(16px)',
-              maskComposite: 'add',
-              WebkitMaskComposite: 'source-over',
-            }}
+            style={
+              videoUrl && glReady
+                ? { display: 'none' }
+                : {
+                    backdropFilter: videoUrl ? 'blur(10px)' : 'blur(16px)',
+                    WebkitBackdropFilter: videoUrl ? 'blur(10px)' : 'blur(16px)',
+                    maskComposite: 'add',
+                    WebkitMaskComposite: 'source-over',
+                  }
+            }
           />
         )}
 
         {/* Soft Gradient Diffuser Tied to the Moving Mesh Mask */}
-        {imageSrc && (
+        {hasMedia && (
           <div
             ref={gradientDiffuserRef}
             className="absolute inset-0 mix-blend-screen"

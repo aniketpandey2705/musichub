@@ -5,25 +5,25 @@ import { useThemeStore } from '@/stores/themeStore'
 import { useAuthStore } from '@/stores/authStore'
 import { TOUR_STORAGE_KEY } from './OnboardingTour'
 
-export const APP_VERSION = '0.1.2'
+export const APP_VERSION = '0.1.3'
 export const WHATS_NEW_STORAGE_KEY = 'audixel_whats_new_version'
 export const WHATS_NEW_OPEN_EVENT = 'audixel:open-whats-new'
 
 const HIGHLIGHTS = [
   {
     num: '01',
-    title: 'Depth & Airplane Modes',
-    desc: '3D Z-axis depth lyrics, curved-line glass refraction, refracting clock, and multi-directional Airplane flight.',
+    title: 'Experience Studio & Glitch Mode',
+    desc: 'Unified studio customizer with Pure Black, Art Gradient, Flowing Glass, and music-reactive Glitch Sketch backdrops across Experience, Depth, and Airplane modes.',
   },
   {
     num: '02',
-    title: 'Artists, Albums & Charts',
-    desc: 'Debounced search across Songs, Artists, and Albums with full discographies and Save Album to Playlist.',
+    title: 'iMessage Chatbox & Comet Edge',
+    desc: 'Single-line iPhone iMessage lyric bubbles with sequential chunk sending, subtle camera focus, and faster comet-arc edge light.',
   },
   {
     num: '03',
-    title: 'YouTube Cookies & Low RAM',
-    desc: 'Optional local YouTube sign-in for age-restricted tracks plus a Low RAM Mode toggle in Settings.',
+    title: 'Minimal Queue, Dissolve Art & Shortcuts',
+    desc: 'Redesigned Up Next queue, center-outward radial artwork dissolve, snappy Play/Pause morph, minimal volume bar, and Ctrl + Left/Right track shortcuts.',
   },
 ]
 

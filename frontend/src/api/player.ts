@@ -6,6 +6,8 @@ export interface PlayRequest {
   channel: string
   thumbnail_url: string
   duration: number
+  context?: string
+  tz_offset_min?: number
 }
 
 export interface PlayStatusResponse {
@@ -19,12 +21,20 @@ export interface PlayStatusResponse {
   status: string
   progress: number
   error_message: string | null
+  play_event_id?: number | null
   created_at: string | null
 }
 
 export async function startPlay(request: PlayRequest): Promise<PlayStatusResponse> {
   const { data } = await apiClient.post<PlayStatusResponse>('/player', request)
   return data
+}
+
+export async function updatePlayProgress(
+  eventId: number,
+  payload: { listened_seconds: number; completed?: boolean; skipped?: boolean },
+): Promise<void> {
+  await apiClient.patch(`/player/events/${eventId}`, payload)
 }
 
 export function getProxyStreamUrl(videoId: string): string {

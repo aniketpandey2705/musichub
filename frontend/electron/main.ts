@@ -1,10 +1,10 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, protocol, screen, session } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, net, protocol, screen, session } from 'electron'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'projectsong-media', privileges: { bypassCSP: true, stream: true, supportFetchAPI: true, corsEnabled: true } }
 ])
-import { join, dirname, delimiter } from 'path'
-import { fileURLToPath } from 'url'
+import { join, dirname, delimiter, extname } from 'path'
+import { fileURLToPath, pathToFileURL } from 'url'
 import os from 'os'
 import fs from 'fs-extra'
 import { create } from 'youtube-dl-exec'
@@ -17,7 +17,24 @@ const getUnpackedPath = (p: string) => isDev ? p : p.replace('app.asar', 'app.as
 
 // Explicitly provide binary path to avoid bundler path resolution issues
 const ytDlpExe = os.platform() === 'win32' ? 'yt-dlp.exe' : 'yt-dlp'
-const ytDlpPath = getUnpackedPath(join(__dirname, '../node_modules/youtube-dl-exec/bin', ytDlpExe))
+const bundledYtDlpPath = getUnpackedPath(join(__dirname, '../node_modules/youtube-dl-exec/bin', ytDlpExe))
+function resolveYtDlpPath(): string {
+  if (isDev && os.platform() === 'win32' && process.env.APPDATA) {
+    try {
+      const pyRoot = join(process.env.APPDATA, 'Python')
+      if (fs.existsSync(pyRoot)) {
+        for (const entry of fs.readdirSync(pyRoot)) {
+          const candidate = join(pyRoot, entry, 'Scripts', ytDlpExe)
+          if (fs.existsSync(candidate)) {
+            return candidate
+          }
+        }
+      }
+    } catch {}
+  }
+  return bundledYtDlpPath
+}
+const ytDlpPath = resolveYtDlpPath()
 const youtubedl = create(ytDlpPath)
 
 const ffmpegExe = os.platform() === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
@@ -345,18 +362,62 @@ app.commandLine.appendSwitch('js-flags', '--max-old-space-size=512')
 app.commandLine.appendSwitch('disk-cache-size', String(50 * 1024 * 1024))
 
 app.whenReady().then(() => {
-  // Register custom protocol for local media playback bypassing CORS
-  protocol.registerFileProtocol('projectsong-media', (request, callback) => {
+  // Register custom protocol with full HTTP Range (206) support & MIME types for smooth Electron 44 audio/video playback
+  const MIME_BY_EXT: Record<string, string> = {
+    '.webm': 'video/webm',
+    '.mp4': 'video/mp4',
+    '.m4a': 'audio/mp4',
+    '.mp3': 'audio/mpeg',
+    '.ogg': 'audio/ogg',
+    '.wav': 'audio/wav',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+  }
+
+  protocol.handle('projectsong-media', async (request) => {
     try {
       const urlObj = new URL(request.url)
-      const filePath = urlObj.searchParams.get('path')
-      if (filePath) {
-        return callback(decodeURIComponent(filePath))
+      const rawPath = urlObj.searchParams.get('path')
+      const targetPath = rawPath
+        ? rawPath
+        : decodeURIComponent(request.url.replace('projectsong-media://', ''))
+
+      if (!targetPath || !fs.existsSync(targetPath)) {
+        console.error('[projectsong-media] File not found:', targetPath)
+        return new Response('Not found', { status: 404 })
       }
-      return callback(decodeURIComponent(request.url.replace('projectsong-media://', '')))
-    }
-    catch (error) {
-      console.error(error)
+
+      const ext = extname(targetPath).toLowerCase()
+      const contentType = MIME_BY_EXT[ext] || 'application/octet-stream'
+      const fetchHeaders: Record<string, string> = {}
+      const rangeHeader = request.headers.get('range')
+      if (rangeHeader) {
+        fetchHeaders['Range'] = rangeHeader
+      }
+
+      const fileUrl = pathToFileURL(targetPath).toString()
+      const resp = await net.fetch(fileUrl, {
+        method: request.method,
+        headers: fetchHeaders,
+      })
+
+      const headers = new Headers(resp.headers)
+      headers.set('Access-Control-Allow-Origin', '*')
+      headers.set('Accept-Ranges', 'bytes')
+      if (!headers.get('content-type') || headers.get('content-type') === 'application/octet-stream') {
+        headers.set('Content-Type', contentType)
+      }
+
+      return new Response(resp.body, {
+        status: resp.status,
+        statusText: resp.statusText,
+        headers,
+      })
+    } catch (error) {
+      console.error('[projectsong-media] error:', error)
+      return new Response('Internal error', { status: 500 })
     }
   })
 
@@ -413,24 +474,24 @@ ipcMain.handle('getStreamUrl', async (_, videoId: string) => {
     const maxRetries = 3
     const retryIntervalMs = 1000
     const attemptTimeoutMs = 45_000
-    // Use cookie-compatible clients (web, mweb, default) when signed in; android_vr ignores cookies
-    const clientFallbackArgs: Array<string | undefined> = streamCookies
+    // Use cookie-compatible clients first when signed in, then fall back to android_vr (cookieless)
+    const clientFallbackArgs: Array<{ extractorArgs?: string; useCookies: boolean }> = streamCookies
       ? [
-          'youtube:player_client=web,mweb',
-          undefined,
-          'youtube:player_client=tv,web',
+          { extractorArgs: 'youtube:player_client=web,mweb', useCookies: true },
+          { extractorArgs: undefined, useCookies: true },
+          { extractorArgs: 'youtube:player_client=android_vr', useCookies: false },
         ]
       : [
-          undefined,
-          'youtube:player_client=tv,web',
-          'youtube:player_client=android_vr',
+          { extractorArgs: undefined, useCookies: false },
+          { extractorArgs: 'youtube:player_client=tv,web', useCookies: false },
+          { extractorArgs: 'youtube:player_client=android_vr', useCookies: false },
         ]
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       let stderrLog = ''
       let subprocess: any = null
       let timeoutId: ReturnType<typeof setTimeout> | null = null
-      const extractorArgs = clientFallbackArgs[attempt - 1]
+      const attemptCfg = clientFallbackArgs[attempt - 1]
       try {
         const ytdlpOpts: Record<string, any> = {
           format: attempt === 1 ? 'bestaudio[ext=webm]/bestaudio/best' : 'bestaudio/best',
@@ -442,11 +503,12 @@ ipcMain.handle('getStreamUrl', async (_, videoId: string) => {
           noPlaylist: true,
           newline: true,
           progressTemplate: '%(progress)j',
+          jsRuntimes: 'node',
         }
-        if (extractorArgs) {
-          ytdlpOpts.extractorArgs = extractorArgs
+        if (attemptCfg.extractorArgs) {
+          ytdlpOpts.extractorArgs = attemptCfg.extractorArgs
         }
-        if (streamCookies) {
+        if (streamCookies && attemptCfg.useCookies) {
           ytdlpOpts.cookies = streamCookies
         }
         subprocess = youtubedl.exec(url, ytdlpOpts)
@@ -554,6 +616,152 @@ ipcMain.handle('getStreamUrl', async (_, videoId: string) => {
 
   inFlightStreams.set(videoId, downloadPromise)
   return downloadPromise
+})
+
+const inFlightBgVideos = new Map<string, Promise<string | null>>()
+const BG_VIDEO_CACHE_TTL_MS = 6 * 60 * 60 * 1000 // 6 hours
+
+function cleanupExpiredBgVideos() {
+  try {
+    const now = Date.now()
+    for (const file of fs.readdirSync(CACHE_DIR)) {
+      if (!file.startsWith('bg_') || (!file.endsWith('.webm') && !file.endsWith('.mp4'))) continue
+      const fullPath = join(CACHE_DIR, file)
+      try {
+        // Remove legacy H.264 .mp4 bg caches (stock Electron cannot decode avc1)
+        const stat = fs.statSync(fullPath)
+        if (file.endsWith('.mp4') || now - stat.mtimeMs > BG_VIDEO_CACHE_TTL_MS) {
+          fs.unlinkSync(fullPath)
+        }
+      } catch {}
+    }
+  } catch {}
+}
+
+ipcMain.handle('searchYouTubeVideos', async (_, { query, limit = 12 }: { query: string; limit?: number }) => {
+  const clean = (query || '').trim()
+  if (!clean) return []
+  const count = Math.max(1, Math.min(20, Number(limit) || 12))
+  try {
+    const out = await youtubedl(`ytsearch${count}:${clean}`, {
+      dumpSingleJson: true,
+      flatPlaylist: true,
+      noWarnings: true,
+      skipDownload: true,
+    } as any) as any
+    const entries = Array.isArray(out?.entries) ? out.entries : []
+    return entries
+      .filter((e: any) => e?.id)
+      .map((e: any) => ({
+        video_id: String(e.id),
+        title: String(e.title || 'Untitled'),
+        channel: String(e.uploader || e.channel || 'YouTube'),
+        duration: Number(e.duration) || 0,
+        thumbnail_url:
+          (Array.isArray(e.thumbnails) && e.thumbnails.length > 0
+            ? e.thumbnails[e.thumbnails.length - 1]?.url
+            : e.thumbnail) || `https://i.ytimg.com/vi/${e.id}/hqdefault.jpg`,
+      }))
+  } catch (err: any) {
+    console.error('❌ [Local yt-dlp] Video search failed:', err?.message || err)
+    return []
+  }
+})
+
+ipcMain.handle('getBackgroundVideoUrl', async (_, videoId: string): Promise<string | null> => {
+  if (!videoId || typeof videoId !== 'string') return null
+  cleanupExpiredBgVideos()
+  const cacheFile = join(CACHE_DIR, `bg_${videoId}.webm`)
+
+  if (fs.existsSync(cacheFile)) {
+    try {
+      const stat = fs.statSync(cacheFile)
+      if (stat.size > 50_000 && Date.now() - stat.mtimeMs <= BG_VIDEO_CACHE_TTL_MS) {
+        return `projectsong-media://local?path=${encodeURIComponent(cacheFile.replace(/\\/g, '/'))}`
+      }
+      fs.unlinkSync(cacheFile)
+    } catch {}
+  }
+
+  const existing = inFlightBgVideos.get(videoId)
+  if (existing) return existing
+
+  const promise = (async (): Promise<string | null> => {
+    const url = `https://www.youtube.com/watch?v=${videoId}`
+    console.log(`\n🎬 [Local yt-dlp] Preparing background video for ${videoId}...`)
+
+    try {
+      await exportYoutubeCookiesToNetscape(session.fromPartition('persist:yt-auth'))
+    } catch {}
+
+    const streamCookies = getValidCookiesPath()
+    const attempts: Array<{ extractorArgs?: string; useCookies: boolean }> = streamCookies
+      ? [
+          { extractorArgs: 'youtube:player_client=web,mweb', useCookies: true },
+          { extractorArgs: undefined, useCookies: true },
+          { extractorArgs: 'youtube:player_client=android_vr', useCookies: false },
+        ]
+      : [
+          { extractorArgs: undefined, useCookies: false },
+          { extractorArgs: 'youtube:player_client=android_vr', useCookies: false },
+        ]
+
+    for (let i = 0; i < attempts.length; i++) {
+      const cfg = attempts[i]
+      let subprocess: any = null
+      let timeoutId: ReturnType<typeof setTimeout> | null = null
+      let stderrLog = ''
+      try {
+        const ytdlpOpts: Record<string, any> = {
+          // Prefer WebM VP9/VP8 <= 480p because stock Electron Chromium lacks proprietary H.264 (avc1) decoders
+          format: 'bestvideo[ext=webm][vcodec^=vp9][height<=480]/bestvideo[ext=webm][height<=480]/best[ext=webm][height<=480]/bestvideo[vcodec^=vp9][height<=480]/bestvideo[vcodec^=vp8][height<=480]/bestvideo[vcodec^=av01][height<=480]/best[height<=480]',
+          socketTimeout: 15,
+          retries: 2,
+          fragmentRetries: 2,
+          output: cacheFile,
+          noWarnings: true,
+          noPlaylist: true,
+          jsRuntimes: 'node',
+        }
+        if (cfg.extractorArgs) ytdlpOpts.extractorArgs = cfg.extractorArgs
+        if (streamCookies && cfg.useCookies) ytdlpOpts.cookies = streamCookies
+
+        subprocess = youtubedl.exec(url, ytdlpOpts)
+        subprocess.stderr?.on('data', (d: Buffer) => {
+          stderrLog += d.toString()
+        })
+
+        await Promise.race([
+          subprocess,
+          new Promise((_, reject) => {
+            timeoutId = setTimeout(() => {
+              try { subprocess?.kill('SIGTERM') } catch {}
+              reject(new Error('Background video download timed out'))
+            }, 90_000)
+          }),
+        ])
+        if (timeoutId) clearTimeout(timeoutId)
+
+        if (fs.existsSync(cacheFile) && fs.statSync(cacheFile).size > 50_000) {
+          console.log(`✅ [Local yt-dlp] Background video ready for ${videoId}`)
+          return `projectsong-media://local?path=${encodeURIComponent(cacheFile.replace(/\\/g, '/'))}`
+        }
+      } catch (err: any) {
+        if (timeoutId) clearTimeout(timeoutId)
+        try { subprocess?.kill('SIGTERM') } catch {}
+        console.error(`❌ [Local yt-dlp] Background video failed (${i + 1}/${attempts.length}):`, (stderrLog || err?.message || '').slice(0, 400))
+        for (const p of [cacheFile, `${cacheFile}.part`, `${cacheFile}.ytdl`]) {
+          try { if (fs.existsSync(p)) fs.unlinkSync(p) } catch {}
+        }
+      }
+    }
+    return null
+  })().finally(() => {
+    inFlightBgVideos.delete(videoId)
+  })
+
+  inFlightBgVideos.set(videoId, promise)
+  return promise
 })
 
 ipcMain.handle('downloadAudio', async (_, { videoId, title }: { videoId: string, title: string }) => {
@@ -697,6 +905,54 @@ ipcMain.handle('getStreamCacheStats', async () => {
     return { count: 0, audioCount: 0, imageCount: 0, sizeBytes: 0 };
   }
 });
+
+ipcMain.handle('listCachedSongs', async () => {
+  try {
+    cleanOldCache()
+    const files = fs.readdirSync(CACHE_DIR)
+    const items: Array<{ fileName: string; videoId: string; sizeBytes: number; updatedAt: number }> = []
+    for (const file of files) {
+      if (file.startsWith('bg_')) continue
+      if (!(file.endsWith('.webm') || file.endsWith('.m4a') || file.endsWith('.mp3'))) continue
+      try {
+        const stats = fs.statSync(join(CACHE_DIR, file))
+        const videoId = file.replace(/\.(webm|m4a|mp3)$/i, '')
+        items.push({ fileName: file, videoId, sizeBytes: stats.size, updatedAt: stats.mtimeMs })
+      } catch {}
+    }
+    items.sort((a, b) => b.updatedAt - a.updatedAt)
+    return items
+  } catch {
+    return []
+  }
+})
+
+ipcMain.handle('removeCachedSong', async (_, videoId: string) => {
+  if (!videoId || typeof videoId !== 'string') return { success: false, removed: 0 }
+  try {
+    const candidates = [
+      `${videoId}.webm`,
+      `${videoId}.m4a`,
+      `${videoId}.mp3`,
+      `${videoId}.webm.part`,
+      `${videoId}.webm.ytdl`,
+      `${videoId}.m4a.part`,
+    ]
+    let removed = 0
+    for (const name of candidates) {
+      const fullPath = join(CACHE_DIR, name)
+      try {
+        if (fs.existsSync(fullPath)) {
+          fs.unlinkSync(fullPath)
+          removed++
+        }
+      } catch {}
+    }
+    return { success: true, removed }
+  } catch (err: any) {
+    return { success: false, removed: 0, error: err?.message }
+  }
+})
 
 ipcMain.handle('clearStreamCache', async () => {
   try {

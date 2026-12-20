@@ -1,1 +1,52 @@
-"use strict";const{contextBridge:a,ipcRenderer:t}=require("electron");a.exposeInMainWorld("electronAPI",{getStreamUrl:e=>t.invoke("getStreamUrl",e),downloadAudio:(e,n)=>t.invoke("downloadAudio",{videoId:e,title:n}),cacheImage:(e,n)=>t.invoke("cacheImage",{videoId:e,url:n}),getCachedImage:e=>t.invoke("getCachedImage",e),getStreamCacheStats:()=>t.invoke("getStreamCacheStats"),clearStreamCache:()=>t.invoke("clearStreamCache"),clearAllLocalData:()=>t.invoke("clearAllLocalData"),saveImageFile:(e,n)=>t.invoke("saveImageFile",{dataUrl:e,defaultName:n}),copyImageToClipboard:e=>t.invoke("copyImageToClipboard",{dataUrl:e}),getYoutubeAuthStatus:()=>t.invoke("getYoutubeAuthStatus"),connectYoutubeAccount:()=>t.invoke("connectYoutubeAccount"),disconnectYoutubeAccount:()=>t.invoke("disconnectYoutubeAccount"),onStreamProgress:e=>{const n=(r,o)=>e(o);return t.on("stream-download-progress",n),()=>t.removeListener("stream-download-progress",n)},onStreamError:e=>{const n=(r,o)=>e(o);return t.on("stream-download-error",n),()=>t.removeListener("stream-download-error",n)},removeStreamListeners:()=>{t.removeAllListeners("stream-download-progress"),t.removeAllListeners("stream-download-error")},sendWidgetState:e=>t.send("mini-widget-state",e),onWidgetState:e=>{const n=(r,o)=>e(o);return t.on("mini-widget-state",n),()=>t.removeListener("mini-widget-state",n)},sendWidgetCommand:e=>t.send("mini-widget-command",e),onWidgetCommand:e=>{const n=(r,o)=>e(o);return t.on("mini-widget-command",n),()=>t.removeListener("mini-widget-command",n)},resizeMiniWidget:e=>t.send("mini-widget-resize",{expanded:e}),moveMiniWidget:(e,n)=>t.send("mini-widget-move",{dx:e,dy:n}),restoreMainWindow:()=>t.send("mini-widget-restore")});
+"use strict";
+const { contextBridge, ipcRenderer } = require("electron");
+contextBridge.exposeInMainWorld("electronAPI", {
+  getStreamUrl: (videoId) => ipcRenderer.invoke("getStreamUrl", videoId),
+  cacheExternalAudio: (videoId, url) => ipcRenderer.invoke("cacheExternalAudio", { videoId, url }),
+  searchYouTubeVideos: (query, limit) => ipcRenderer.invoke("searchYouTubeVideos", { query, limit }),
+  getBackgroundVideoUrl: (videoId) => ipcRenderer.invoke("getBackgroundVideoUrl", videoId),
+  downloadAudio: (videoId, title) => ipcRenderer.invoke("downloadAudio", { videoId, title }),
+  cacheImage: (videoId, url) => ipcRenderer.invoke("cacheImage", { videoId, url }),
+  getCachedImage: (videoId) => ipcRenderer.invoke("getCachedImage", videoId),
+  getStreamCacheStats: () => ipcRenderer.invoke("getStreamCacheStats"),
+  listCachedSongs: () => ipcRenderer.invoke("listCachedSongs"),
+  removeCachedSong: (videoId) => ipcRenderer.invoke("removeCachedSong", videoId),
+  clearStreamCache: () => ipcRenderer.invoke("clearStreamCache"),
+  clearAllLocalData: () => ipcRenderer.invoke("clearAllLocalData"),
+  saveImageFile: (dataUrl, defaultName) => ipcRenderer.invoke("saveImageFile", { dataUrl, defaultName }),
+  copyImageToClipboard: (dataUrl) => ipcRenderer.invoke("copyImageToClipboard", { dataUrl }),
+  getYoutubeAuthStatus: () => ipcRenderer.invoke("getYoutubeAuthStatus"),
+  connectYoutubeAccount: () => ipcRenderer.invoke("connectYoutubeAccount"),
+  disconnectYoutubeAccount: () => ipcRenderer.invoke("disconnectYoutubeAccount"),
+  // Real-time download progress listeners (returns unsubscribe function)
+  onStreamProgress: (callback) => {
+    const handler = (_event, data) => callback(data);
+    ipcRenderer.on("stream-download-progress", handler);
+    return () => ipcRenderer.removeListener("stream-download-progress", handler);
+  },
+  onStreamError: (callback) => {
+    const handler = (_event, data) => callback(data);
+    ipcRenderer.on("stream-download-error", handler);
+    return () => ipcRenderer.removeListener("stream-download-error", handler);
+  },
+  removeStreamListeners: () => {
+    ipcRenderer.removeAllListeners("stream-download-progress");
+    ipcRenderer.removeAllListeners("stream-download-error");
+  },
+  // Floating Mini Widget IPC
+  sendWidgetState: (state) => ipcRenderer.send("mini-widget-state", state),
+  onWidgetState: (callback) => {
+    const handler = (_event, data) => callback(data);
+    ipcRenderer.on("mini-widget-state", handler);
+    return () => ipcRenderer.removeListener("mini-widget-state", handler);
+  },
+  sendWidgetCommand: (cmd) => ipcRenderer.send("mini-widget-command", cmd),
+  onWidgetCommand: (callback) => {
+    const handler = (_event, data) => callback(data);
+    ipcRenderer.on("mini-widget-command", handler);
+    return () => ipcRenderer.removeListener("mini-widget-command", handler);
+  },
+  resizeMiniWidget: (expanded) => ipcRenderer.send("mini-widget-resize", { expanded }),
+  moveMiniWidget: (dx, dy) => ipcRenderer.send("mini-widget-move", { dx, dy }),
+  restoreMainWindow: () => ipcRenderer.send("mini-widget-restore")
+});

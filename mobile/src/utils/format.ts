@@ -1,33 +1,24 @@
-/** Format seconds to mm:ss / h:mm:ss */
-export function formatDuration(seconds: number): string {
-  if (!seconds || isNaN(seconds)) return '0:00'
-  const s = Math.floor(seconds)
+export function formatDuration(seconds: number | undefined | null): string {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0))
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
-  const sec = s % 60
+  const rem = s % 60
   if (h > 0) {
-    return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+    return `${h}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`
   }
-  return `${m}:${String(sec).padStart(2, '0')}`
+  return `${m}:${String(rem).padStart(2, '0')}`
 }
 
-/** Format bytes to human-readable size */
-export function formatFileSize(bytes: number | null): string {
-  if (!bytes) return '—'
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-/** Relative time: "2h ago", "3d ago", etc. */
-export function timeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const mins = Math.floor(diff / 60000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
-  const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  const days = Math.floor(hrs / 24)
-  if (days < 7) return `${days}d ago`
-  return new Date(dateStr).toLocaleDateString()
+export function getHighResImageUrl(url: string | null | undefined): string {
+  if (!url) return ''
+  let fixed = url
+  if (fixed.includes('googleusercontent.com') && fixed.includes('=')) {
+    fixed = fixed.split('=')[0] + '=s1080'
+  } else if (fixed.includes('ytimg.com') || fixed.includes('img.youtube.com')) {
+    fixed = fixed
+      .replace('hqdefault.jpg', 'maxresdefault.jpg')
+      .replace('mqdefault.jpg', 'maxresdefault.jpg')
+      .replace('default.jpg', 'maxresdefault.jpg')
+  }
+  return fixed
 }

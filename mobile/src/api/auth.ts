@@ -1,46 +1,31 @@
-import { apiClient } from './client'
+import { apiClient, clearTokens, saveRefreshToken, saveToken } from './client'
 import type { User } from '../types'
 
-export interface AuthResponse {
-  id: string
-  email: string
-  name?: string | null
-  username?: string | null
-  token: string
-  refresh_token?: string | null
-}
-
 export const authApi = {
-  login: (email: string, password: string) =>
-    apiClient.post<AuthResponse>('/auth/login', { email, password }).then((r) => r.data),
-
-  signup: (email: string, password: string, name?: string, username?: string) =>
-    apiClient
-      .post<AuthResponse>('/auth/signup', {
-        email,
-        password,
-        ...(name ? { name } : {}),
-        ...(username ? { username } : {}),
-      })
-      .then((r) => r.data),
-
-  refresh: (refreshToken?: string) =>
-    apiClient
-      .post<AuthResponse>('/auth/refresh', { refresh_token: refreshToken })
-      .then((r) => r.data),
-
-  logout: () =>
-    apiClient.post('/auth/logout').then((r) => r.data),
-
-  getMe: () =>
-    apiClient.get<User>('/auth/me').then((r) => r.data),
-
-  updateProfile: (profile: { name?: string; username?: string; bio?: string }) =>
-    apiClient.patch<User>('/auth/me/profile', profile).then((r) => r.data),
-
-  resetData: () =>
-    apiClient.delete('/auth/me/data').then((r) => r.data),
-
-  deleteAccount: () =>
-    apiClient.delete('/auth/me').then((r) => r.data),
+  login: async (email: string, password: string): Promise<User> => {
+    const { data } = await apiClient.post<any>('/auth/login', { email, password })
+    const token = data?.token || data?.access_token
+    const refreshToken = data?.refresh_token
+    if (token) saveToken(token)
+    if (refreshToken) saveRefreshToken(refreshToken)
+    return (data?.user ?? data) as User
+  },
+  signup: async (payload: { name: string; username: string; email: string; password: string }): Promise<User | null> => {
+    const { data } = await apiClient.post<any>('/auth/signup', payload)
+    const token = data?.token || data?.access_token
+    const refreshToken = data?.refresh_token
+    if (token) saveToken(token)
+    if (refreshToken) saveRefreshToken(refreshToken)
+    const user = data?.user ?? (data?.id || data?.email ? data : null)
+    return user as User | null
+  },
+  me: () => apiClient.get<User>('/auth/me').then((r) => r.data),
+  updateProfile: (payload: { name?: string; username?: string; bio?: string }) =>
+    apiClient.patch<User>('/auth/me/profile', payload).then((r) => r.data),
+  logout: async () => {
+    try {
+      await apiClient.post('/auth/logout')
+    } catch {}
+    clearTokens()
+  },
 }

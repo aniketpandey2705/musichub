@@ -1,5 +1,5 @@
 import type { Track } from '@/stores/playerStore'
-import type { LyricsArrangement, ExperienceVisualMode } from '../experience/types'
+import type { LyricsArrangement, ExperienceVisualMode, ExperienceBackgroundMode } from '../experience/types'
 
 export interface SyncedLine {
   time: number
@@ -20,6 +20,13 @@ export interface FullPlayerHeaderProps {
   handleLyricsOffsetChange: (offset: number) => void
   experienceVisualMode: ExperienceVisualMode
   handleVisualModeChange: (mode: ExperienceVisualMode) => void
+  experienceBackgroundMode?: ExperienceBackgroundMode
+  handleBackgroundModeChange?: (mode: ExperienceBackgroundMode) => void
+  backgroundVideoUrl?: string | null
+  backgroundVideoName?: string | null
+  onSelectBackgroundVideo?: (file: File) => void
+  onOpenBackgroundVideoModal?: () => void
+  onClearBackgroundVideo?: () => void
   depthGlassEnabled?: boolean
   handleDepthGlassChange?: (enabled: boolean) => void
   primaryColor?: string
@@ -35,6 +42,13 @@ export interface LyricsCustomizerProps {
   onLyricsOffsetChange: (offset: number) => void
   experienceVisualMode?: ExperienceVisualMode
   onVisualModeChange?: (mode: ExperienceVisualMode) => void
+  experienceBackgroundMode?: ExperienceBackgroundMode
+  onBackgroundModeChange?: (mode: ExperienceBackgroundMode) => void
+  backgroundVideoUrl?: string | null
+  backgroundVideoName?: string | null
+  onSelectBackgroundVideo?: (file: File) => void
+  onOpenBackgroundVideoModal?: () => void
+  onClearBackgroundVideo?: () => void
   depthGlassEnabled?: boolean
   onDepthGlassChange?: (enabled: boolean) => void
   primaryColor?: string

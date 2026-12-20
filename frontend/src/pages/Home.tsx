@@ -1,12 +1,11 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
-import { Play, Sparkles, Music2, ChevronRight, Disc3, Download, Heart, ListMusic } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Play, Sparkles, ChevronRight, Disc3, Download, Heart, ListMusic, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { getFeaturedMix, getMultiSeedRecommendations } from '@/api/search'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useSongContextMenuStore } from '@/stores/songContextMenuStore'
-import { useLibraryStore } from '@/stores/libraryStore'
 import { favoritesApi } from '@/api/favorites'
 import { formatDuration } from '@/utils/format'
 import { getPlayHistory, getTopListening, getTopArtists } from '@/api/history'
@@ -17,9 +16,8 @@ import { getPlaylists } from '@/api/playlists'
 import { getRecommendations } from '@/api/search'
 import { ArtistCard } from '@/components/ArtistCard'
 import { ProfileButton } from '@/components/ProfileButton'
-import { LiquidGlassButton, LiquidGlassSurface } from '@/components/LiquidGlassButton'
-
-const FILTER_PILLS = ['All', 'Trending', 'Chill', 'Workout', 'Focus']
+import { LiquidGlassButton } from '@/components/LiquidGlassButton'
+import { playUiSound } from '@/utils/soundEffects'
 
 const HEADER_QUOTES = [
   "Music is memory wearing a disguise.",
@@ -42,6 +40,145 @@ const HEADER_QUOTES = [
   "Between the beat and the breath, something lives.",
   "Music turns seconds into somewhere.",
   "The strangest thing about music is that it isn't there.",
+]
+
+const THERAPY_HEADLINES = {
+  morning: [
+    "Coffee didn't work. Let's try loud music.",
+    "Good morning. Today's agenda: pretend to function.",
+  ],
+  afternoon: [
+    "Pretending to be productive? Here's a soundtrack.",
+    "Tell me what you're avoiding today.",
+  ],
+  evening: [
+    "Day's over. Let's process it at unhealthy volume.",
+    "Clock out mentally. I'll handle the music.",
+  ],
+  night: [
+    "Still awake? Let's ruin your sleep schedule properly.",
+    "Late night again? Good. Headphones on.",
+  ],
+}
+
+type PersonaAction = 'resume' | 'random' | 'featured' | 'top' | 'radio' | 'favorites' | 'search'
+
+interface WelcomePersona {
+  id: string
+  tag: string
+  lines: string[]
+  primary: { label: string; action: PersonaAction }
+  secondary: { label: string; action: PersonaAction }
+}
+
+const WELCOME_PERSONAS: WelcomePersona[] = [
+  {
+    id: 'concierge',
+    tag: 'Concierge',
+    lines: [
+      "Welcome back. Yes, I'm still judging your 47th replay of the same song.",
+      "Currently holding your questionable taste in safe hands.",
+      "I laid out your bangers. Try not to skip all of them.",
+    ],
+    primary: { label: 'Just play it', action: 'resume' },
+    secondary: { label: 'Shock me', action: 'random' },
+  },
+  {
+    id: 'advisory',
+    tag: 'Advisory',
+    lines: [
+      "Side effects may include fake drumming on your desk.",
+      "Not legally responsible for showering concerts.",
+      "Warning: Headphones recommended. Neighbors disagree.",
+    ],
+    primary: { label: 'Press Play, Human', action: 'featured' },
+    secondary: { label: "I'll risk it", action: 'top' },
+  },
+  {
+    id: 'therapist',
+    tag: 'Therapist',
+    lines: [
+      "Your search history says 'fine'. Your playlists say otherwise.",
+      "No, we aren't unpacking why you play sad songs at noon.",
+      "Prescribed: 3 minutes of bass and zero texting back.",
+    ],
+    primary: { label: 'Start session', action: 'radio' },
+    secondary: { label: 'Diagnose me', action: 'random' },
+  },
+  {
+    id: 'dj',
+    tag: 'DJ Ego',
+    lines: [
+      "Step aside. I'm taking the aux before you pick something weird.",
+      "Relax. Nobody's ever complained about my transitions.",
+      "I don't do requests. Except your favorites, fine.",
+    ],
+    primary: { label: 'Drop the aux', action: 'top' },
+    secondary: { label: 'My requests', action: 'favorites' },
+  },
+  {
+    id: 'hr',
+    tag: 'HR Dept',
+    lines: [
+      "Per my last email, your vibe is currently under review.",
+      "We've scheduled a mandatory 4-minute audio break. Don't decline.",
+      "Friendly reminder: humming loudly in meetings is discouraged.",
+    ],
+    primary: { label: 'Approve audio', action: 'resume' },
+    secondary: { label: 'Find excuses', action: 'search' },
+  },
+]
+
+const WELCOME_PERSONA_KEY = 'audixel_welcome_persona_idx'
+const WELCOME_LINE_KEY = 'audixel_welcome_line_idx'
+let sessionPersonaIdx: number | null = null
+let sessionWelcomeLineIdx: number | null = null
+
+function getSessionPersonaIndex(): number {
+  if (sessionPersonaIdx !== null) return sessionPersonaIdx
+  try {
+    const prev = parseInt(localStorage.getItem(WELCOME_PERSONA_KEY) || '-1', 10)
+    const next = isNaN(prev) || prev < 0 ? 0 : (prev + 1) % WELCOME_PERSONAS.length
+    localStorage.setItem(WELCOME_PERSONA_KEY, String(next))
+    sessionPersonaIdx = next
+    return next
+  } catch {
+    sessionPersonaIdx = 0
+    return 0
+  }
+}
+
+function getSessionWelcomeLineIndex(): number {
+  if (sessionWelcomeLineIdx !== null) return sessionWelcomeLineIdx
+  try {
+    const prev = parseInt(localStorage.getItem(WELCOME_LINE_KEY) || '-1', 10)
+    const next = isNaN(prev) || prev < 0 ? 0 : prev + 1
+    localStorage.setItem(WELCOME_LINE_KEY, String(next))
+    sessionWelcomeLineIdx = next
+    return next
+  } catch {
+    sessionWelcomeLineIdx = 0
+    return 0
+  }
+}
+
+const COOL_BUTTON_LABELS = [
+  'Want to see something cool?',
+  'Deep thought?',
+  'Overthink a little?',
+  'Need a quiet line?',
+  'Tap for a weird truth',
+]
+
+const COOL_POPUP_HEADLINES = [
+  'Unnecessary headphone thought',
+  'Sound-induced overthinking',
+  '3am lyric energy',
+  'My ears just had a theory',
+  'Dramatic audio note:',
+  'Weirdly deep for a music app',
+  'Subwoofer shower thought',
+  'Brain buffering, enjoy this:',
 ]
 
 const QUOTE_STORAGE_KEY = 'musichub_header_quote_idx'
@@ -68,7 +205,6 @@ function getRotatedQuoteIndex(): number {
 
 export function Home() {
   const navigate = useNavigate()
-  const [activeFilter, setActiveFilter] = useState('All')
   const { playTrack } = usePlayerStore()
   const currentTrack = usePlayerStore(s => s.activeTrack)
   const songPalette = useSongColor(currentTrack?.thumbnail_url, currentTrack?.video_id)
@@ -98,7 +234,7 @@ export function Home() {
     staleTime: 1000 * 60 * 15,
   })
 
-  const { data: featuredMix, isLoading: mixLoading } = useQuery({
+  const { data: featuredMix } = useQuery({
     queryKey: ['featuredMix'],
     queryFn: getFeaturedMix,
     staleTime: 1000 * 60 * 30,
@@ -115,16 +251,76 @@ export function Home() {
     staleTime: 30_000,
   })
 
-  const hour = new Date().getHours()
-  const greetingText = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 30_000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  const hour = now.getHours()
+  const timeBucket: keyof typeof THERAPY_HEADLINES =
+    hour >= 5 && hour < 12
+      ? 'morning'
+      : hour >= 12 && hour < 17
+        ? 'afternoon'
+        : hour >= 17 && hour < 23
+          ? 'evening'
+          : 'night'
   const displayName = user?.name || user?.username || user?.email?.split('@')[0] || 'Music Lover'
+
+  // Cycles through 5 humorous personas on every app open
+  const [personaIdx] = useState<number>(() => getSessionPersonaIndex())
+  const [welcomeLineIdx] = useState<number>(() => getSessionWelcomeLineIndex())
+  const activePersona = WELCOME_PERSONAS[personaIdx]
+  const therapyHeadline = THERAPY_HEADLINES[timeBucket][welcomeLineIdx % THERAPY_HEADLINES[timeBucket].length]
+  const headlineMatch = therapyHeadline.match(/^(.+?[.?])\s+(.+)$/)
+  const headlineLine1 = headlineMatch ? headlineMatch[1] : therapyHeadline
+  const headlineLine2 = headlineMatch ? headlineMatch[2] : ''
+  const personaLine = activePersona.lines[welcomeLineIdx % activePersona.lines.length]
+  const primaryCtaLabel = activePersona.primary.label
+  const surpriseCtaLabel = activePersona.secondary.label
 
   // Dynamic header data
   const dateOptions: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' }
-  const todayStr = new Date().toLocaleDateString('en-US', dateOptions)
+  const todayStr = now.toLocaleDateString('en-US', dateOptions)
+  const timeStr = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
   
   const [quoteIndex, setQuoteIndex] = useState(() => getRotatedQuoteIndex())
+  const [isQuoteOpen, setIsQuoteOpen] = useState(false)
+  const [coolBtnIdx, setCoolBtnIdx] = useState(0)
+  const [coolHeadlineIdx, setCoolHeadlineIdx] = useState(0)
+  const quotePopoverRef = useRef<HTMLDivElement | null>(null)
   const todaysQuote = HEADER_QUOTES[quoteIndex]
+  const coolPopupHeadline = COOL_POPUP_HEADLINES[coolHeadlineIdx % COOL_POPUP_HEADLINES.length]
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setCoolBtnIdx((prev) => (prev + 1) % COOL_BUTTON_LABELS.length)
+    }, 6000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  useEffect(() => {
+    if (!isQuoteOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        playUiSound('close')
+        setIsQuoteOpen(false)
+      }
+    }
+    const onClickOutside = (e: MouseEvent) => {
+      if (quotePopoverRef.current && !quotePopoverRef.current.contains(e.target as Node)) {
+        playUiSound('close')
+        setIsQuoteOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('mousedown', onClickOutside)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('mousedown', onClickOutside)
+    }
+  }, [isQuoteOpen])
 
   const handleNextQuote = () => {
     setQuoteIndex((prev) => {
@@ -214,6 +410,85 @@ export function Home() {
     }
   }, [topListening])
 
+  const handleQuickPlay = useCallback(() => {
+    const latest = recentPlays[0]
+    if (latest) {
+      playTrack({
+        video_id: latest.video_id,
+        title: latest.title,
+        channel: latest.channel,
+        thumbnail_url: latest.thumbnail_url,
+        duration: latest.duration,
+      })
+      return
+    }
+    handlePlayFeaturedMix()
+  }, [recentPlays, playTrack, handlePlayFeaturedMix])
+
+  const handleSurprisePlay = useCallback(() => {
+    const pool = [
+      ...(topListening || []),
+      ...(recentPlays || []),
+      ...(featuredMix?.tracks || []),
+    ].filter((t: any) => t?.video_id || t?.id)
+    if (pool.length === 0) {
+      navigate('/search')
+      return
+    }
+    const pick = pool[Math.floor(Math.random() * pool.length)]
+    playTrack({
+      video_id: pick.video_id ?? pick.id,
+      title: pick.title,
+      channel: pick.channel ?? pick.artist_name,
+      thumbnail_url: pick.thumbnail_url,
+      duration: pick.duration,
+    })
+  }, [topListening, recentPlays, featuredMix, playTrack, navigate])
+
+  const handlePlayTopListening = useCallback(() => {
+    if (!topListening || topListening.length === 0) {
+      handlePlayFeaturedMix()
+      return
+    }
+    usePlayerStore.getState().playContext('playlist', null, topListening.map((t: any) => ({
+      video_id: t.video_id,
+      title: t.title,
+      channel: t.channel,
+      thumbnail_url: t.thumbnail_url,
+      duration: t.duration,
+    })))
+  }, [topListening, handlePlayFeaturedMix])
+
+  const runPersonaAction = useCallback((action: PersonaAction) => {
+    switch (action) {
+      case 'resume':
+        handleQuickPlay()
+        break
+      case 'random':
+        handleSurprisePlay()
+        break
+      case 'featured':
+        handlePlayFeaturedMix()
+        break
+      case 'top':
+        handlePlayTopListening()
+        break
+      case 'radio':
+        if (topListening && topListening.length > 0) {
+          handlePlaySupermix()
+        } else {
+          handlePlayFeaturedMix()
+        }
+        break
+      case 'favorites':
+        navigate('/favorites')
+        break
+      case 'search':
+        navigate('/search')
+        break
+    }
+  }, [handleQuickPlay, handleSurprisePlay, handlePlayFeaturedMix, handlePlayTopListening, handlePlaySupermix, topListening, navigate])
+
   const hasRecentPlays = !playsLoading && recentPlays.length > 0
   const hasTopListening = !topLoading && topListening.length > 0
   const hasFavorites = favorites.length > 0
@@ -245,7 +520,7 @@ export function Home() {
               y: [0, 12, 0],
             }}
             transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
-            className="-mt-12 h-[calc(100%+3rem)] w-full blur-[88px] opacity-25"
+            className="-mt-12 h-[calc(100%+3rem)] w-full blur-[92px] opacity-35"
             style={{
               backgroundImage: `linear-gradient(105deg, ${songPalette.primary} 0%, ${songPalette.secondary} 28%, transparent 50%, ${songPalette.primary} 72%, ${songPalette.secondary} 100%)`,
               backgroundSize: '220% 100%',
@@ -253,39 +528,178 @@ export function Home() {
           />
         </div>
 
-      <div className="relative z-10 px-4 md:px-8 pt-2">
-
-        <div className="relative z-10 flex items-start justify-between gap-4">
-          <div className="flex flex-col items-start min-w-0">
-            <p
-              className="text-[11px] font-bold tracking-widest uppercase mb-2 transition-colors duration-700"
-              style={{ color: songPalette.primary }}
-            >
+      <div className="relative z-30 px-4 md:px-8 pt-2">
+        {/* Top Metadata Bar: Clean Date & Live Time (no glass pill) + Greeting + Profile */}
+        <div className="flex items-center justify-between gap-4 mb-5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+            <span className="text-[13px] font-medium text-white/75">
               {todayStr}
-            </p>
-
-            {/* Liquid Glass ONLY around "Good morning, username" */}
-            <LiquidGlassSurface
-              radius={999}
-              blur={16}
-              className="inline-flex max-w-full px-5 py-2"
-            >
-              <h1 className="text-[24px] md:text-[30px] font-extrabold text-text-primary leading-tight tracking-tight truncate">
-                {greetingText}, <span className="text-text-secondary">{displayName}</span>
-              </h1>
-            </LiquidGlassSurface>
-
-            <p
-              onClick={handleNextQuote}
-              className="text-[13px] font-medium text-text-secondary mt-2.5 cursor-pointer select-none hover:text-text-primary transition-colors"
-              title="Click to change quote"
-            >
-              "{todaysQuote}"
-            </p>
+            </span>
+            <span className="text-[13px] font-medium text-white/60 tabular-nums">
+              {timeStr}
+            </span>
+            <span className="h-1 w-1 rounded-full bg-white/30 flex-shrink-0" />
+            <span className="text-[15px] md:text-[17px] font-semibold text-white/90 truncate">
+              Hey, {displayName}
+            </span>
           </div>
 
-          <div className="pt-4 md:pt-5 flex-shrink-0">
+          <div className="relative flex items-center gap-2.5 flex-shrink-0" ref={quotePopoverRef}>
+            {/* Anchor container keeps layout steady while the button expands into the pop-up */}
+            <div className="relative hidden sm:flex items-center">
+              {!isQuoteOpen ? (
+                <motion.button
+                  layoutId="cool-thought-morph"
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 26, mass: 0.75 }}
+                  onClick={() => {
+                    playUiSound('open')
+                    handleNextQuote()
+                    setIsQuoteOpen(true)
+                    setCoolBtnIdx((prev) => (prev + 1) % COOL_BUTTON_LABELS.length)
+                    setCoolHeadlineIdx((prev) => (prev + 1) % COOL_POPUP_HEADLINES.length)
+                  }}
+                  style={{ borderRadius: 999 }}
+                  className="inline-flex items-center px-3.5 py-1.5 text-[12px] font-semibold text-white/75 hover:text-white bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] transition-colors whitespace-nowrap"
+                >
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={coolBtnIdx}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.22 }}
+                    >
+                      {COOL_BUTTON_LABELS[coolBtnIdx]}
+                    </motion.span>
+                  </AnimatePresence>
+                </motion.button>
+              ) : (
+                /* Invisible spacer so ProfileButton doesn't jump while button is expanded */
+                <span className="inline-flex items-center px-3.5 py-1.5 text-[12px] font-semibold invisible pointer-events-none whitespace-nowrap">
+                  {COOL_BUTTON_LABELS[coolBtnIdx]}
+                </span>
+              )}
+
+              {isQuoteOpen && (
+                <motion.div
+                  layoutId="cool-thought-morph"
+                  initial={{ borderRadius: 0 }}
+                  animate={{ borderRadius: [0, 0, 22] }}
+                  transition={{
+                    layout: { type: 'spring', stiffness: 420, damping: 24, mass: 0.75 },
+                    borderRadius: { duration: 0.44, times: [0, 0.28, 1], ease: [0.22, 1, 0.36, 1] },
+                  }}
+                  className="absolute right-0 top-0 z-50 w-[280px] sm:w-[312px] overflow-hidden"
+                  style={{
+                    backdropFilter: 'blur(20px) saturate(200%) brightness(1.15)',
+                    WebkitBackdropFilter: 'blur(20px) saturate(200%) brightness(1.15)',
+                    background:
+                      'linear-gradient(135deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.04) 50%, rgba(255,255,255,0.10) 100%)',
+                    boxShadow:
+                      '0 14px 40px rgba(0,0,0,0.50), inset 0 1.5px 1px rgba(255,255,255,0.45), inset 0 -1.5px 2px rgba(255,255,255,0.12)',
+                    border: '1px solid rgba(255,255,255,0.24)',
+                  }}
+                  role="dialog"
+                  aria-label="Thought pop-up"
+                >
+                  {/* Prismatic liquid sheen rim */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        'radial-gradient(circle 120px at 14% 0%, rgba(255,255,255,0.26) 0%, transparent 72%)',
+                    }}
+                  />
+
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.94, y: 6 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    transition={{ delay: 0.06, type: 'spring', stiffness: 440, damping: 26 }}
+                    className="relative z-10 p-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div
+                        className="min-w-0 flex-1 cursor-pointer select-none"
+                        onClick={() => {
+                          playUiSound('chime')
+                          handleNextQuote()
+                          setCoolHeadlineIdx((prev) => (prev + 1) % COOL_POPUP_HEADLINES.length)
+                        }}
+                        title="Click for another thought"
+                      >
+                        <AnimatePresence mode="wait" initial={false}>
+                          <motion.div
+                            key={quoteIndex}
+                            initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: -5, scale: 0.97 }}
+                            transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                          >
+                            <p
+                              className="text-[11px] font-semibold tracking-wide mb-1.5"
+                              style={{ color: songPalette.primary }}
+                            >
+                              {coolPopupHeadline}
+                            </p>
+                            <p className="text-[16px] sm:text-[17px] font-semibold leading-[1.35] tracking-[-0.015em] text-white">
+                              {todaysQuote}
+                            </p>
+                          </motion.div>
+                        </AnimatePresence>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playUiSound('close')
+                          setIsQuoteOpen(false)
+                        }}
+                        aria-label="Close pop-up"
+                        className="h-6 w-6 -mr-1 -mt-0.5 rounded-full flex items-center justify-center text-white/55 hover:text-white hover:bg-white/[0.14] transition-colors flex-shrink-0"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </motion.div>
+                </motion.div>
+              )}
+            </div>
+
             <ProfileButton />
+          </div>
+        </div>
+
+        {/* Big Bold Editorial 2-Line Therapy Headline */}
+        <h1 className="text-[32px] sm:text-[40px] md:text-[46px] font-extrabold text-white leading-[1.08] tracking-tight max-w-4xl">
+          <span className="block">{headlineLine1}</span>
+          {headlineLine2 && <span className="block">{headlineLine2}</span>}
+        </h1>
+
+        {/* Bottom Baseline Row: Persona Line on left, Liquid Glass Action Pills on right */}
+        <div className="mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <p className="text-[13px] md:text-[14px] font-medium text-white/65 truncate min-w-0">
+            {personaLine}
+          </p>
+
+          <div className="flex items-center gap-2.5 flex-shrink-0">
+            <LiquidGlassButton
+              refraction={22}
+              disabled={activePersona.primary.action === 'radio' && isGeneratingMix}
+              onClick={() => runPersonaAction(activePersona.primary.action)}
+              className="px-5 py-2 text-[13px] font-semibold text-white whitespace-nowrap disabled:opacity-60"
+            >
+              {activePersona.primary.action === 'radio' && isGeneratingMix ? 'Prescribing...' : primaryCtaLabel}
+            </LiquidGlassButton>
+            <LiquidGlassButton
+              refraction={22}
+              onClick={() => runPersonaAction(activePersona.secondary.action)}
+              className="px-5 py-2 text-[13px] font-semibold text-white whitespace-nowrap"
+            >
+              {surpriseCtaLabel}
+            </LiquidGlassButton>
           </div>
         </div>
       </div>

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  Disc3, Download, Heart, History, ListMusic, LogOut, Settings, Home, Search,
-  Radio, Mic2, Music2, Star, Grid, ExternalLink, ChevronDown, BookOpen, X
+  Download, Heart, History, ListMusic, Home, Search,
+  Radio, Mic2, Star, Grid, ExternalLink, BookOpen, X
 } from 'lucide-react'
 import { DownloadQueue } from './DownloadQueue'
 import { DownloadModal } from './DownloadModal'
@@ -165,7 +165,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div className="hidden md:flex items-center gap-2 min-w-0">
               <span className="text-xl font-black tracking-tight text-white drop-shadow-md">Audixel</span>
               <span className="px-1.5 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.08] text-[9px] font-bold uppercase tracking-wider text-white/45">
-                0.1.2
+                0.1.3
               </span>
             </div>
           </div>

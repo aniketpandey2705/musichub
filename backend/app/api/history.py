@@ -1,10 +1,7 @@
-import shutil
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.config import DOWNLOADS_PATH
-from app.utils.logger import logger
 from app.schemas.download import DownloadHistoryItem
 from app.services.history_service import (
     clear_download_history,
@@ -95,6 +92,18 @@ async def top_artists(
 ):
     from app.services.history_service import get_top_artists
     return await get_top_artists(db, user.id, limit=limit)
+
+
+@router.get("/wrapped")
+async def wrapped_stats(
+    period: str = Query("month", pattern="^(month|year|all)$"),
+    value: str | None = Query(None, description="YYYY-MM for month, YYYY for year"),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Generate monthly recap, yearly Wrapped, or all-time listening stats including TrackHighlight moments."""
+    from app.services.wrapped_service import get_wrapped_stats
+    return await get_wrapped_stats(db, user.id, period=period, value=value)
 
 @router.get("/artist-thumbnail/{artist_name}")
 async def get_artist_thumbnail_endpoint(

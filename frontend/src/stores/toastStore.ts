@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { playUiSound } from '@/utils/soundEffects'
 
 export type ToastKind = 'success' | 'error' | 'info'
 
@@ -17,6 +18,9 @@ interface ToastStore {
 export const useToastStore = create<ToastStore>((set) => ({
   toasts: [],
   pushToast: (kind, message) => {
+    if (kind === 'success') playUiSound('success')
+    else if (kind === 'error') playUiSound('error')
+    else playUiSound('tap')
     const id = crypto.randomUUID()
     set((s) => ({ toasts: [{ id, kind, message }, ...s.toasts] }))
     window.setTimeout(() => {

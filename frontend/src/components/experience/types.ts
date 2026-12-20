@@ -1,5 +1,6 @@
 export type LyricsArrangement = 'random' | 'chatbox' | 'single' | 'words' | 'scatter' | 'center' | 'depth' | 'airplane'
 export type ExperienceVisualMode = 'streak' | 'aura'
+export type ExperienceBackgroundMode = 'black' | 'gradient' | 'artcover' | 'glitch'
 
 export interface SyncedLine {
   time: number

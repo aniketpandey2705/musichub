@@ -1,89 +1,68 @@
-// ─── Shared data types — mirrors frontend/src/types/index.ts ───────────────
+export type SearchCategory = 'all' | 'songs' | 'artists' | 'albums'
 
 export interface SearchResult {
   video_id: string
   title: string
   channel: string
   thumbnail_url: string
-  duration: number       // seconds
-  view_count: number | null
-  published_date: string | null
-  url: string
+  duration: number
+  view_count?: number | null
+  published_date?: string | null
+  url?: string
 }
 
-export interface SearchResponse {
-  results: SearchResult[]
+export interface ArtistSearchResult {
+  browse_id: string
+  name: string
+  subscribers: string | null
+  thumbnail_url: string
+  rank?: number | null
+}
+
+export interface AlbumSearchResult {
+  browse_id: string
+  title: string
+  artist: string
+  year: string | null
+  type: string
+  thumbnail_url: string
+}
+
+export interface MusicSearchResponse {
   query: string
-  total: number
+  category: SearchCategory
+  songs: SearchResult[]
+  artists: ArtistSearchResult[]
+  albums: AlbumSearchResult[]
 }
 
-export type DownloadFormat = 'mp3' | 'm4a'
-
-export type DownloadStatus =
-  | 'pending'
-  | 'downloading'
-  | 'converting'
-  | 'done'
-  | 'error'
-  | 'cancelled'
-
-export interface Download {
-  id: string
-  video_id: string
-  title: string
-  channel: string
+export interface ArtistDetailResponse {
+  browse_id: string
+  name: string
+  description: string | null
+  subscribers: string | null
+  views: string | null
   thumbnail_url: string
-  duration: number
-  format: DownloadFormat
-  status: DownloadStatus
-  progress: number
-  speed: string | null
-  eta: number | null
-  file_size: number | null
-  error_message: string | null
-  created_at: string
-  completed_at: string | null
+  top_songs: SearchResult[]
+  albums: AlbumSearchResult[]
+  singles: AlbumSearchResult[]
 }
 
-export interface DownloadRequest {
-  video_id: string
+export interface AlbumDetailResponse {
+  browse_id: string
   title: string
-  channel: string
+  artist: string
+  year: string | null
+  description: string | null
   thumbnail_url: string
-  duration: number
-  format: DownloadFormat
+  track_count: number
+  tracks: SearchResult[]
 }
 
-export interface HistoryItem {
-  id: string
-  video_id: string
-  title: string
-  channel: string
-  thumbnail_url: string
-  duration: number
-  format: DownloadFormat
-  file_size: number | null
-  status: DownloadStatus
-  created_at: string
-  completed_at: string | null
-}
-
-export interface PlayHistoryItem {
-  id: string
-  video_id: string
-  title: string
-  channel: string
-  thumbnail_url: string
-  duration: number
-  played_at: string
-}
-
-export interface Playlist {
-  id: string
-  title: string
-  song_count: number
-  created_at: string
-  songs?: PlaylistSong[]
+export interface ChartsResponse {
+  country: string
+  songs: SearchResult[]
+  artists: ArtistSearchResult[]
 }
 
 export interface PlaylistSong {
@@ -93,23 +72,30 @@ export interface PlaylistSong {
   channel: string
   thumbnail_url: string
   duration: number
-  position: number
+  position?: number
 }
 
-export interface FavoriteItem {
+export interface Playlist {
+  id: string
+  title: string
+  song_count?: number
+  songs: PlaylistSong[]
+}
+
+export interface Favorite {
   id: string
   video_id: string
   title: string
   channel: string
   thumbnail_url: string
   duration: number
-  created_at: string
 }
 
 export interface User {
   id: string
   email: string
-  name?: string | null
-  username?: string | null
-  bio?: string | null
+  name?: string
+  username?: string
+  bio?: string
+  avatar_url?: string
 }

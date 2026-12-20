@@ -1,121 +1,62 @@
 import { create } from 'zustand'
 import { authApi } from '../api/auth'
-import { onUnauthorized } from '../api/client'
-import {
-  saveToken,
-  getToken,
-  deleteToken,
-  saveRefreshToken,
-  getRefreshToken,
-  deleteRefreshToken,
-} from '../utils/secureStore'
+import { clearTokens, getToken, setUnauthorizedHandler } from '../api/client'
 import type { User } from '../types'
 
 interface AuthState {
   user: User | null
-  token: string | null
-  isLoading: boolean
-  isInitialized: boolean
+  isReady: boolean
+  hydrate: () => Promise<void>
   login: (email: string, password: string) => Promise<void>
-  signup: (email: string, password: string, name?: string, username?: string) => Promise<void>
-  updateProfile: (profile: { name?: string; username?: string; bio?: string }) => Promise<void>
+  signup: (payload: { name: string; username: string; email: string; password: string }) => Promise<void>
+  updateProfile: (payload: { name?: string; username?: string; bio?: string }) => Promise<void>
   logout: () => Promise<void>
-  initialize: () => Promise<void>
 }
 
-export const useAuthStore = create<AuthState>((set, get) => ({
-  user: null,
-  token: null,
-  isLoading: true,
-  isInitialized: false,
+export const useAuthStore = create<AuthState>((set) => {
+  setUnauthorizedHandler(() => {
+    set({ user: null, isReady: true })
+  })
 
-  login: async (email, password) => {
-    const data = await authApi.login(email, password)
-    await saveToken(data.token)
-    if (data.refresh_token) {
-      await saveRefreshToken(data.refresh_token)
-    }
-    set({
-      user: {
-        id: data.id,
-        email: data.email,
-        name: data.name ?? null,
-        username: data.username ?? null,
-      },
-      token: data.token,
-    })
-  },
+  return {
+    user: null,
+    isReady: false,
 
-  signup: async (email, password, name, username) => {
-    const data = await authApi.signup(email, password, name, username)
-    await saveToken(data.token)
-    if (data.refresh_token) {
-      await saveRefreshToken(data.refresh_token)
-    }
-    set({
-      user: {
-        id: data.id,
-        email: data.email,
-        name: data.name ?? null,
-        username: data.username ?? null,
-      },
-      token: data.token,
-    })
-  },
+    hydrate: async () => {
+      const token = getToken()
+      if (!token) {
+        set({ user: null, isReady: true })
+        return
+      }
+      try {
+        const user = await authApi.me()
+        set({ user, isReady: true })
+      } catch {
+        clearTokens()
+        set({ user: null, isReady: true })
+      }
+    },
 
-  updateProfile: async (profile) => {
-    const updated = await authApi.updateProfile(profile)
-    set((state) => ({
-      user: state.user
-        ? {
-            ...state.user,
-            name: updated.name ?? state.user.name ?? null,
-            username: updated.username ?? state.user.username ?? null,
-            bio: updated.bio ?? state.user.bio ?? null,
-          }
-        : state.user,
-    }))
-  },
+    login: async (email, password) => {
+      const user = await authApi.login(email, password)
+      set({ user, isReady: true })
+    },
 
-  logout: async () => {
-    try {
+    signup: async (payload) => {
+      const user = await authApi.signup(payload)
+      if (user) {
+        set({ user, isReady: true })
+      }
+    },
+
+    updateProfile: async (payload) => {
+      const user = await authApi.updateProfile(payload)
+      set({ user })
+    },
+
+    logout: async () => {
       await authApi.logout()
-    } catch {
-      // ignore backend error — clear local state regardless
-    }
-    await deleteToken()
-    await deleteRefreshToken()
-    set({ user: null, token: null })
-  },
-
-  initialize: async () => {
-    if (get().isInitialized) return
-    set({ isLoading: true })
-    try {
-      const token = await getToken()
-      const refreshToken = await getRefreshToken()
-      if (token || refreshToken) {
-        // Validate (and auto-refresh on 401 via client.ts interceptor)
-        const user = await authApi.getMe()
-        const latestToken = await getToken()
-        set({ user, token: latestToken, isInitialized: true, isLoading: false })
-      } else {
-        set({ user: null, token: null, isInitialized: true, isLoading: false })
-      }
-    } catch {
-      // Only wipe tokens if they were already cleared by an explicit 401 refresh failure
-      const remainingToken = await getToken()
-      const remainingRefresh = await getRefreshToken()
-      if (!remainingToken && !remainingRefresh) {
-        set({ user: null, token: null, isInitialized: true, isLoading: false })
-      } else {
-        // Transient network / cold-start error: keep user state non-destructive
-        set({ isInitialized: true, isLoading: false })
-      }
-    }
-  },
-}))
-
-onUnauthorized(() => {
-  useAuthStore.setState({ user: null, token: null })
+      set({ user: null })
+    },
+  }
 })

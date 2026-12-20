@@ -29,10 +29,21 @@ interface MiniWidgetCommand {
 interface Window {
   electronAPI: {
     getStreamUrl: (videoId: string) => Promise<string | null>
+    cacheExternalAudio: (videoId: string, url: string) => Promise<string | null>
+    searchYouTubeVideos: (query: string, limit?: number) => Promise<Array<{
+      video_id: string
+      title: string
+      channel: string
+      duration: number
+      thumbnail_url: string
+    }>>
+    getBackgroundVideoUrl: (videoId: string) => Promise<string | null>
     downloadAudio: (videoId: string, title: string) => Promise<{ success: boolean; error?: string }>
     cacheImage: (videoId: string, url: string) => Promise<void>
     getCachedImage: (videoId: string) => Promise<string | null>
     getStreamCacheStats: () => Promise<{ count: number; audioCount: number; imageCount: number; sizeBytes: number }>
+    listCachedSongs: () => Promise<Array<{ fileName: string; videoId: string; sizeBytes: number; updatedAt: number }>>
+    removeCachedSong: (videoId: string) => Promise<{ success: boolean; removed: number; error?: string }>
     clearStreamCache: () => Promise<{ success: boolean; count?: number; error?: string }>
     clearAllLocalData: () => Promise<{ success: boolean; error?: string }>
     saveImageFile?: (dataUrl: string, defaultName: string) => Promise<{ success: boolean; canceled?: boolean; filePath?: string; error?: string }>

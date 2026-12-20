@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef, memo } from 'react'
+import { useEffect, useState, useRef, memo } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Loader2, RotateCcw } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -6,12 +6,12 @@ import { favoritesApi } from '@/api/favorites'
 import { useThemeStore } from '@/stores/themeStore'
 import { audio, usePlayerStore, LOADING_MESSAGES, getCurrentTime } from '@/stores/playerStore'
 import { formatDuration } from '@/utils/format'
-import { subscribeToPlaybackTime, playbackTimeRef } from '@/utils/usePlaybackTime'
+import { subscribeToPlaybackTime } from '@/utils/usePlaybackTime'
 import { PlayerQueue } from './PlayerQueue'
 import { FullPlayer } from './FullPlayer'
 import { WaveformScrubber } from './WaveformScrubber'
 import { SongActions } from './SongActions'
-import { getProxyImageUrl, cacheImageToDisk, useCachedImage } from '@/utils/image'
+import { getProxyImageUrl } from '@/utils/image'
 import {
   IconButton,
   MuteIcon,
@@ -35,7 +35,6 @@ export function Player() {
   const isFullPlayerOpen = usePlayerStore(s => s.isFullPlayerOpen)
   const streamStatus   = usePlayerStore(s => s.streamStatus)
   const downloadPercent = usePlayerStore(s => s.downloadPercent)
-  const downloadError  = usePlayerStore(s => s.downloadError)
   const highlights = usePlayerStore(s => s.highlights)
 
   // ── Actions (stable references — never cause re-renders) ──
@@ -49,11 +48,50 @@ export function Player() {
     const onPlay  = () => setIsPlaying(true)
     const onPause = () => setIsPlaying(false)
     const onError = () => {
-      if (audio.src && audio.src !== window.location.href) {
-        usePlayerStore.getState().handlePlaybackFailure('Audio failed to load')
-      } else {
+      const store = usePlayerStore.getState()
+      const mediaErr = audio.error
+      if (!audio.src || audio.src === window.location.href) {
         setIsPlaying(false)
+        return
       }
+      // Ignore spurious error events while a new track is still resolving/downloading
+      if (store.streamStatus === 'downloading' || store.streamStatus === 'idle') {
+        return
+      }
+      const code = mediaErr?.code ?? 0
+      const detail =
+        code === 1 ? 'Playback aborted'
+        : code === 2 ? 'Network error while streaming audio'
+        : code === 3 ? 'Audio decode error'
+        : code === 4 ? 'Audio source not supported'
+        : 'Audio failed to load'
+      console.error('[Audio Error]', {
+        code,
+        message: mediaErr?.message,
+        src: audio.src,
+        currentTime: audio.currentTime,
+        track: store.activeTrack?.video_id,
+      })
+
+      // Ignore abort errors triggered by switching tracks
+      if (code === 1) return
+
+      // If the track was already playing mid-song, attempt one silent resume at the current timestamp
+      const resumeTime = audio.currentTime
+      const activeTempId = store.activeTrack?.tempId
+      if (resumeTime > 1 && activeTempId && !audio.dataset.midRetryFor?.startsWith(activeTempId)) {
+        audio.dataset.midRetryFor = `${activeTempId}:${Date.now()}`
+        const currentSrc = audio.src
+        audio.load()
+        audio.src = currentSrc
+        audio.currentTime = resumeTime
+        audio.play().catch(() => {
+          usePlayerStore.getState().handlePlaybackFailure(detail, activeTempId)
+        })
+        return
+      }
+
+      store.handlePlaybackFailure(detail, activeTempId)
     }
 
     audio.addEventListener('ended',  onEnded)
@@ -84,6 +122,12 @@ export function Player() {
       if (event.key === ' ') {
         event.preventDefault()
         store.togglePlayPause()
+      } else if ((event.ctrlKey || event.metaKey) && event.key === 'ArrowRight') {
+        event.preventDefault()
+        store.playNext()
+      } else if ((event.ctrlKey || event.metaKey) && event.key === 'ArrowLeft') {
+        event.preventDefault()
+        store.playPrev()
       } else if (event.key === 'ArrowRight') {
         event.preventDefault()
         store.seek(Math.min((store.activeTrack?.duration ?? 0), getCurrentTime() + 5))

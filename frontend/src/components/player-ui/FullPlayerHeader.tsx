@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { motion } from 'framer-motion'
 import { Mic2, Minimize2 } from 'lucide-react'
 import { useThemeStore } from '@/stores/themeStore'
+import { playUiSound } from '@/utils/soundEffects'
 import type { FullPlayerHeaderProps } from './types'
 import { LyricsCustomizer } from './LyricsCustomizer'
 
@@ -33,6 +34,13 @@ export const FullPlayerHeader = memo(function FullPlayerHeader({
   handleLyricsOffsetChange,
   experienceVisualMode,
   handleVisualModeChange,
+  experienceBackgroundMode = 'artcover',
+  handleBackgroundModeChange,
+  backgroundVideoUrl,
+  backgroundVideoName,
+  onSelectBackgroundVideo,
+  onOpenBackgroundVideoModal,
+  onClearBackgroundVideo,
   depthGlassEnabled = true,
   handleDepthGlassChange,
   primaryColor,
@@ -56,7 +64,10 @@ export const FullPlayerHeader = memo(function FullPlayerHeader({
               <button
                 key={mode.id}
                 type="button"
-                onClick={() => setLyricsMode(mode.id)}
+                onClick={() => {
+                  if (lyricsMode !== mode.id) playUiSound('chime')
+                  setLyricsMode(mode.id)
+                }}
                 title={mode.title}
                 className={`relative px-3.5 py-1 rounded-full text-xs font-medium transition-colors z-10 ${
                   isActive
@@ -88,7 +99,7 @@ export const FullPlayerHeader = memo(function FullPlayerHeader({
       <div
         className={`pointer-events-auto flex items-center gap-1 px-1.5 py-1 rounded-full backdrop-blur-xl border ${glassSurface}`}
       >
-        {showLyrics && (lyricsMode === 'experience' || lyricsMode === 'aura' || lyricsMode === 'depth' || lyricsMode === 'airplane') && (
+        {showLyrics && (lyricsMode === 'experience' || lyricsMode === 'depth' || lyricsMode === 'airplane') && (
           <>
             <LyricsCustomizer
               lyricsMode={lyricsMode}
@@ -100,6 +111,13 @@ export const FullPlayerHeader = memo(function FullPlayerHeader({
               onLyricsOffsetChange={handleLyricsOffsetChange}
               experienceVisualMode={experienceVisualMode}
               onVisualModeChange={handleVisualModeChange}
+              experienceBackgroundMode={experienceBackgroundMode}
+              onBackgroundModeChange={handleBackgroundModeChange}
+              backgroundVideoUrl={backgroundVideoUrl}
+              backgroundVideoName={backgroundVideoName}
+              onSelectBackgroundVideo={onSelectBackgroundVideo}
+              onOpenBackgroundVideoModal={onOpenBackgroundVideoModal}
+              onClearBackgroundVideo={onClearBackgroundVideo}
               depthGlassEnabled={depthGlassEnabled}
               onDepthGlassChange={handleDepthGlassChange}
               primaryColor={primaryColor}

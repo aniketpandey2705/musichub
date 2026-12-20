@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { getProxyStreamUrl, startPlay, getHighlights, addHighlight, deleteHighlight } from '@/api/player'
+import { getProxyStreamUrl, startPlay, updatePlayProgress, getHighlights, addHighlight, deleteHighlight } from '@/api/player'
+import { resolveJioSaavnFallback } from '@/api/jiosaavn'
 import { getRecommendations } from '@/api/search'
 import type { PlayRequest, HighlightResponse } from '@/api/player'
 import { cacheAudio, getCachedAudio } from '@/utils/audioCache'
@@ -9,6 +10,46 @@ import { useToastStore } from '@/stores/toastStore'
 import { resumeAudioAnalyser } from '@/utils/audioAnalyser'
 
 export type StreamStatus = 'idle' | 'downloading' | 'playing' | 'error'
+
+// Real listening-time tracker for accurate Monthly Recap & Wrapped stats
+let activePlayEventId: number | null = null
+let activeListenedSeconds = 0
+let lastFlushedSeconds = 0
+let listeningTicker: ReturnType<typeof setInterval> | null = null
+
+function flushListeningProgress(opts?: { completed?: boolean; skipped?: boolean; reset?: boolean }) {
+  const eventId = activePlayEventId
+  const seconds = Math.floor(activeListenedSeconds)
+  const completed = Boolean(opts?.completed)
+  const skipped = Boolean(opts?.skipped)
+
+  if (eventId && (seconds > lastFlushedSeconds || completed || skipped)) {
+    lastFlushedSeconds = seconds
+    updatePlayProgress(eventId, {
+      listened_seconds: seconds,
+      completed,
+      skipped,
+    }).catch(() => {})
+  }
+
+  if (opts?.reset) {
+    activePlayEventId = null
+    activeListenedSeconds = 0
+    lastFlushedSeconds = 0
+  }
+}
+
+function ensureListeningTicker() {
+  if (listeningTicker) return
+  listeningTicker = setInterval(() => {
+    if (audio && !audio.paused && !audio.ended) {
+      activeListenedSeconds += 1
+      if (activeListenedSeconds - lastFlushedSeconds >= 30) {
+        flushListeningProgress()
+      }
+    }
+  }, 1000)
+}
 
 let skipTimerInterval: ReturnType<typeof setInterval> | null = null
 function clearSkipTimer() {
@@ -94,6 +135,18 @@ if (!(window as any).__APP_AUDIO__) {
   ;(window as any).__APP_AUDIO__ = globalAudio
 }
 export const audio = globalAudio
+
+if (typeof window !== 'undefined') {
+  ensureListeningTicker()
+  audio.addEventListener('pause', () => {
+    if (activeListenedSeconds - lastFlushedSeconds >= 5) {
+      flushListeningProgress()
+    }
+  })
+  window.addEventListener('beforeunload', () => {
+    flushListeningProgress()
+  })
+}
 
 /** Read current playback time directly from audio — no React re-render */
 export function getCurrentTime(): number {
@@ -442,9 +495,24 @@ export const usePlayerStore = create<PlayerStore>()(
             if (get().activeTrack?.tempId !== track.tempId) return // Abort if a new song was played
 
             if (!localUrl) {
-              console.error("Local yt-dlp failed to extract stream, and backend fallback is disabled.")
-              get().handlePlaybackFailure(get().downloadError || 'Failed to download audio', track.tempId)
-              return
+              console.warn('[Fallback] Local yt-dlp failed — trying JioSaavn API fallback...')
+              const saavnUrl = await resolveJioSaavnFallback(track.title, track.channel, track.duration)
+              if (get().activeTrack?.tempId !== track.tempId) return
+              if (saavnUrl) {
+                const cachedSaavnUrl = await window.electronAPI.cacheExternalAudio(track.video_id, saavnUrl).catch(() => null)
+                if (get().activeTrack?.tempId !== track.tempId) return
+                localUrl = cachedSaavnUrl || saavnUrl
+                useToastStore.getState().pushToast(
+                  'info',
+                  cachedSaavnUrl
+                    ? 'Redirected to JioSaavn & cached for 24h :)'
+                    : 'yt-dlp tripped — streaming JioSaavn backup :)',
+                )
+              } else {
+                console.error('Local yt-dlp and JioSaavn fallback both failed.')
+                get().handlePlaybackFailure(get().downloadError || 'Failed to download audio', track.tempId)
+                return
+              }
             }
             srcToPlay = localUrl
             track.resolvedUrl = srcToPlay
@@ -478,15 +546,31 @@ export const usePlayerStore = create<PlayerStore>()(
         }
 
         if (recordHistory) {
+          // Finalize the previous track's real listening time before starting a new event
+          if (activePlayEventId !== null) {
+            flushListeningProgress({
+              skipped: activeListenedSeconds < 20,
+              reset: true,
+            })
+          }
           try {
+            const ctxType = get().context?.type
+            const playContextLabel = ctxType && ctxType !== 'none' ? ctxType : 'direct'
             const resp = await startPlay({
               video_id: track.video_id,
               title: track.title,
               channel: track.channel,
               thumbnail_url: track.thumbnail_url,
               duration: track.duration,
+              context: playContextLabel,
+              tz_offset_min: -new Date().getTimezoneOffset(),
             })
-            set((s) => ({ activeTrack: s.activeTrack?.tempId === track.tempId ? { ...s.activeTrack, playId: resp.id } : s.activeTrack }))
+            if (get().activeTrack?.tempId === track.tempId) {
+              activePlayEventId = resp.play_event_id ?? null
+              activeListenedSeconds = 0
+              lastFlushedSeconds = 0
+              set((s) => ({ activeTrack: s.activeTrack?.tempId === track.tempId ? { ...s.activeTrack, playId: resp.id } : s.activeTrack }))
+            }
           } catch (err) {
             console.error("Failed to record play history", err)
           }
@@ -497,6 +581,7 @@ export const usePlayerStore = create<PlayerStore>()(
       },
 
       onTrackEnded: () => {
+        flushListeningProgress({ completed: true, reset: true })
         const { repeat } = get()
         if (repeat === 'one') {
           audio.currentTime = 0
@@ -541,12 +626,6 @@ export const usePlayerStore = create<PlayerStore>()(
         } else {
           get().preloadNextTrack()
         }
-        try {
-          const resp = await startPlay(song)
-          set((s) => ({
-             userQueue: s.userQueue.map(t => t.tempId === track.tempId ? { ...t, playId: resp.id } : t)
-          }))
-        } catch(e) {}
       },
 
       addTracksToQueue: (songs) => {
@@ -567,12 +646,6 @@ export const usePlayerStore = create<PlayerStore>()(
         } else {
           get().preloadNextTrack()
         }
-        try {
-          const resp = await startPlay(song)
-          set((s) => ({
-             userQueue: s.userQueue.map(t => t.tempId === track.tempId ? { ...t, playId: resp.id } : t)
-          }))
-        } catch(e) {}
       },
 
       jumpTo: (source, index) => {

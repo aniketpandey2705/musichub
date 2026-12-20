@@ -1,26 +1,11 @@
-import React, { useCallback, useState, useRef } from 'react'
-import {
-  View,
-  TouchableOpacity,
-  StyleSheet,
-  Modal,
-  ScrollView,
-  TouchableWithoutFeedback,
-  Platform,
-} from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable'
-import { MaterialIcons } from '@expo/vector-icons'
-import { Colors, Spacing, Radii, FontSizes, FontWeights, Shadows } from '../constants/theme'
-import { Thumbnail } from './Thumbnail'
-import { Text } from './Text'
-import { formatDuration } from '../utils/format'
+import { useState } from 'react'
+import { MoreVertical, Play, ListPlus, Heart, ListMusic, X } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { formatDuration, getHighResImageUrl } from '../utils/format'
 import { usePlayerStore } from '../stores/playerStore'
-import { useFavorites } from '../hooks/useFavorites'
-import { usePlaylists } from '../hooks/usePlaylists'
-import { useDownloadStore } from '../stores/downloadStore'
 import { useToastStore } from '../stores/toastStore'
-import type { DownloadFormat } from '../types'
+import { favoritesApi } from '../api/favorites'
+import { playlistsApi } from '../api/playlists'
 
 export interface SongRowData {
   video_id: string
@@ -28,451 +13,229 @@ export interface SongRowData {
   channel: string
   thumbnail_url: string
   duration: number
-  subtitle?: string
-  palette?: { primary: string; secondary: string } | null
 }
 
-interface Props {
+export function SongRow({
+  song,
+  isCurrent = false,
+  onPress,
+  onRemove,
+}: {
   song: SongRowData
   isCurrent?: boolean
-  showActions?: boolean
   onPress?: () => void
   onRemove?: () => void
-}
-
-export function SongRow({ song, isCurrent = false, showActions = true, onPress, onRemove }: Props) {
+}) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const swipeableRef = useRef<any>(null)
+  const [playlistPicker, setPlaylistPicker] = useState(false)
   const playTrack = usePlayerStore((s) => s.playTrack)
   const addToQueue = usePlayerStore((s) => s.addToQueue)
+  const insertNext = usePlayerStore((s) => s.insertNext)
   const pushToast = useToastStore((s) => s.pushToast)
+  const qc = useQueryClient()
 
-  const handlePlay = useCallback(() => {
-    if (onPress) { onPress(); return }
-    playTrack(song)
-  }, [onPress, song, playTrack])
+  const { data: favorites = [] } = useQuery({
+    queryKey: ['favorites'],
+    queryFn: favoritesApi.list,
+    staleTime: 30_000,
+  })
+  const { data: playlists = [] } = useQuery({
+    queryKey: ['playlists'],
+    queryFn: playlistsApi.list,
+    enabled: playlistPicker,
+    staleTime: 30_000,
+  })
 
-  // Left swipe → Add to Queue
-  const renderLeftActions = () => (
-    <View style={styles.swipeLeft}>
-      <MaterialIcons name="queue-music" size={22} color={Colors.accentInk} />
-      <Text size="xs" weight="semibold" style={{ color: Colors.accentInk }}>Queue</Text>
-    </View>
-  )
+  const isLiked = favorites.some((f) => f.video_id === song.video_id)
 
-  // Right swipe → Play Next
-  const renderRightActions = () => (
-    <View style={styles.swipeRight}>
-      <MaterialIcons name="playlist-play" size={22} color={Colors.accentInk} />
-      <Text size="xs" weight="semibold" style={{ color: Colors.accentInk }}>Next</Text>
-    </View>
-  )
-
-  const handleSwipeLeftOpen = () => {
-    addToQueue(song)
-    pushToast('success', 'Added to queue')
-    setTimeout(() => swipeableRef.current?.close(), 200)
-  }
-
-  const handleSwipeRightOpen = () => {
-    usePlayerStore.getState().insertNext(song)
-    pushToast('success', 'Playing next')
-    setTimeout(() => swipeableRef.current?.close(), 200)
+  const handleToggleLike = async () => {
+    setMenuOpen(false)
+    try {
+      if (isLiked) {
+        await favoritesApi.remove(song.video_id)
+        pushToast('info', 'Removed from Liked Songs')
+      } else {
+        await favoritesApi.add(song)
+        pushToast('success', 'Added to Liked Songs')
+      }
+      qc.invalidateQueries({ queryKey: ['favorites'] })
+    } catch {
+      pushToast('error', 'Failed to update Liked Songs')
+    }
   }
 
   return (
     <>
-      <Swipeable
-        ref={swipeableRef}
-        renderLeftActions={renderLeftActions}
-        renderRightActions={renderRightActions}
-        onSwipeableOpen={(direction: 'left' | 'right') => {
-          if (direction === 'left') handleSwipeLeftOpen()
-          if (direction === 'right') handleSwipeRightOpen()
-        }}
-        overshootLeft={false}
-        overshootRight={false}
-        friction={2.5}
-        leftThreshold={90}
-        rightThreshold={90}
+      <div
+        onClick={() => (onPress ? onPress() : playTrack(song))}
+        className={`flex items-center gap-3 px-4 py-2 rounded-xl transition-colors cursor-pointer active:bg-white/[0.08] ${
+          isCurrent ? 'bg-accent/[0.12]' : 'bg-transparent hover:bg-white/[0.04]'
+        }`}
       >
-        <TouchableOpacity
-          onPress={handlePlay}
-          onLongPress={() => setMenuOpen(true)}
-          activeOpacity={0.7}
-          style={[styles.row, isCurrent && styles.rowActive]}
-        >
-          <Thumbnail uri={song.thumbnail_url} size={56} radius={Radii.base} />
-          <View style={styles.info}>
-            <Text
-              size="md"
-              weight="semibold"
-              numberOfLines={1}
-              style={isCurrent ? { color: Colors.accent } : undefined}
-            >
-              {song.title}
-            </Text>
-            <Text variant="tertiary" size="xs" numberOfLines={1} style={styles.channel}>
-              By {song.subtitle ?? song.channel} • {formatDuration(song.duration)}
-            </Text>
-          </View>
-          {onRemove ? (
-            <TouchableOpacity
-              onPress={onRemove}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={styles.actionBtn}
-            >
-              <MaterialIcons name="close" size={18} color={Colors.textTertiary} />
-            </TouchableOpacity>
-          ) : (
-            <View style={[styles.playIconBtn, isCurrent && styles.playIconBtnActive]}>
-              <MaterialIcons
-                name={isCurrent ? 'equalizer' : 'play-arrow'}
-                size={18}
-                color={isCurrent ? Colors.accent : Colors.textPrimary}
-              />
-            </View>
+        <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-white/[0.06] flex-shrink-0 border border-white/[0.08]">
+          <img
+            src={getHighResImageUrl(song.thumbnail_url)}
+            alt={song.title}
+            loading="lazy"
+            className="w-full h-full object-cover"
+          />
+          {isCurrent && (
+            <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+              <Play className="h-4 w-4 text-accent fill-current" />
+            </div>
           )}
-        </TouchableOpacity>
-      </Swipeable>
+        </div>
 
+        <div className="flex-1 min-w-0">
+          <p className={`text-[14px] font-semibold truncate ${isCurrent ? 'text-accent' : 'text-white'}`}>
+            {song.title}
+          </p>
+          <p className="text-[12px] text-white/45 truncate mt-0.5">
+            {song.channel} · {formatDuration(song.duration)}
+          </p>
+        </div>
+
+        {onRemove ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onRemove()
+            }}
+            className="p-2 rounded-full text-white/45 hover:text-white active:bg-white/10"
+            aria-label="Remove song"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              setMenuOpen(true)
+            }}
+            className="p-2 rounded-full text-white/45 hover:text-white active:bg-white/10"
+            aria-label="Song actions"
+          >
+            <MoreVertical className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Action Bottom Sheet */}
       {menuOpen && (
-        <SongMenu song={song} onClose={() => setMenuOpen(false)} addToQueue={addToQueue} />
+        <div
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end justify-center"
+          onClick={() => setMenuOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-t-3xl bg-[#111116] border-t border-white/15 p-5 pb-8 space-y-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 pb-3 border-b border-white/10">
+              <img
+                src={getHighResImageUrl(song.thumbnail_url)}
+                alt=""
+                className="w-11 h-11 rounded-xl object-cover"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-white truncate">{song.title}</p>
+                <p className="text-xs text-white/50 truncate">{song.channel}</p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                insertNext(song)
+                pushToast('success', 'Playing next')
+                setMenuOpen(false)
+              }}
+              className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold text-white active:bg-white/10"
+            >
+              <Play className="h-4 w-4 text-accent" />
+              Play Next
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                addToQueue(song)
+                pushToast('success', 'Added to queue')
+                setMenuOpen(false)
+              }}
+              className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold text-white active:bg-white/10"
+            >
+              <ListPlus className="h-4 w-4 text-white/75" />
+              Add to Queue
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleLike}
+              className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold text-white active:bg-white/10"
+            >
+              <Heart className={`h-4 w-4 ${isLiked ? 'text-accent fill-current' : 'text-white/75'}`} />
+              {isLiked ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false)
+                setPlaylistPicker(true)
+              }}
+              className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold text-white active:bg-white/10"
+            >
+              <ListMusic className="h-4 w-4 text-white/75" />
+              Add to Playlist
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Playlist Picker */}
+      {playlistPicker && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end justify-center"
+          onClick={() => setPlaylistPicker(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-t-3xl bg-[#111116] border-t border-white/15 p-5 pb-8 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-bold text-white">Add to Playlist</p>
+              <button type="button" onClick={() => setPlaylistPicker(false)} className="text-white/50">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="max-h-64 overflow-y-auto space-y-1">
+              {playlists.length === 0 ? (
+                <p className="text-xs text-white/45 py-4">No playlists yet.</p>
+              ) : (
+                playlists.map((pl) => (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await playlistsApi.addSong(pl.id, song)
+                        qc.invalidateQueries({ queryKey: ['playlists'] })
+                        pushToast('success', `Added to ${pl.title}`)
+                        setPlaylistPicker(false)
+                      } catch {
+                        pushToast('error', 'Failed to add song')
+                      }
+                    }}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-semibold text-white active:bg-white/10"
+                  >
+                    <ListMusic className="h-4 w-4 text-accent" />
+                    <span className="truncate">{pl.title}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </>
   )
 }
-
-// ─── Context menu bottom sheet ────────────────────────────────────────────────
-
-function SongMenu({
-  song,
-  onClose,
-  addToQueue,
-}: {
-  song: SongRowData
-  onClose: () => void
-  addToQueue: (s: SongRowData) => void
-}) {
-  const { isFavorited, toggleFavorite } = useFavorites(song.video_id, song)
-  const { playlists, addSong } = usePlaylists()
-  const { startDownload } = useDownloadStore()
-  const pushToast = useToastStore((s) => s.pushToast)
-  const [showPlaylists, setShowPlaylists] = useState(false)
-  const [showDownload, setShowDownload] = useState(false)
-
-  const handleAddToQueue = () => {
-    addToQueue(song)
-    pushToast('success', 'Added to queue')
-    onClose()
-  }
-
-  const handleFavorite = async () => {
-    await toggleFavorite()
-    pushToast('success', isFavorited ? 'Removed from favorites' : 'Added to favorites')
-    onClose()
-  }
-
-  const handleAddToPlaylist = async (playlistId: string, playlistTitle: string) => {
-    await addSong(playlistId, {
-      video_id: song.video_id,
-      title: song.title,
-      channel: song.channel,
-      thumbnail_url: song.thumbnail_url,
-      duration: song.duration,
-    })
-    pushToast('success', `Added to ${playlistTitle}`)
-    onClose()
-  }
-
-  const handleDownload = async (format: DownloadFormat) => {
-    try {
-      await startDownload({
-        video_id: song.video_id,
-        title: song.title,
-        channel: song.channel,
-        thumbnail_url: song.thumbnail_url,
-        duration: song.duration,
-        format,
-      })
-      pushToast('success', `Downloading as ${format.toUpperCase()}…`)
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Download failed'
-      pushToast('error', msg)
-    }
-    onClose()
-  }
-
-  if (showPlaylists) {
-    return (
-      <GlassSheet onClose={onClose} title="Add to playlist">
-        {playlists.length === 0 ? (
-          <Text variant="tertiary" style={sheetStyles.emptyMsg}>
-            No playlists created yet.
-          </Text>
-        ) : (
-          playlists.map((pl) => (
-            <TouchableOpacity
-              key={pl.id}
-              style={sheetStyles.menuItem}
-              onPress={() => handleAddToPlaylist(pl.id, pl.title)}
-            >
-              <View style={sheetStyles.iconBadge}>
-                <MaterialIcons name="playlist-add" size={20} color={Colors.accent} />
-              </View>
-              <Text weight="semibold" size="sm" style={sheetStyles.menuLabel}>{pl.title}</Text>
-            </TouchableOpacity>
-          ))
-        )}
-      </GlassSheet>
-    )
-  }
-
-  if (showDownload) {
-    return (
-      <GlassSheet onClose={onClose} title="Select Download Format">
-        {(['mp3', 'm4a'] as DownloadFormat[]).map((fmt) => (
-          <TouchableOpacity
-            key={fmt}
-            style={sheetStyles.menuItem}
-            onPress={() => handleDownload(fmt)}
-          >
-            <View style={sheetStyles.iconBadge}>
-              <MaterialIcons name="file-download" size={20} color={Colors.accent} />
-            </View>
-            <Text weight="semibold" size="sm" style={sheetStyles.menuLabel}>{fmt.toUpperCase()}</Text>
-          </TouchableOpacity>
-        ))}
-      </GlassSheet>
-    )
-  }
-
-  return (
-    <GlassSheet onClose={onClose} title="Song Actions">
-      {/* Song Header Preview inside sheet */}
-      <View style={sheetStyles.songHeaderPreview}>
-        <Thumbnail uri={song.thumbnail_url} size={44} radius={10} />
-        <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
-          <Text weight="bold" size="sm" numberOfLines={1} style={{ color: '#FFFFFF' }}>
-            {song.title}
-          </Text>
-          <Text weight="medium" size="xs" numberOfLines={1} style={{ color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
-            {song.channel}
-          </Text>
-        </View>
-      </View>
-
-      <SheetItem
-        icon="playlist-play"
-        label="Play next"
-        onPress={() => {
-          usePlayerStore.getState().insertNext(song)
-          pushToast('success', 'Playing next')
-          onClose()
-        }}
-      />
-      <SheetItem icon="queue-music" label="Add to queue" onPress={handleAddToQueue} />
-      <SheetItem
-        icon={isFavorited ? 'favorite' : 'favorite-border'}
-        label={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
-        onPress={handleFavorite}
-        color={isFavorited ? Colors.danger : undefined}
-      />
-      <SheetItem
-        icon="playlist-add"
-        label="Add to playlist"
-        onPress={() => setShowPlaylists(true)}
-      />
-      <SheetItem icon="file-download" label="Download MP3" onPress={() => setShowDownload(true)} />
-    </GlassSheet>
-  )
-}
-
-// ─── Shared glass bottom sheet ────────────────────────────────────────────────
-
-import { BlurView } from 'expo-blur'
-
-export function GlassSheet({
-  children,
-  onClose,
-  title,
-}: {
-  children: React.ReactNode
-  onClose: () => void
-  title: string
-}) {
-  return (
-    <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={sheetStyles.centeredWrapper}>
-        <TouchableWithoutFeedback onPress={onClose}>
-          <View style={StyleSheet.absoluteFill}>
-            <BlurView
-              intensity={75}
-              tint="dark"
-              style={StyleSheet.absoluteFill}
-            />
-            <View style={sheetStyles.overlayDim} />
-          </View>
-        </TouchableWithoutFeedback>
-
-        <View style={sheetStyles.centeredCard}>
-          <View style={sheetStyles.cardHeader}>
-            <Text weight="bold" style={sheetStyles.cardTitle} numberOfLines={1}>
-              {title}
-            </Text>
-            <TouchableOpacity onPress={onClose} hitSlop={10}>
-              <MaterialIcons name="close" size={20} color="rgba(255,255,255,0.6)" />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }}>
-            {children}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
-  )
-}
-
-function SheetItem({
-  icon,
-  label,
-  onPress,
-  color,
-}: {
-  icon: keyof typeof MaterialIcons.glyphMap
-  label: string
-  onPress: () => void
-  color?: string
-}) {
-  return (
-    <TouchableOpacity style={sheetStyles.menuItem} onPress={onPress}>
-      <View style={sheetStyles.iconBadge}>
-        <MaterialIcons name={icon} size={20} color={color ?? '#FFFFFF'} />
-      </View>
-      <Text weight="semibold" size="sm" style={color ? { color } : sheetStyles.menuLabel}>
-        {label}
-      </Text>
-    </TouchableOpacity>
-  )
-}
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.base,
-    gap: Spacing.sm,
-    backgroundColor: Colors.bgBase,
-  },
-  rowActive: {
-    backgroundColor: '#101015',
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.accent,
-    paddingLeft: Spacing.base - 3,
-  },
-  info: { flex: 1, minWidth: 0, gap: Spacing.xs },
-  channel: {},
-  actionBtn: { padding: 4 },
-  playIconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  playIconBtnActive: {
-    backgroundColor: Colors.accentMuted,
-  },
-  swipeLeft: {
-    backgroundColor: Colors.accent,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    gap: Spacing.xs,
-  },
-  swipeRight: {
-    backgroundColor: Colors.accent,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    gap: Spacing.xs,
-  },
-})
-
-const sheetStyles = StyleSheet.create({
-  centeredWrapper: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.lg,
-  },
-  overlayDim: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-  },
-  centeredCard: {
-    width: '100%',
-    maxWidth: 360,
-    backgroundColor: '#12121A',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
-    padding: Spacing.base,
-    ...Shadows.float,
-    zIndex: 10,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-  },
-  cardTitle: {
-    fontSize: 15,
-    color: '#FFFFFF',
-    flex: 1,
-  },
-  songHeaderPreview: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    padding: 10,
-    borderRadius: 12,
-    marginBottom: Spacing.sm,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-  },
-  iconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  menuLabel: {
-    color: '#FFFFFF',
-    fontSize: 14,
-  },
-  emptyMsg: {
-    padding: Spacing.base,
-    textAlign: 'center',
-    color: 'rgba(255,255,255,0.5)',
-  },
-})

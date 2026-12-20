@@ -1,42 +1,16 @@
-import { apiClient } from './client'
+import { apiClient, getApiOrigin } from './client'
 
-export interface PlayRequest {
-  video_id: string
-  title: string
-  channel: string
-  thumbnail_url: string
-  duration: number
-}
-
-export function getProxyStreamUrl(video_id: string): string {
-  const base = (apiClient.defaults.baseURL || '').replace(/\/+$/, '')
-  return `${base}/player/stream/${video_id}`
+export function getProxyStreamUrl(videoId: string): string {
+  return `${getApiOrigin()}/api/v1/player/stream/${videoId}`
 }
 
 export const playerApi = {
-  startPlay: (req: PlayRequest) =>
-    apiClient.post('/player', req).then((r) => r.data),
-
-  getLyrics: (video_id: string, title?: string, artist?: string) =>
+  startPlay: (song: { video_id: string; title: string; channel: string; thumbnail_url: string; duration: number }) =>
+    apiClient.post('/player', song).then((r) => r.data),
+  getLyrics: (videoId: string, title?: string, artist?: string) =>
     apiClient
-      .get<{ lyrics: string | null; source: string | null; synced?: boolean }>(
-        `/player/lyrics/${video_id}`,
-        { params: { title, artist } }
-      )
+      .get<{ lyrics: string | null; synced?: boolean; source?: string }>(`/player/lyrics/${videoId}`, {
+        params: { ...(title ? { title } : {}), ...(artist ? { artist } : {}) },
+      })
       .then((r) => r.data),
-
-  getHighlights: (video_id: string) =>
-    apiClient
-      .get<{ timestamp: number; count: number; is_liked_by_me?: boolean }[]>(
-        `/player/${video_id}/highlights`
-      )
-      .then((r) => r.data),
-
-  markHighlight: (video_id: string, timestamp: number) =>
-    apiClient.post(`/player/${video_id}/highlights`, { timestamp }).then((r) => r.data),
-
-  removeHighlight: (video_id: string, timestamp: number) =>
-    apiClient.delete(`/player/${video_id}/highlights/${timestamp}`).then((r) => r.data),
 }
-
-

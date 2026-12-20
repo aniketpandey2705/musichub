@@ -1,26 +1,13 @@
 import { useState } from 'react'
-import { motion } from 'framer-motion'
-import {
-  Loader2,
-  X,
-  ListMusic,
-  Trash2,
-  Infinity as InfinityIcon,
-  Shuffle,
-  Repeat,
-  Repeat1,
-  ChevronUp,
-  ChevronDown,
-  History,
-  Sparkles,
-} from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { X, ChevronUp, ChevronDown } from 'lucide-react'
 import { usePlayerStore } from '@/stores/playerStore'
 import { formatDuration } from '@/utils/format'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { Track } from '@/stores/playerStore'
 import { getProxyImageUrl } from '@/utils/image'
 import { getRecommendations } from '@/api/search'
-import { getLensDisplacementMap } from './LiquidGlassButton'
+import { playUiSound } from '@/utils/soundEffects'
 
 export function PlayerQueue() {
   const {
@@ -51,7 +38,6 @@ export function PlayerQueue() {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
   const [isLoadingRadio, setIsLoadingRadio] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
-  const lensMap = getLensDisplacementMap(390, 600, 16)
 
   const unplayedContext = context.tracks.slice(context.index + 1)
   const hasItems = !!activeTrack || userQueue.length > 0 || unplayedContext.length > 0
@@ -104,131 +90,117 @@ export function PlayerQueue() {
 
   return (
     <>
-      {/* Transparent Click-Outside Backdrop (no full-screen blur) */}
-      <div
-        className="fixed inset-0 z-[60] bg-transparent"
-        onClick={toggleQueue}
-      />
+      {/* Transparent Click-Outside Backdrop */}
+      <div className="fixed inset-0 z-[60] bg-transparent" onClick={toggleQueue} />
 
-      {/* Floating Liquid Glass Queue Drawer */}
+      {/* Clean Minimal Queue Drawer */}
       <motion.aside
-        initial={{ opacity: 0, filter: 'blur(16px)', x: 24, scale: 0.98 }}
-        animate={{ opacity: 1, filter: 'blur(0px)', x: 0, scale: 1 }}
-        exit={{ opacity: 0, filter: 'blur(16px)', x: 24, scale: 0.98 }}
-        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-        className={`fixed z-[61] right-0 md:right-4 top-0 md:top-10 flex flex-col overflow-hidden md:rounded-2xl ${
+        initial={{ opacity: 0, x: 24, scale: 0.985 }}
+        animate={{ opacity: 1, x: 0, scale: 1 }}
+        exit={{ opacity: 0, x: 24, scale: 0.985 }}
+        transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+        className={`fixed z-[61] right-0 md:right-4 top-0 md:top-10 flex flex-col overflow-hidden md:rounded-2xl bg-[#0B0B0E]/92 backdrop-blur-2xl border border-white/[0.08] shadow-[0_24px_80px_rgba(0,0,0,0.75)] ${
           isFullPlayerOpen ? 'bottom-0 md:bottom-4' : 'bottom-0 md:bottom-[86px]'
         }`}
-        style={{
-          width: '100%',
-          maxWidth: '390px',
-          backdropFilter: 'blur(22px) saturate(200%) brightness(1.12)',
-          WebkitBackdropFilter: 'blur(22px) saturate(200%) brightness(1.12)',
-          background: 'linear-gradient(135deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.03) 55%, rgba(255,255,255,0.08) 100%)',
-          border: '1px solid rgba(255,255,255,0.22)',
-          boxShadow: '0 24px 80px rgba(0,0,0,0.55), inset 0 1.5px 1px rgba(255,255,255,0.36)',
-        }}
+        style={{ width: '100%', maxWidth: '380px' }}
         aria-label="Playback queue"
       >
         {/* Top Header */}
-        <div className="flex-none px-5 pt-5 pb-3.5 border-b border-white/[0.08]">
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="block text-[10px] font-extrabold uppercase tracking-[0.18em] text-accent">
-                QUEUE
+        <div className="flex-none px-5 pt-5 pb-4 border-b border-white/[0.07]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-bold text-white tracking-tight">Up Next</h2>
+              <span className="rounded-md bg-white/[0.07] px-2 py-0.5 text-[11px] font-semibold text-white/55 tabular-nums">
+                {totalUpcoming}
               </span>
-              <div className="flex items-center gap-2 mt-0.5">
-                <h2 className="text-lg font-extrabold text-white tracking-tight">Up Next</h2>
-                <span className="rounded-md bg-white/[0.08] px-2 py-0.5 text-[11px] font-bold text-white/65 tabular-nums">
-                  {totalUpcoming}
-                </span>
-              </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               {activeTrack && (
-                <button
+                <motion.button
+                  whileTap={{ scale: 0.95 }}
                   onClick={handleAddSimilar}
                   disabled={isLoadingRadio}
-                  className="flex items-center gap-1.5 h-8 px-3 rounded-lg bg-transparent hover:bg-white/[0.08] text-xs font-semibold text-white/75 hover:text-white transition-all btn-press disabled:opacity-50"
+                  className="h-7 px-2.5 rounded-lg text-xs font-medium text-white/65 hover:text-white hover:bg-white/[0.07] transition-colors disabled:opacity-45"
                   title="Add 10 similar tracks"
                 >
-                  {isLoadingRadio ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
-                  ) : (
-                    <Sparkles className="h-3.5 w-3.5 text-accent" />
-                  )}
-                  Similar
-                </button>
+                  {isLoadingRadio ? 'Adding...' : 'Add Similar'}
+                </motion.button>
               )}
 
               {hasItems && (
-                <button
+                <motion.button
+                  whileTap={{ scale: 0.95 }}
                   onClick={() => setIsConfirmOpen(true)}
-                  className="flex items-center justify-center h-8 w-8 rounded-lg bg-transparent hover:bg-danger/15 text-white/50 hover:text-danger transition-all btn-press"
+                  className="h-7 px-2.5 rounded-lg text-xs font-medium text-white/45 hover:text-red-400 hover:bg-red-500/10 transition-colors"
                   aria-label="Clear queue"
                   title="Clear queue"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                  Clear
+                </motion.button>
               )}
 
-              <button
-                onClick={toggleQueue}
-                className="flex items-center justify-center h-8 w-8 rounded-lg bg-transparent hover:bg-white/[0.08] text-white/60 hover:text-white transition-all btn-press"
+              <motion.button
+                whileTap={{ scale: 0.92 }}
+                onClick={() => {
+                  playUiSound('close')
+                  toggleQueue()
+                }}
+                className="flex items-center justify-center h-7 w-7 rounded-lg text-white/55 hover:text-white hover:bg-white/[0.08] transition-colors"
                 aria-label="Close queue"
               >
                 <X className="h-4 w-4" />
-              </button>
+              </motion.button>
             </div>
           </div>
 
-          {/* Playback Mode Strip */}
-          <div className="grid grid-cols-3 gap-1.5 mt-3.5">
-            <button
-              onClick={toggleShuffle}
-              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-bold transition-all btn-press ${
+          {/* Minimal Segmented Playback Controls */}
+          <div className="grid grid-cols-3 gap-1 p-1 mt-3.5 rounded-xl bg-white/[0.04] border border-white/[0.07]">
+            <motion.button
+              whileTap={{ scale: 0.96 }}
+              onClick={() => {
+                playUiSound(shuffle ? 'toggleOff' : 'toggleOn')
+                toggleShuffle()
+              }}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
                 shuffle
-                  ? 'bg-accent text-accent-ink shadow-sm'
-                  : 'bg-transparent text-white/55 hover:text-white hover:bg-white/[0.08]'
+                  ? 'bg-white text-accent shadow-sm'
+                  : 'text-white/55 hover:text-white'
               }`}
             >
-              <Shuffle className="h-3 w-3" />
               Shuffle
-            </button>
+            </motion.button>
 
-            <button
-              onClick={cycleRepeat}
-              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-bold transition-all btn-press ${
+            <motion.button
+              whileTap={{ scale: 0.96 }}
+              onClick={() => {
+                playUiSound(repeat === 'all' ? 'toggleOff' : 'toggleOn')
+                cycleRepeat()
+              }}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
                 repeat !== 'none'
-                  ? 'bg-accent text-accent-ink shadow-sm'
-                  : 'bg-transparent text-white/55 hover:text-white hover:bg-white/[0.08]'
+                  ? 'bg-white text-accent shadow-sm'
+                  : 'text-white/55 hover:text-white'
               }`}
             >
-              {repeat === 'one' ? (
-                <Repeat1 className="h-3 w-3" />
-              ) : (
-                <Repeat className="h-3 w-3" />
-              )}
-              {repeat === 'none' ? 'Repeat' : repeat === 'all' ? 'All' : 'One'}
-            </button>
+              {repeat === 'none' ? 'Repeat' : repeat === 'all' ? 'Repeat All' : 'Repeat One'}
+            </motion.button>
 
-            <button
-              onClick={toggleAutoplay}
-              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-bold transition-all btn-press ${
+            <motion.button
+              whileTap={{ scale: 0.96 }}
+              onClick={() => {
+                playUiSound(autoplay ? 'toggleOff' : 'toggleOn')
+                toggleAutoplay()
+              }}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
                 autoplay
-                  ? 'bg-accent text-accent-ink shadow-sm'
-                  : 'bg-transparent text-white/55 hover:text-white hover:bg-white/[0.08]'
+                  ? 'bg-white text-accent shadow-sm'
+                  : 'text-white/55 hover:text-white'
               }`}
               title="Autoplay similar songs when queue ends"
             >
-              {isLoadingAutoplay ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                <InfinityIcon className="h-3.5 w-3.5" />
-              )}
-              Autoplay
-            </button>
+              {isLoadingAutoplay ? 'Loading...' : 'Autoplay'}
+            </motion.button>
           </div>
         </div>
 
@@ -245,29 +217,26 @@ export function PlayerQueue() {
         />
 
         {/* Scrollable Queue Body */}
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5 no-scrollbar">
+        <div className="flex-1 overflow-y-auto px-3.5 py-4 space-y-5 no-scrollbar">
           {!hasItems ? (
             <div className="flex flex-col items-center justify-center h-full text-center px-6 py-12">
-              <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center mb-3">
-                <ListMusic className="h-5 w-5 text-white/35" />
-              </div>
-              <p className="text-sm font-bold text-white/80">Your queue is empty</p>
+              <p className="text-sm font-semibold text-white/80">Nothing in queue</p>
               <p className="text-xs text-white/40 mt-1">
-                Play a track or add songs to build your queue
+                Play a track or add similar songs to start listening.
               </p>
             </div>
           ) : (
             <>
               {/* Now Playing Card */}
               {activeTrack && (
-                <div className="px-1">
-                  <div className="flex items-center justify-between px-1 mb-2">
-                    <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40">
+                <div>
+                  <div className="px-1.5 mb-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
                       Now Playing
                     </span>
                   </div>
-                  <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.05] border border-white/[0.08]">
-                    <div className="relative h-12 w-12 flex-shrink-0 rounded-lg overflow-hidden bg-black border border-white/10">
+                  <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.04] border border-white/[0.07]">
+                    <div className="relative h-11 w-11 flex-shrink-0 rounded-lg overflow-hidden bg-black border border-white/10">
                       <img
                         src={getProxyImageUrl(activeTrack.thumbnail_url)}
                         alt=""
@@ -275,46 +244,62 @@ export function PlayerQueue() {
                       />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-white truncate">{activeTrack.title}</p>
-                      <p className="text-xs text-white/55 truncate mt-0.5">
+                      <p className="text-sm font-semibold text-white truncate">{activeTrack.title}</p>
+                      <p className="text-xs text-white/50 truncate mt-0.5">
                         {activeTrack.channel}
                       </p>
                     </div>
-                    <span className="text-[11px] font-semibold text-accent tabular-nums pr-1">
+                    <span className="text-[11px] font-medium text-white/45 tabular-nums pr-1">
                       {formatDuration(activeTrack.duration)}
                     </span>
                   </div>
                 </div>
               )}
 
+              {/* Empty Upcoming Hint */}
+              {totalUpcoming === 0 && activeTrack && (
+                <div className="px-2 py-6 text-center space-y-2.5">
+                  <p className="text-xs text-white/40">No upcoming tracks queued</p>
+                  <button
+                    onClick={handleAddSimilar}
+                    disabled={isLoadingRadio}
+                    className="px-3.5 py-1.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-white/80 hover:text-white transition-colors disabled:opacity-45"
+                  >
+                    {isLoadingRadio ? 'Finding tracks...' : 'Add Similar Tracks'}
+                  </button>
+                </div>
+              )}
+
               {/* User Queue */}
               {userQueue.length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between px-2">
-                    <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40">
+                  <div className="flex items-center justify-between px-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
                       Next in Queue
                     </span>
                     <button
                       onClick={() => clearUserQueue()}
-                      className="text-[10px] font-bold text-white/40 hover:text-accent uppercase tracking-wider transition-colors"
+                      className="text-[10px] font-semibold text-white/40 hover:text-white uppercase tracking-wider transition-colors"
                     >
                       Clear
                     </button>
                   </div>
                   <div className="space-y-0.5">
-                    {userQueue.map((track, i) => (
-                      <QueueItem
-                        key={track.tempId}
-                        track={track}
-                        index={i}
-                        canMoveUp={i > 0}
-                        canMoveDown={i < userQueue.length - 1}
-                        onMoveUp={() => moveUserQueueItem(i, i - 1)}
-                        onMoveDown={() => moveUserQueueItem(i, i + 1)}
-                        onRemove={() => removeUserQueueItem(i)}
-                        onClick={() => jumpTo('userQueue', i)}
-                      />
-                    ))}
+                    <AnimatePresence initial={false}>
+                      {userQueue.map((track, i) => (
+                        <QueueItem
+                          key={track.tempId}
+                          track={track}
+                          index={i}
+                          canMoveUp={i > 0}
+                          canMoveDown={i < userQueue.length - 1}
+                          onMoveUp={() => moveUserQueueItem(i, i - 1)}
+                          onMoveDown={() => moveUserQueueItem(i, i + 1)}
+                          onRemove={() => removeUserQueueItem(i)}
+                          onClick={() => jumpTo('userQueue', i)}
+                        />
+                      ))}
+                    </AnimatePresence>
                   </div>
                 </div>
               )}
@@ -322,25 +307,27 @@ export function PlayerQueue() {
               {/* Context Queue */}
               {context.type !== 'none' && unplayedContext.length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="px-2">
-                    <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40">
+                  <div className="px-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
                       Next from {getContextLabel()}
                     </span>
                   </div>
                   <div className="space-y-0.5">
-                    {unplayedContext.map((track, i) => (
-                      <QueueItem
-                        key={track.tempId}
-                        track={track}
-                        index={i + userQueue.length}
-                        canMoveUp={i > 0}
-                        canMoveDown={i < unplayedContext.length - 1}
-                        onMoveUp={() => moveContextTrack(i, i - 1)}
-                        onMoveDown={() => moveContextTrack(i, i + 1)}
-                        onRemove={() => removeContextTrack(track.tempId)}
-                        onClick={() => jumpTo('context', i)}
-                      />
-                    ))}
+                    <AnimatePresence initial={false}>
+                      {unplayedContext.map((track, i) => (
+                        <QueueItem
+                          key={track.tempId}
+                          track={track}
+                          index={i + userQueue.length}
+                          canMoveUp={i > 0}
+                          canMoveDown={i < unplayedContext.length - 1}
+                          onMoveUp={() => moveContextTrack(i, i - 1)}
+                          onMoveDown={() => moveContextTrack(i, i + 1)}
+                          onRemove={() => removeContextTrack(track.tempId)}
+                          onClick={() => jumpTo('context', i)}
+                        />
+                      ))}
+                    </AnimatePresence>
                   </div>
                 </div>
               )}
@@ -352,32 +339,37 @@ export function PlayerQueue() {
             <div className="pt-3 border-t border-white/[0.07]">
               <button
                 onClick={() => setShowHistory((v) => !v)}
-                className="flex items-center justify-between w-full px-2 py-1 text-[10px] font-extrabold text-white/40 hover:text-white/75 uppercase tracking-[0.16em] transition-colors"
+                className="flex items-center justify-between w-full px-1.5 py-1 text-[10px] font-semibold text-white/45 hover:text-white/80 uppercase tracking-[0.14em] transition-colors"
               >
-                <span className="flex items-center gap-1.5">
-                  <History className="h-3 w-3" />
-                  Played Earlier ({history.length})
-                </span>
+                <span>Played Earlier ({history.length})</span>
                 <span>{showHistory ? 'Hide' : 'Show'}</span>
               </button>
-              {showHistory && (
-                <div className="space-y-0.5 mt-1.5">
-                  {[...history]
-                    .reverse()
-                    .slice(0, 15)
-                    .map((track, revIdx) => {
-                      const originalIdx = history.length - 1 - revIdx
-                      return (
-                        <QueueItem
-                          key={`hist-${track.tempId}-${originalIdx}`}
-                          track={track}
-                          index={revIdx}
-                          onClick={() => playFromHistory(originalIdx)}
-                        />
-                      )
-                    })}
-                </div>
-              )}
+              <AnimatePresence initial={false}>
+                {showHistory && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                    className="space-y-0.5 mt-1.5 overflow-hidden"
+                  >
+                    {[...history]
+                      .reverse()
+                      .slice(0, 15)
+                      .map((track, revIdx) => {
+                        const originalIdx = history.length - 1 - revIdx
+                        return (
+                          <QueueItem
+                            key={`hist-${track.tempId}-${originalIdx}`}
+                            track={track}
+                            index={revIdx}
+                            onClick={() => playFromHistory(originalIdx)}
+                          />
+                        )
+                      })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
         </div>
@@ -406,11 +398,16 @@ function QueueItem({
   onClick?: () => void
 }) {
   return (
-    <div
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, x: 16 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
       onClick={onClick}
-      className="group flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-white/[0.06] transition-colors cursor-pointer"
+      className="group flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-white/[0.05] transition-colors cursor-pointer"
     >
-      <span className="w-5 text-center text-[11px] font-bold text-white/30 group-hover:text-white/60 tabular-nums">
+      <span className="w-5 text-center text-[11px] font-medium text-white/30 group-hover:text-white/60 tabular-nums">
         {index + 1}
       </span>
 
@@ -432,10 +429,10 @@ function QueueItem({
       </div>
 
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-white truncate leading-tight">
+        <p className="text-sm font-medium text-white truncate leading-tight">
           {track.title}
         </p>
-        <p className="text-xs text-white/50 truncate mt-0.5">{track.channel}</p>
+        <p className="text-xs text-white/45 truncate mt-0.5">{track.channel}</p>
       </div>
 
       <div className="flex items-center gap-1 flex-shrink-0">
@@ -445,7 +442,7 @@ function QueueItem({
 
         {(onRemove || onMoveUp || onMoveDown) && (
           <div
-            className="flex sm:hidden sm:group-hover:flex items-center gap-1"
+            className="flex sm:hidden sm:group-hover:flex items-center gap-0.5"
             onClick={(e) => e.stopPropagation()}
           >
             {canMoveUp && onMoveUp && (
@@ -456,7 +453,7 @@ function QueueItem({
                 }}
                 aria-label={`Move ${track.title} up`}
                 title="Move up"
-                className="flex h-7 w-7 items-center justify-center rounded-lg bg-transparent hover:bg-white/15 text-white/65 hover:text-white transition-colors"
+                className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors"
               >
                 <ChevronUp className="h-3.5 w-3.5" />
               </button>
@@ -469,7 +466,7 @@ function QueueItem({
                 }}
                 aria-label={`Move ${track.title} down`}
                 title="Move down"
-                className="flex h-7 w-7 items-center justify-center rounded-lg bg-transparent hover:bg-white/15 text-white/65 hover:text-white transition-colors"
+                className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors"
               >
                 <ChevronDown className="h-3.5 w-3.5" />
               </button>
@@ -482,7 +479,7 @@ function QueueItem({
                 }}
                 aria-label={`Remove ${track.title} from queue`}
                 title="Remove from queue"
-                className="flex h-7 w-7 items-center justify-center rounded-lg bg-transparent hover:bg-danger/20 text-white/55 hover:text-danger transition-colors"
+                className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-red-500/15 text-white/50 hover:text-red-400 transition-colors"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -490,6 +487,6 @@ function QueueItem({
           </div>
         )}
       </div>
-    </div>
+    </motion.div>
   )
 }

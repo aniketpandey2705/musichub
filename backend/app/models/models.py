@@ -49,13 +49,17 @@ class UserTrackInteraction(Base):
 
 
 class PlayEvent(Base):
-    """Event log of all plays."""
+    """Event log of all plays with real listening metrics."""
     __tablename__ = "play_events"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("auth.users.id", ondelete="CASCADE"), index=True)
     track_id: Mapped[str] = mapped_column(ForeignKey("tracks.id", ondelete="CASCADE"), index=True)
-    context: Mapped[str | None] = mapped_column(String, nullable=True) # e.g., playlist_id or 'search'
+    context: Mapped[str | None] = mapped_column(String, nullable=True) # e.g., playlist, queue, search, app
+    listened_seconds: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    completed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    skipped: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    tz_offset_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
     played_at: Mapped[datetime.datetime] = mapped_column(
         DateTime, server_default=func.now()
     )

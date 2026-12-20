@@ -609,14 +609,16 @@ export function Search() {
               </div>
             ) : albumDetail ? (
               <div className="space-y-6">
-                <div className="relative overflow-hidden flex flex-col sm:flex-row sm:items-center gap-6 p-6 rounded-2xl bg-white/[0.03] border border-white/[0.08]">
+                <div className="relative z-20 flex flex-col sm:flex-row sm:items-center gap-6 p-6 rounded-2xl bg-white/[0.03] border border-white/[0.08]">
                   {albumDetail.thumbnail_url && (
-                    <img
-                      src={albumDetail.thumbnail_url}
-                      alt=""
-                      aria-hidden="true"
-                      className="absolute inset-0 w-full h-full object-cover opacity-20 blur-3xl scale-125 pointer-events-none"
-                    />
+                    <div className="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none">
+                      <img
+                        src={albumDetail.thumbnail_url}
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute inset-0 w-full h-full object-cover opacity-20 blur-3xl scale-125"
+                      />
+                    </div>
                   )}
                   <div className="relative z-10 flex flex-col sm:flex-row sm:items-center gap-6 w-full">
                     {albumDetail.thumbnail_url ? (
@@ -631,15 +633,15 @@ export function Search() {
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#FF2D55]/15 border border-[#FF2D55]/30 text-[10px] font-black uppercase tracking-widest text-[#FF2D55]">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
                         {albumDetail.type}
-                      </span>
-                      <h2 className="text-2xl sm:text-3xl font-black text-white truncate mt-2">
+                        {albumDetail.year ? ` · ${albumDetail.year}` : ''}
+                      </p>
+                      <h2 className="text-2xl sm:text-3xl font-black text-white truncate mt-1.5">
                         {albumDetail.title}
                       </h2>
                       <p className="text-sm font-semibold text-white/60 mt-1">
                         {albumDetail.artist}
-                        {albumDetail.year ? ` · ${albumDetail.year}` : ''}
                         {albumDetail.track_count ? ` · ${albumDetail.track_count} tracks` : ''}
                       </p>
                       {albumDetail.tracks.length > 0 && (

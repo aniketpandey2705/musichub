@@ -2,10 +2,15 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('electronAPI', {
   getStreamUrl: (videoId: string) => ipcRenderer.invoke('getStreamUrl', videoId),
+  cacheExternalAudio: (videoId: string, url: string) => ipcRenderer.invoke('cacheExternalAudio', { videoId, url }),
+  searchYouTubeVideos: (query: string, limit?: number) => ipcRenderer.invoke('searchYouTubeVideos', { query, limit }),
+  getBackgroundVideoUrl: (videoId: string) => ipcRenderer.invoke('getBackgroundVideoUrl', videoId),
   downloadAudio: (videoId: string, title: string) => ipcRenderer.invoke('downloadAudio', { videoId, title }),
   cacheImage: (videoId: string, url: string) => ipcRenderer.invoke('cacheImage', { videoId, url }),
   getCachedImage: (videoId: string) => ipcRenderer.invoke('getCachedImage', videoId),
   getStreamCacheStats: () => ipcRenderer.invoke('getStreamCacheStats'),
+  listCachedSongs: () => ipcRenderer.invoke('listCachedSongs'),
+  removeCachedSong: (videoId: string) => ipcRenderer.invoke('removeCachedSong', videoId),
   clearStreamCache: () => ipcRenderer.invoke('clearStreamCache'),
   clearAllLocalData: () => ipcRenderer.invoke('clearAllLocalData'),
   saveImageFile: (dataUrl: string, defaultName: string) => ipcRenderer.invoke('saveImageFile', { dataUrl, defaultName }),

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { 
-  Check, Copy, Sparkles, ShieldCheck, RefreshCw, Palette, Sliders, HardDrive, AlertTriangle, 
+  Check, Copy, ShieldCheck, RefreshCw, Palette, Sliders, HardDrive, AlertTriangle, 
   LogOut, Mail, Play, Pause, Search, X
 } from 'lucide-react'
 import { clearDownloadHistory, getTopListening, getTopArtists } from '@/api/history'
@@ -10,7 +10,7 @@ import { authApi, type ProfileSong } from '@/api/auth'
 import { favoritesApi } from '@/api/favorites'
 import { getPlaylists } from '@/api/playlists'
 import { searchYouTube } from '@/api/search'
-import { getAudioCacheStats, clearAudioCache } from '@/utils/audioCache'
+import { getAudioCacheStats, clearAudioCache, deleteCachedAudio } from '@/utils/audioCache'
 import { getProxyImageUrl } from '@/utils/image'
 import { useSongColor } from '@/utils/useSongColor'
 import type { DownloadFormat } from '@/types'
@@ -20,10 +20,10 @@ import { usePlayerStore } from '@/stores/playerStore'
 import { useToastStore } from '@/stores/toastStore'
 import { getQuotaStatus } from '@/api/system'
 import { useThemeStore } from '@/stores/themeStore'
-import { YouTubeIframeTester } from '@/components/YouTubeIframeTester'
 import { ShareProfileCardModal } from '@/components/ShareProfileCardModal'
+import { getSoundEffectsEnabled, setSoundEffectsEnabled, playUiSound } from '@/utils/soundEffects'
 
-const APP_VERSION = '0.1.2'
+const APP_VERSION = '0.1.3'
 
 export function Settings() {
   const qc = useQueryClient()
@@ -32,6 +32,7 @@ export function Settings() {
   const pushToast = useToastStore((s) => s.pushToast)
   const { theme, setTheme } = useThemeStore()
   const isLight = theme === 'light'
+  const [uiSoundsEnabled, setUiSoundsEnabled] = useState(() => getSoundEffectsEnabled())
 
   // Profile editable fields
   const [name, setName] = useState(user?.name || '')
@@ -46,7 +47,6 @@ export function Settings() {
   const [isSearchingSongs, setIsSearchingSongs] = useState(false)
   const [isCopied, setIsCopied] = useState(false)
   const [isSavingProfile, setIsSavingProfile] = useState(false)
-  const [isIframeLabOpen, setIsIframeLabOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const activeTrack = usePlayerStore((s) => s.activeTrack)
@@ -256,10 +256,33 @@ export function Settings() {
 
   const isConnected = hasElectronYtdlp && streamStatus !== 'error'
   const [cacheStats, setCacheStats] = useState({ count: 0, audioCount: 0, imageCount: 0, sizeBytes: 0 })
+  const [cachedSongs, setCachedSongs] = useState<Array<{ fileName: string; videoId: string; sizeBytes: number; updatedAt: number }>>([])
+  const [showCachedSongs, setShowCachedSongs] = useState(false)
+  const [removingCacheId, setRemovingCacheId] = useState<string | null>(null)
   const [isClearingCache, setIsClearingCache] = useState(false)
 
   const refreshCacheStats = () => {
     getAudioCacheStats().then(setCacheStats).catch(console.error)
+    if (window.electronAPI?.listCachedSongs) {
+      window.electronAPI.listCachedSongs().then(setCachedSongs).catch(console.error)
+    }
+  }
+
+  const handleRemoveCachedSong = async (videoId: string) => {
+    setRemovingCacheId(videoId)
+    try {
+      await deleteCachedAudio(videoId)
+      if (window.electronAPI?.removeCachedSong) {
+        await window.electronAPI.removeCachedSong(videoId)
+      }
+      setCachedSongs((prev) => prev.filter((item) => item.videoId !== videoId))
+      pushToast('success', 'Removed song from cache.')
+      refreshCacheStats()
+    } catch {
+      pushToast('error', 'Failed to remove song from cache.')
+    } finally {
+      setRemovingCacheId(null)
+    }
   }
 
   useEffect(() => {
@@ -916,6 +939,83 @@ export function Settings() {
             </button>
           </SettingRow>
 
+          {hasElectronYtdlp && (
+            <div className={`border-t ${isLight ? 'border-neutral-200/70' : 'border-white/[0.06]'}`}>
+              <SettingRow
+                title="Manage Cached Songs"
+                description={`${cachedSongs.length} cached ${cachedSongs.length === 1 ? 'song' : 'songs'} on disk — remove individual tracks if a song glitches`}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    playUiSound('tap')
+                    const next = !showCachedSongs
+                    setShowCachedSongs(next)
+                    if (next) refreshCacheStats()
+                  }}
+                  className={`flex h-8 items-center rounded-[8px] px-4 text-xs font-bold transition-all btn-press ${
+                    isLight
+                      ? 'bg-neutral-100 hover:bg-neutral-200 text-neutral-800'
+                      : 'bg-white/10 hover:bg-white/20 text-[#ffffff]'
+                  }`}
+                >
+                  {showCachedSongs ? 'Hide' : 'Manage'}
+                </button>
+              </SettingRow>
+
+              {showCachedSongs && (
+                <div className="px-5 pb-4">
+                  {cachedSongs.length === 0 ? (
+                    <p className={`text-xs py-3 ${isLight ? 'text-neutral-500' : 'text-white/40'}`}>
+                      No songs currently cached.
+                    </p>
+                  ) : (
+                    <div
+                      className={`max-h-60 overflow-y-auto rounded-xl border divide-y ${
+                        isLight
+                          ? 'bg-neutral-50 border-neutral-200 divide-neutral-200/70'
+                          : 'bg-black/40 border-white/[0.07] divide-white/[0.06]'
+                      }`}
+                    >
+                      {cachedSongs.map((item) => {
+                        const meta =
+                          topTracks.find((t) => t.video_id === item.videoId)
+                        const sizeMb = (item.sizeBytes / (1024 * 1024)).toFixed(2)
+                        return (
+                          <div
+                            key={item.videoId}
+                            className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className={`text-xs font-semibold truncate ${isLight ? 'text-neutral-900' : 'text-white'}`}>
+                                {meta?.title || item.videoId}
+                              </p>
+                              <p className={`text-[11px] truncate ${isLight ? 'text-neutral-500' : 'text-white/45'}`}>
+                                {meta?.channel ? `${meta.channel} · ` : ''}{sizeMb} MB
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={removingCacheId === item.videoId}
+                              onClick={() => handleRemoveCachedSong(item.videoId)}
+                              className={`shrink-0 px-2.5 py-1 rounded-[7px] text-[11px] font-bold transition-colors disabled:opacity-45 ${
+                                isLight
+                                  ? 'bg-red-50 text-red-600 hover:bg-red-100'
+                                  : 'bg-red-500/15 text-red-400 hover:bg-red-500/25'
+                              }`}
+                            >
+                              {removingCacheId === item.videoId ? 'Removing...' : 'Remove'}
+                            </button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           <SettingRow 
             title="Permanent Downloads" 
             description="Songs you save for offline playback in your Library are permanently kept on your PC"
@@ -1049,32 +1149,29 @@ export function Settings() {
               {useThemeStore((s) => s.lowRamMode) ? 'On' : 'Off'}
             </button>
           </SettingRow>
-        </Section>
 
-        {/* ── Experimental Labs / IFrame Player ─────────────────── */}
-        <Section title="Experimental Labs" icon={<Sparkles className="w-4 h-4 text-accent" />}>
           <SettingRow
-            title="YouTube IFrame Player Lab"
-            description="Test client-side edge streaming via hidden 1px IFrame"
+            title="UI Sound Effects"
+            description="Subtle tactile audio feedback on buttons, toggles, and player actions"
           >
             <button
-              onClick={() => setIsIframeLabOpen(!isIframeLabOpen)}
+              onClick={() => {
+                const next = !uiSoundsEnabled
+                setSoundEffectsEnabled(next)
+                setUiSoundsEnabled(next)
+                if (next) playUiSound('toggleOn')
+              }}
               className={`flex h-8 items-center rounded-[8px] px-4 text-xs font-bold transition-all btn-press ${
-                isIframeLabOpen
-                  ? 'bg-red-500/20 text-red-400 border border-red-500/30'
+                uiSoundsEnabled
+                  ? 'bg-accent text-white shadow-sm'
                   : isLight
                   ? 'bg-neutral-100 hover:bg-neutral-200 text-neutral-800'
-                  : 'bg-white/10 hover:bg-white/20 text-[#ffffff]'
+                  : 'bg-white/5 hover:bg-white/10 text-white/70 border border-white/10'
               }`}
             >
-              {isIframeLabOpen ? 'Close Lab' : 'Open Lab'}
+              {uiSoundsEnabled ? 'On' : 'Off'}
             </button>
           </SettingRow>
-          {isIframeLabOpen && (
-            <div className="p-4 bg-black/40 border-t border-white/5">
-              <YouTubeIframeTester />
-            </div>
-          )}
         </Section>
 
         {/* ── Danger Zone ────────────────────────────────────────── */}

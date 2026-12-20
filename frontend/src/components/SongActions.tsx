@@ -12,6 +12,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getPlaylists, addSongToPlaylist, createPlaylist, removeSongFromPlaylist } from '@/api/playlists'
 import { favoritesApi } from '@/api/favorites'
 import { useThemeStore } from '@/stores/themeStore'
+import { playUiSound } from '@/utils/soundEffects'
 import { LiquidGlassSurface } from './LiquidGlassButton'
 interface SongActionsProps {
   track: any
@@ -105,6 +106,7 @@ export function SongActions({
   const liked = isFavorite
 
   const handleToggleFavorite = () => {
+    playUiSound(liked ? 'unlike' : 'like')
     toggleFavoriteMut.mutate(track)
     pushToast(liked ? 'info' : 'success', liked ? 'Removed from favorites' : 'Added to favorites')
   }

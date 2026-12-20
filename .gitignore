@@ -48,9 +48,10 @@ Thumbs.db
 *.log
 logs/
 
-# ── Mobile (Expo) ─────────────────────────────────────────────────────────────
+# ── Mobile (Expo / PWA) ───────────────────────────────────────────────────────
 mobile/.expo/
 mobile/.env
+mobile/.stream_cache/
 # node_modules is already covered by **/node_modules/ above
 backend/cache/
 

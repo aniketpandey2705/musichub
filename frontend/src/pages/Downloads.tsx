@@ -4,10 +4,8 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
-  Download,
   FolderOpen,
   Loader2,
-  RefreshCw,
   Trash2,
   X,
 } from 'lucide-react'

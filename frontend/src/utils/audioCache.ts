@@ -53,6 +53,21 @@ export async function purgeExpiredAudioCache(): Promise<void> {
   }
 }
 
+export async function deleteCachedAudio(videoId: string): Promise<void> {
+  try {
+    const db = await openDB()
+    return new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite')
+      const store = tx.objectStore(STORE_NAME)
+      const req = store.delete(videoId)
+      req.onsuccess = () => resolve()
+      req.onerror = () => reject(req.error)
+    })
+  } catch (err) {
+    console.error('Failed to delete cached audio', err)
+  }
+}
+
 export async function getCachedAudio(videoId: string): Promise<Blob | null> {
   try {
     const db = await openDB()

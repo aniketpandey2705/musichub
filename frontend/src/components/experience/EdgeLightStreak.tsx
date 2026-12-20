@@ -140,26 +140,24 @@ export const EdgeLightStreak = memo(function EdgeLightStreak({
         reverseUntil = now + 1600
       }
 
-      const speed = 22 + smoothMid * 28 + smoothBass * 22
+      const speed = 58 + smoothMid * 55 + smoothBass * 42
       const targetVel = targetDir * speed
-      currentVel += (targetVel - currentVel) * 0.07
+      currentVel += (targetVel - currentVel) * 0.08
       angle = (angle + currentVel * dt) % 360
-      waveTime += dt * (0.9 + smoothMid * 1.1 + smoothBass * 0.8)
+      waveTime += dt * (1.2 + smoothMid * 1.3 + smoothBass * 0.9)
 
       ctx.clearRect(0, 0, width, height)
 
       const { primaryColor: p, secondaryColor: s } = colorRef.current
       const rad = (angle * Math.PI) / 180
       const grad = ctx.createConicGradient(rad, width * 0.5, height * 0.5)
+      // Comet-style edge streak: dark gap -> fading tail -> bright head -> clean cutoff
       grad.addColorStop(0.0, 'rgba(0,0,0,0)')
-      grad.addColorStop(0.5, hexToRgba(p, 0))
-      grad.addColorStop(0.58, hexToRgba(p, 0.14))
-      grad.addColorStop(0.68, hexToRgba(p, 0.38))
-      grad.addColorStop(0.79, hexToRgba(s, 0.72))
-      grad.addColorStop(0.89, s)
-      grad.addColorStop(0.955, p)
-      grad.addColorStop(0.978, '#FFFFFF')
-      grad.addColorStop(0.992, p)
+      grad.addColorStop(0.56, 'rgba(0,0,0,0)')
+      grad.addColorStop(0.72, hexToRgba(p, 0.32))
+      grad.addColorStop(0.84, hexToRgba(s, 0.82))
+      grad.addColorStop(0.94, '#FFFFFF')
+      grad.addColorStop(0.985, hexToRgba(s, 0.9))
       grad.addColorStop(1.0, 'rgba(0,0,0,0)')
 
       // Pass 1: Diffused inner-edge gradient glow
@@ -195,19 +193,15 @@ export const EdgeLightStreak = memo(function EdgeLightStreak({
 
   if (!active) return null
 
-  // Experience Mode: original non-reactive steady beam
+  // Experience Mode: rotating comet-arc perimeter beam with head and tail
   if (!audioReactive) {
     const beamGradient = `conic-gradient(from 0deg at 50% 50%, 
       transparent 0deg, 
-      transparent 180deg, 
-      ${primaryColor}00 180deg, 
-      ${primaryColor}12 210deg, 
-      ${primaryColor}35 245deg, 
-      ${secondaryColor}70 285deg, 
-      ${secondaryColor} 320deg, 
-      ${primaryColor} 344deg, 
-      #FFFFFF 352deg, 
-      ${primaryColor} 357deg, 
+      transparent 210deg, 
+      ${primaryColor}55 258deg, 
+      ${secondaryColor} 308deg, 
+      #FFFFFF 344deg, 
+      ${secondaryColor} 355deg, 
       transparent 360deg
     )`
 
