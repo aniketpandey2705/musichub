@@ -1,5 +1,42 @@
 import { apiClient } from './client'
 
+export interface JioSaavnCandidate {
+  id: string
+  title: string
+  artist: string
+  album: string
+  image: string
+  duration: number
+  url: string
+  score: number
+}
+
+export async function searchJioSaavnCandidates(
+  title: string,
+  artist?: string,
+  durationSec?: number,
+  limit = 8,
+): Promise<JioSaavnCandidate[]> {
+  const cleanTitle = (title || '').trim()
+  if (!cleanTitle) return []
+  const cleanArtist = (artist || '').replace(/\s*-\s*Topic$/i, '').trim()
+
+  try {
+    const { data } = await apiClient.get<{ results: JioSaavnCandidate[] }>('/player/jiosaavn/search', {
+      params: {
+        title: cleanTitle,
+        artist: cleanArtist,
+        duration: durationSec ? Math.round(durationSec) : 0,
+        limit,
+      },
+      timeout: 10000,
+    })
+    return Array.isArray(data?.results) ? data.results : []
+  } catch {
+    return []
+  }
+}
+
 const DEAD_BASE_COOLDOWN_MS = 10 * 60 * 1000
 const deadBases = new Map<string, number>()
 

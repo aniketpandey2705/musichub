@@ -10,6 +10,7 @@ import { DownloadModal } from './DownloadModal'
 import { SongContextMenu } from './SongContextMenu'
 import { OnboardingTour } from './OnboardingTour'
 import { WhatsNewModal } from './WhatsNewModal'
+import { JioSaavnPickerModal } from './JioSaavnPickerModal'
 import { Player } from './Player'
 import { Toasts } from './Toasts'
 import { ServiceStatusBanner } from './ServiceStatusBanner'
@@ -431,6 +432,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <SongContextMenu />
       <OnboardingTour />
       <WhatsNewModal />
+      <JioSaavnPickerModal />
       <div className={isWrapped ? 'hidden' : undefined}>
         <Player />
       </div>

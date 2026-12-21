@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { getProxyStreamUrl, startPlay, updatePlayProgress, getHighlights, addHighlight, deleteHighlight } from '@/api/player'
-import { resolveJioSaavnFallback } from '@/api/jiosaavn'
+import { searchJioSaavnCandidates, type JioSaavnCandidate } from '@/api/jiosaavn'
 import { getRecommendations } from '@/api/search'
 import type { PlayRequest, HighlightResponse } from '@/api/player'
 import { cacheAudio, getCachedAudio } from '@/utils/audioCache'
@@ -240,6 +240,14 @@ interface PlayerStore {
 
   highlights: HighlightResponse[]
 
+  jiosaavnPicker: {
+    track: Track
+    candidates: JioSaavnCandidate[]
+    isOpen: boolean
+  } | null
+  selectJioSaavnCandidate: (candidate: JioSaavnCandidate) => Promise<void>
+  closeJioSaavnPicker: () => void
+
   setCurrentTime: (t: number) => void
   setIsPlaying: (v: boolean) => void
   onTrackEnded: () => void
@@ -333,6 +341,44 @@ export const usePlayerStore = create<PlayerStore>()(
       skipCountdown: null,
 
       highlights: [],
+
+      jiosaavnPicker: null,
+
+      closeJioSaavnPicker: () => set({ jiosaavnPicker: null }),
+
+      selectJioSaavnCandidate: async (candidate: JioSaavnCandidate) => {
+        const picker = get().jiosaavnPicker
+        const track = picker?.track
+        if (!track) return
+        set({ jiosaavnPicker: null, streamStatus: 'downloading', downloadError: null, skipCountdown: null })
+
+        let srcToPlay = candidate.url
+        if (window.electronAPI?.cacheExternalAudio) {
+          const cachedUrl = await window.electronAPI.cacheExternalAudio(track.video_id, candidate.url).catch(() => null)
+          if (cachedUrl) srcToPlay = cachedUrl
+        }
+
+        if (get().activeTrack?.tempId !== track.tempId) return
+
+        track.resolvedUrl = srcToPlay
+        set((s) => ({
+          activeTrack: s.activeTrack?.tempId === track.tempId ? { ...s.activeTrack, resolvedUrl: srcToPlay } : s.activeTrack,
+          downloadPercent: 100,
+        }))
+
+        if (!isSameSrc(audio.src, srcToPlay)) audio.src = srcToPlay
+        try {
+          resumeAudioAnalyser()
+          await audio.play()
+          if (get().activeTrack?.tempId !== track.tempId) return
+          set({ isPlaying: true, streamStatus: 'playing', downloadPercent: 100 })
+          useToastStore.getState().pushToast('success', `Playing "${candidate.title}" via JioSaavn`)
+        } catch (err: any) {
+          if (get().activeTrack?.tempId !== track.tempId) return
+          if (err?.name === 'AbortError') return
+          get().handlePlaybackFailure('Failed to play selected JioSaavn audio', track.tempId)
+        }
+      },
 
       setCurrentTime: (t) => set({ currentTime: t }),
       setIsPlaying: (v) => set({ isPlaying: v }),
@@ -495,21 +541,20 @@ export const usePlayerStore = create<PlayerStore>()(
             if (get().activeTrack?.tempId !== track.tempId) return // Abort if a new song was played
 
             if (!localUrl) {
-              console.warn('[Fallback] Local yt-dlp failed — trying JioSaavn API fallback...')
-              const saavnUrl = await resolveJioSaavnFallback(track.title, track.channel, track.duration)
+              console.warn('[Fallback] Local yt-dlp failed — searching JioSaavn options for user...')
+              const candidates = await searchJioSaavnCandidates(track.title, track.channel, track.duration, 8)
               if (get().activeTrack?.tempId !== track.tempId) return
-              if (saavnUrl) {
-                const cachedSaavnUrl = await window.electronAPI.cacheExternalAudio(track.video_id, saavnUrl).catch(() => null)
-                if (get().activeTrack?.tempId !== track.tempId) return
-                localUrl = cachedSaavnUrl || saavnUrl
-                useToastStore.getState().pushToast(
-                  'info',
-                  cachedSaavnUrl
-                    ? 'Redirected to JioSaavn & cached for 24h :)'
-                    : 'yt-dlp tripped — streaming JioSaavn backup :)',
-                )
+              if (candidates.length > 0) {
+                set({
+                  isPlaying: false,
+                  streamStatus: 'idle',
+                  downloadError: null,
+                  skipCountdown: null,
+                  jiosaavnPicker: { track, candidates, isOpen: true },
+                })
+                return
               } else {
-                console.error('Local yt-dlp and JioSaavn fallback both failed.')
+                console.error('Local yt-dlp failed and no JioSaavn candidates found.')
                 get().handlePlaybackFailure(get().downloadError || 'Failed to download audio', track.tempId)
                 return
               }

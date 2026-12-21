@@ -89,9 +89,9 @@ async def delete_highlight(
     return {"success": success}
 
 
-@router.get("/jiosaavn/resolve")
-async def resolve_jiosaavn(title: str = "", artist: str = "", duration: int = 0):
-    """Resolve a direct signed JioSaavn stream URL via JioSaavn's own web API (no third-party mirror)."""
+@router.get("/jiosaavn/search")
+async def search_jiosaavn(title: str = "", artist: str = "", duration: int = 0, limit: int = 8):
+    """Return scored JioSaavn matches with direct aac.saavncdn.com URLs so the user can pick the right song."""
     import re
     import html
     import urllib.parse
@@ -99,9 +99,10 @@ async def resolve_jiosaavn(title: str = "", artist: str = "", duration: int = 0)
 
     clean_title = (title or "").strip()
     if not clean_title:
-        return {"url": None}
+        return {"results": []}
 
     clean_artist = re.sub(r"\s*-\s*Topic$", "", (artist or "").strip(), flags=re.IGNORECASE)
+    safe_limit = max(1, min(12, int(limit or 8)))
 
     def _norm(s: str) -> str:
         s = html.unescape(s or "").lower()
@@ -126,8 +127,6 @@ async def resolve_jiosaavn(title: str = "", artist: str = "", duration: int = 0)
                     hits = sum(1 for w in words if w in c_norm)
                     score += (hits / len(words)) * 25
 
-        # Heavily penalize karaoke / instrumental / nightcore / slowed / cover versions
-        # unless the user's actual track title asks for them
         junk_terms = (
             "karaoke",
             "instrumental",
@@ -186,57 +185,81 @@ async def resolve_jiosaavn(title: str = "", artist: str = "", duration: int = 0)
         "Accept": "application/json",
     }
 
+    out = []
     try:
         async with httpx.AsyncClient(timeout=8.0, headers=headers) as client:
             search_url = (
                 "https://www.jiosaavn.com/api.php"
                 "?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=web6dot0"
-                f"&n=5&q={urllib.parse.quote(query)}"
+                f"&n={safe_limit}&q={urllib.parse.quote(query)}"
             )
             r = await client.get(search_url)
             if r.status_code != 200:
-                return {"url": None}
+                return {"results": []}
             results = r.json().get("results") or []
             if not isinstance(results, list) or not results:
-                return {"url": None}
+                return {"results": []}
 
-            best_song = None
-            best_score = -1e9
+            scored = []
             for song in results:
                 more = song.get("more_info") or {}
                 if not more.get("encrypted_media_url"):
                     continue
-                sc = _score(song)
-                if sc > best_score:
-                    best_score = sc
-                    best_song = song
+                scored.append((_score(song), song))
+            scored.sort(key=lambda item: item[0], reverse=True)
 
-            if not best_song or best_score < 20:
-                return {"url": None}
-
-            enc = best_song["more_info"]["encrypted_media_url"]
-            for bitrate in ("320", "160", "96"):
+            for sc, song in scored[:safe_limit]:
+                more = song.get("more_info") or {}
+                enc = more["encrypted_media_url"]
                 token_url = (
                     "https://www.jiosaavn.com/api.php"
                     "?__call=song.generateAuthToken&_format=json&_marker=0&api_version=4&ctx=web6dot0"
-                    f"&bitrate={bitrate}&url={urllib.parse.quote(enc, safe='')}"
+                    f"&bitrate=320&url={urllib.parse.quote(enc, safe='')}"
                 )
                 r2 = await client.get(token_url)
-                if r2.status_code == 200:
-                    auth_url = r2.json().get("auth_url")
-                    if auth_url:
-                        # web.saavncdn.com signed URLs return 403 cross-IP/browser;
-                        # aac.saavncdn.com serves the exact same path directly with 200 OK.
-                        path = urllib.parse.urlparse(auth_url).path
-                        direct_url = f"https://aac.saavncdn.com{path}" if path else auth_url
-                        return {
-                            "url": direct_url,
-                            "title": html.unescape(best_song.get("title") or ""),
-                            "artist": html.unescape(best_song.get("subtitle") or ""),
-                            "duration": int((best_song.get("more_info") or {}).get("duration") or 0),
-                            "score": round(best_score, 1),
-                        }
+                if r2.status_code != 200:
+                    continue
+                auth_url = r2.json().get("auth_url")
+                if not auth_url:
+                    continue
+                path = urllib.parse.urlparse(auth_url).path
+                direct_url = f"https://aac.saavncdn.com{path}" if path else auth_url
+                img = str(song.get("image") or "").replace("150x150", "500x500")
+                primary = (more.get("artistMap") or {}).get("primary_artists") or []
+                artist_label = (
+                    ", ".join(str(a.get("name") or "") for a in primary if isinstance(a, dict) and a.get("name"))
+                    or html.unescape(song.get("subtitle") or "")
+                )
+                out.append(
+                    {
+                        "id": str(song.get("id") or ""),
+                        "title": html.unescape(song.get("title") or ""),
+                        "artist": html.unescape(artist_label),
+                        "album": html.unescape(more.get("album") or ""),
+                        "image": img,
+                        "duration": int(more.get("duration") or 0),
+                        "url": direct_url,
+                        "score": round(sc, 1),
+                    }
+                )
     except Exception:
-        return {"url": None}
+        return {"results": []}
 
-    return {"url": None}
+    return {"results": out}
+
+
+@router.get("/jiosaavn/resolve")
+async def resolve_jiosaavn(title: str = "", artist: str = "", duration: int = 0):
+    """Resolve the best direct JioSaavn stream URL via JioSaavn's own web API."""
+    data = await search_jiosaavn(title=title, artist=artist, duration=duration, limit=5)
+    results = data.get("results") or []
+    if not results or results[0].get("score", 0) < 20:
+        return {"url": None}
+    best = results[0]
+    return {
+        "url": best["url"],
+        "title": best["title"],
+        "artist": best["artist"],
+        "duration": best["duration"],
+        "score": best["score"],
+    }

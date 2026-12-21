@@ -15,7 +15,6 @@ import {
   X,
 } from 'lucide-react'
 import { getTopListening, getWrapped, type WrappedStats } from '@/api/history'
-import { resolveJioSaavnFallback } from '@/api/jiosaavn'
 import { audio as mainAudio, usePlayerStore } from '@/stores/playerStore'
 import { useToastStore } from '@/stores/toastStore'
 import { getProxyImageUrl } from '@/utils/image'
@@ -512,7 +511,7 @@ const stagger = (delay = 0) => ({
 
 const STEP_DURATION_MS = { question: 3000, answer: 8000 }
 const WRAPPED_CACHE_TTL_MS = 6 * 60 * 60 * 1000 // 6 hours
-const SAAVN_CACHE_KEY = 'audixel_wrapped_saavn_cache_v1'
+const SAAVN_CACHE_KEY = 'audixel_wrapped_audio_cache_v3'
 const ORDER_CACHE_KEY = 'audixel_wrapped_order_v1'
 
 interface CachedUrlEntry {
@@ -642,27 +641,12 @@ async function resolvePlayableWrappedAudio(
     if (el) return { el, url: cached.url }
   }
 
-  // 1. JioSaavn stream first
-  const saavnUrl = await withTimeout(
-    resolveJioSaavnFallback(t.title, t.channel, t.duration || undefined),
-    7000,
-    null,
-  )
-  if (saavnUrl) {
-    const el = await tryLoadAudio(saavnUrl, t.duration, t.seekSeconds, 5500)
-    if (el) {
-      cache[k] = { url: saavnUrl, expiresAt: Date.now() + WRAPPED_CACHE_TTL_MS }
-      writeSaavnCache(cache)
-      return { el, url: saavnUrl }
-    }
-  }
-
-  // 2. Local Electron yt-dlp stream (WebM/Opus — reliable in Electron 44)
+  // Local Electron yt-dlp stream only (WebM/Opus — native & reliable in Electron)
   if (window.electronAPI?.getStreamUrl) {
     try {
-      const localUrl = await withTimeout(window.electronAPI.getStreamUrl(k), 10000, null)
+      const localUrl = await withTimeout(window.electronAPI.getStreamUrl(k), 12000, null)
       if (localUrl) {
-        const el = await tryLoadAudio(localUrl, t.duration, t.seekSeconds, 7500)
+        const el = await tryLoadAudio(localUrl, t.duration, t.seekSeconds, 8000)
         if (el) {
           cache[k] = { url: localUrl, expiresAt: Date.now() + WRAPPED_CACHE_TTL_MS }
           writeSaavnCache(cache)
@@ -672,7 +656,6 @@ async function resolvePlayableWrappedAudio(
     } catch {}
   }
 
-  // Note: Render backend /player/stream/:id returns 404, so we stop at local yt-dlp cleanly.
   cache[k] = { url: null, expiresAt: Date.now() + WRAPPED_CACHE_TTL_MS }
   writeSaavnCache(cache)
   return null
@@ -977,6 +960,10 @@ export function Wrapped() {
     const fadeTo = (el: HTMLAudioElement, targetVol: number) => {
       if (fadeRef.current) clearInterval(fadeRef.current)
       fadeRef.current = setInterval(() => {
+        if (currentAudioRef.current !== el || el.paused) {
+          if (fadeRef.current) clearInterval(fadeRef.current)
+          return
+        }
         const cur = el.volume
         const next = cur + (targetVol - cur) * 0.28
         if (Math.abs(targetVol - next) < 0.02) {
@@ -988,21 +975,68 @@ export function Wrapped() {
       }, 36)
     }
 
+    let cleanupActiveListeners: (() => void) | null = null
+
     const startElement = (el: HTMLAudioElement) => {
       if (cancelled) return
+      if (cleanupActiveListeners) {
+        cleanupActiveListeners()
+        cleanupActiveListeners = null
+      }
       if (currentAudioRef.current && currentAudioRef.current !== el) {
         currentAudioRef.current.pause()
       }
       currentAudioRef.current = el
       setActivePreviewTitle(`${activeTarget.title} — ${activeTarget.channel}`)
 
+      const chorusAt = getChorusTime(el.duration || activeTarget.duration, activeTarget.seekSeconds)
+
+      const onEnded = () => {
+        if (cancelled || currentAudioRef.current !== el) return
+        try {
+          el.currentTime = chorusAt
+          el.play().catch(() => {})
+        } catch {}
+      }
+
+      const onError = () => {
+        if (cancelled || currentAudioRef.current !== el) return
+        console.warn('[Wrapped Audio] Playback error:', el.error?.code, el.error?.message, activeTarget.title)
+        audioMapRef.current.delete(activeTarget.video_id)
+        delete urlCacheRef.current[activeTarget.video_id]
+        writeSaavnCache(urlCacheRef.current)
+        setIsPreviewPlaying(false)
+      }
+
+      const onPause = () => {
+        if (!cancelled && currentAudioRef.current === el) {
+          setIsPreviewPlaying(false)
+        }
+      }
+
+      const onPlaying = () => {
+        if (!cancelled && currentAudioRef.current === el) {
+          setIsPreviewPlaying(true)
+        }
+      }
+
+      el.addEventListener('ended', onEnded)
+      el.addEventListener('error', onError)
+      el.addEventListener('pause', onPause)
+      el.addEventListener('playing', onPlaying)
+      cleanupActiveListeners = () => {
+        el.removeEventListener('ended', onEnded)
+        el.removeEventListener('error', onError)
+        el.removeEventListener('pause', onPause)
+        el.removeEventListener('playing', onPlaying)
+      }
+
       const begin = () => {
         if (cancelled) return
-        const chorusAt = getChorusTime(el.duration || activeTarget.duration, activeTarget.seekSeconds)
+        const targetAt = getChorusTime(el.duration || activeTarget.duration, activeTarget.seekSeconds)
         try {
-          // Only seek if not already parked right near the chorus/highlight
-          if (Math.abs(el.currentTime - chorusAt) > 6) {
-            el.currentTime = chorusAt
+          if (Math.abs(el.currentTime - targetAt) > 6) {
+            el.currentTime = targetAt
           }
         } catch {}
         el.muted = isMuted
@@ -1014,8 +1048,11 @@ export function Wrapped() {
               fadeTo(el, isMuted ? 0 : 0.75)
             }
           })
-          .catch(() => {
-            if (!cancelled) setIsPreviewPlaying(false)
+          .catch((err) => {
+            if (!cancelled) {
+              console.warn('[Wrapped Audio] play() blocked/failed:', err?.name, err?.message)
+              setIsPreviewPlaying(false)
+            }
           })
       }
 
@@ -1049,6 +1086,8 @@ export function Wrapped() {
     loadAndPlay()
     return () => {
       cancelled = true
+      if (fadeRef.current) clearInterval(fadeRef.current)
+      if (cleanupActiveListeners) cleanupActiveListeners()
     }
   }, [hasEntered, activeTarget?.key])
 
