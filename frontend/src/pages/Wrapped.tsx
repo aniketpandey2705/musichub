@@ -16,7 +16,6 @@ import {
 } from 'lucide-react'
 import { getTopListening, getWrapped, type WrappedStats } from '@/api/history'
 import { resolveJioSaavnFallback } from '@/api/jiosaavn'
-import { getProxyStreamUrl } from '@/api/player'
 import { audio as mainAudio, usePlayerStore } from '@/stores/playerStore'
 import { useToastStore } from '@/stores/toastStore'
 import { getProxyImageUrl } from '@/utils/image'
@@ -614,6 +613,21 @@ function tryLoadAudio(url: string, durationHint: number, seekSeconds?: number, t
   })
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(fallback), ms)
+    promise
+      .then((val) => {
+        window.clearTimeout(timer)
+        resolve(val)
+      })
+      .catch(() => {
+        window.clearTimeout(timer)
+        resolve(fallback)
+      })
+  })
+}
+
 async function resolvePlayableWrappedAudio(
   t: PreviewTarget,
   cache: Record<string, CachedUrlEntry>,
@@ -629,7 +643,11 @@ async function resolvePlayableWrappedAudio(
   }
 
   // 1. JioSaavn stream first
-  const saavnUrl = await resolveJioSaavnFallback(t.title, t.channel, t.duration || undefined)
+  const saavnUrl = await withTimeout(
+    resolveJioSaavnFallback(t.title, t.channel, t.duration || undefined),
+    7000,
+    null,
+  )
   if (saavnUrl) {
     const el = await tryLoadAudio(saavnUrl, t.duration, t.seekSeconds, 5500)
     if (el) {
@@ -642,7 +660,7 @@ async function resolvePlayableWrappedAudio(
   // 2. Local Electron yt-dlp stream (WebM/Opus — reliable in Electron 44)
   if (window.electronAPI?.getStreamUrl) {
     try {
-      const localUrl = await window.electronAPI.getStreamUrl(k)
+      const localUrl = await withTimeout(window.electronAPI.getStreamUrl(k), 10000, null)
       if (localUrl) {
         const el = await tryLoadAudio(localUrl, t.duration, t.seekSeconds, 7500)
         if (el) {
@@ -654,17 +672,7 @@ async function resolvePlayableWrappedAudio(
     } catch {}
   }
 
-  // 3. Normal backend yt-dlp proxy stream fallback
-  const proxyUrl = getProxyStreamUrl(k)
-  if (proxyUrl) {
-    const el = await tryLoadAudio(proxyUrl, t.duration, t.seekSeconds, 7500)
-    if (el) {
-      cache[k] = { url: proxyUrl, expiresAt: Date.now() + WRAPPED_CACHE_TTL_MS }
-      writeSaavnCache(cache)
-      return { el, url: proxyUrl }
-    }
-  }
-
+  // Note: Render backend /player/stream/:id returns 404, so we stop at local yt-dlp cleanly.
   cache[k] = { url: null, expiresAt: Date.now() + WRAPPED_CACHE_TTL_MS }
   writeSaavnCache(cache)
   return null
@@ -873,12 +881,11 @@ export function Wrapped() {
 
   const activeTarget = manualPreview ?? slideTargetMap[currentSlideId] ?? null
 
-  // Preload ALL slide songs (JioSaavn only) & pre-seek each to its chorus BEFORE entering slides
+  // Preload ALL slide songs (JioSaavn -> local yt-dlp -> proxy) & pre-seek each to its chorus BEFORE entering slides
   useEffect(() => {
     const orderedTargets = slides.map((s) => slideTargetMap[s]).filter(Boolean) as PreviewTarget[]
     if (orderedTargets.length === 0) return
     if (preloadedPeriodRef.current === periodCacheKey) return
-    preloadedPeriodRef.current = periodCacheKey
 
     // Deduplicate while preserving slide order
     const uniqueTargets: PreviewTarget[] = []
@@ -903,18 +910,22 @@ export function Wrapped() {
       const k = t.video_id
       if (!cancelled) setPreloadCurrentTitle(t.title)
 
-      if (audioMapRef.current.has(k)) {
-        playable += 1
-      } else {
-        const res = await resolvePlayableWrappedAudio(t, urlCacheRef.current)
-        if (cancelled) {
-          res?.el.pause()
-          return
-        }
-        if (res) {
-          audioMapRef.current.set(k, res.el)
+      try {
+        if (audioMapRef.current.has(k)) {
           playable += 1
+        } else {
+          const res = await resolvePlayableWrappedAudio(t, urlCacheRef.current)
+          if (cancelled) {
+            res?.el.pause()
+            return
+          }
+          if (res) {
+            audioMapRef.current.set(k, res.el)
+            playable += 1
+          }
         }
+      } catch {
+        // Never let a single failed song stall the batch worker
       }
 
       completed += 1
@@ -935,6 +946,7 @@ export function Wrapped() {
       })
       await Promise.all(workers)
       if (!cancelled) {
+        preloadedPeriodRef.current = periodCacheKey
         setIsPreloading(false)
       }
     }
@@ -943,7 +955,7 @@ export function Wrapped() {
     return () => {
       cancelled = true
     }
-  }, [slideTargetMap, slides, periodCacheKey])
+  }, [periodCacheKey, slides.length, stats])
 
   useEffect(() => {
     setManualPreview(null)

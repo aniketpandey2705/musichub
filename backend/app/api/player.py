@@ -111,6 +111,8 @@ async def resolve_jiosaavn(title: str = "", artist: str = "", duration: int = 0)
 
     def _score(song: dict) -> float:
         score = 0.0
+        t_raw = html.unescape(clean_title).lower()
+        c_raw = html.unescape(song.get("title") or song.get("name") or "").lower()
         t_norm = _norm(clean_title)
         c_norm = _norm(song.get("title") or song.get("name") or "")
         if t_norm and c_norm:
@@ -123,6 +125,26 @@ async def resolve_jiosaavn(title: str = "", artist: str = "", duration: int = 0)
                 if words:
                     hits = sum(1 for w in words if w in c_norm)
                     score += (hits / len(words)) * 25
+
+        # Heavily penalize karaoke / instrumental / nightcore / slowed / cover versions
+        # unless the user's actual track title asks for them
+        junk_terms = (
+            "karaoke",
+            "instrumental",
+            "nightcore",
+            "slowed",
+            "reverb",
+            "hardstyle",
+            "sped up",
+            "8d",
+            "tribute",
+            "originally performed",
+            "originally perfomed",
+            "melody karaoke",
+        )
+        for term in junk_terms:
+            if term in c_raw and term not in t_raw:
+                score -= 60
 
         more = song.get("more_info") or {}
         artist_str = ""
@@ -203,8 +225,12 @@ async def resolve_jiosaavn(title: str = "", artist: str = "", duration: int = 0)
                 if r2.status_code == 200:
                     auth_url = r2.json().get("auth_url")
                     if auth_url:
+                        # web.saavncdn.com signed URLs return 403 cross-IP/browser;
+                        # aac.saavncdn.com serves the exact same path directly with 200 OK.
+                        path = urllib.parse.urlparse(auth_url).path
+                        direct_url = f"https://aac.saavncdn.com{path}" if path else auth_url
                         return {
-                            "url": auth_url,
+                            "url": direct_url,
                             "title": html.unescape(best_song.get("title") or ""),
                             "artist": html.unescape(best_song.get("subtitle") or ""),
                             "duration": int((best_song.get("more_info") or {}).get("duration") or 0),
