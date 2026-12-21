@@ -730,6 +730,14 @@ export function Home() {
       <section>
         <div className="flex items-center justify-between mb-3.5 px-4 md:px-8">
           <h2 className="section-title">For You</h2>
+          <button
+            type="button"
+            onClick={() => navigate(now.getMonth() === 11 ? `/wrapped?period=year&value=${now.getFullYear()}` : '/wrapped')}
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold text-white/80 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] transition-all btn-press"
+          >
+            {now.getMonth() === 11 ? `${now.getFullYear()} Wrapped` : 'Monthly Recap'}
+            <ChevronRight className="h-3.5 w-3.5 text-white/55" />
+          </button>
         </div>
 
         <div ref={heroScrollRef} className="flex gap-4 h-scroll pb-4 items-stretch px-4 md:px-8" style={{ maxWidth: '100%' }}>

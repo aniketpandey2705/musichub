@@ -117,6 +117,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const pinnedPlaylistIds = useSidebarStore((s) => s.pinnedPlaylistIds)
   const pinnedPlaylists = userPlaylists.filter((pl) => pinnedPlaylistIds.includes(pl.id))
 
+  const isWrapped = location.pathname === '/wrapped'
   // Is any library sub-page active?
   const isLibrarySection = libraryItems.some(item => location.pathname.startsWith(item.to))
 
@@ -430,7 +431,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <SongContextMenu />
       <OnboardingTour />
       <WhatsNewModal />
-      <Player />
+      <div className={isWrapped ? 'hidden' : undefined}>
+        <Player />
+      </div>
       <Toasts />
     </div>
   )

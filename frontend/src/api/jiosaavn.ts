@@ -1,7 +1,23 @@
-const DEFAULT_JIOSAAVN_BASES = [
-  'https://saavn.dev',
-  'https://jiosaavn-api-privatecvc2.vercel.app',
-]
+import { apiClient } from './client'
+
+const DEAD_BASE_COOLDOWN_MS = 10 * 60 * 1000
+const deadBases = new Map<string, number>()
+
+function getConfiguredBases(): string[] {
+  const bases: string[] = []
+  try {
+    const stored = localStorage.getItem('jiosaavn_api_base')
+    if (stored && stored.trim()) {
+      bases.push(stored.trim().replace(/\/+$/, ''))
+    }
+  } catch {}
+  const envBase = (import.meta as any)?.env?.VITE_JIOSAAVN_API_BASE
+  if (typeof envBase === 'string' && envBase.trim()) {
+    const clean = envBase.trim().replace(/\/+$/, '')
+    if (!bases.includes(clean)) bases.push(clean)
+  }
+  return bases
+}
 
 function normalize(str: string): string {
   return (str || '')
@@ -75,17 +91,35 @@ export async function resolveJioSaavnFallback(
   if (!cleanTitle) return null
 
   const cleanArtist = (artist || '').replace(/\s*-\s*Topic$/i, '').trim()
+
+  // 1. Primary: our own FastAPI backend calling JioSaavn directly (no dead third-party mirrors!)
+  try {
+    const { data } = await apiClient.get<{ url: string | null; title?: string; score?: number }>(
+      '/player/jiosaavn/resolve',
+      {
+        params: {
+          title: cleanTitle,
+          artist: cleanArtist,
+          duration: durationSec ? Math.round(durationSec) : 0,
+        },
+        timeout: 9000,
+      },
+    )
+    if (data?.url) {
+      console.log(`🎧 [JioSaavn] Matched "${data.title || cleanTitle}" (score=${data.score ?? '?'})`)
+      return data.url
+    }
+  } catch {
+    // Fall through to optional custom mirror if configured
+  }
+
   const query = encodeURIComponent(cleanArtist ? `${cleanTitle} ${cleanArtist}` : cleanTitle)
 
-  let customBase: string | null = null
-  try {
-    const stored = localStorage.getItem('jiosaavn_api_base')
-    if (stored && stored.trim()) {
-      customBase = stored.trim().replace(/\/+$/, '')
-    }
-  } catch {}
-
-  const bases = customBase ? [customBase, ...DEFAULT_JIOSAAVN_BASES] : DEFAULT_JIOSAAVN_BASES
+  const bases = getConfiguredBases().filter((base) => {
+    const blockedUntil = deadBases.get(base)
+    return !blockedUntil || Date.now() > blockedUntil
+  })
+  if (bases.length === 0) return null
 
   for (const base of bases) {
     const endpoints = [
@@ -95,10 +129,14 @@ export async function resolveJioSaavnFallback(
 
     for (const endpoint of endpoints) {
       const controller = new AbortController()
-      const timer = window.setTimeout(() => controller.abort(), 6000)
+      const timer = window.setTimeout(() => controller.abort(), 5000)
       try {
         const res = await fetch(endpoint, { signal: controller.signal })
         window.clearTimeout(timer)
+        if (res.status === 402 || res.status === 403 || res.status >= 500) {
+          deadBases.set(base, Date.now() + DEAD_BASE_COOLDOWN_MS)
+          break
+        }
         if (!res.ok) continue
 
         const json = await res.json()
@@ -125,6 +163,8 @@ export async function resolveJioSaavnFallback(
         }
       } catch {
         window.clearTimeout(timer)
+        deadBases.set(base, Date.now() + DEAD_BASE_COOLDOWN_MS)
+        break
       }
     }
   }

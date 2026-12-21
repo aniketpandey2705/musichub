@@ -87,3 +87,130 @@ async def delete_highlight(
     from app.services.player_service import remove_track_highlight
     success = await remove_track_highlight(db, user.id, video_id, timestamp)
     return {"success": success}
+
+
+@router.get("/jiosaavn/resolve")
+async def resolve_jiosaavn(title: str = "", artist: str = "", duration: int = 0):
+    """Resolve a direct signed JioSaavn stream URL via JioSaavn's own web API (no third-party mirror)."""
+    import re
+    import html
+    import urllib.parse
+    import httpx
+
+    clean_title = (title or "").strip()
+    if not clean_title:
+        return {"url": None}
+
+    clean_artist = re.sub(r"\s*-\s*Topic$", "", (artist or "").strip(), flags=re.IGNORECASE)
+
+    def _norm(s: str) -> str:
+        s = html.unescape(s or "").lower()
+        s = re.sub(r"\(.*?\)|\[.*?\]", " ", s)
+        s = re.sub(r"[^a-z0-9\s]", " ", s)
+        return re.sub(r"\s+", " ", s).strip()
+
+    def _score(song: dict) -> float:
+        score = 0.0
+        t_norm = _norm(clean_title)
+        c_norm = _norm(song.get("title") or song.get("name") or "")
+        if t_norm and c_norm:
+            if c_norm == t_norm:
+                score += 60
+            elif t_norm in c_norm or c_norm in t_norm:
+                score += 35
+            else:
+                words = [w for w in t_norm.split() if len(w) > 2]
+                if words:
+                    hits = sum(1 for w in words if w in c_norm)
+                    score += (hits / len(words)) * 25
+
+        more = song.get("more_info") or {}
+        artist_str = ""
+        artist_map = more.get("artistMap") or {}
+        primary = artist_map.get("primary_artists") or []
+        if isinstance(primary, list) and primary:
+            artist_str = " ".join(str(a.get("name") or "") for a in primary if isinstance(a, dict))
+        if not artist_str:
+            artist_str = str(song.get("subtitle") or "")
+
+        a_norm = _norm(clean_artist)
+        ca_norm = _norm(artist_str)
+        if a_norm and ca_norm:
+            awords = [w for w in a_norm.split() if len(w) > 2]
+            if awords:
+                hits = sum(1 for w in awords if w in ca_norm)
+                score += (hits / len(awords)) * 25
+
+        try:
+            c_dur = int(more.get("duration") or 0)
+        except Exception:
+            c_dur = 0
+        if c_dur > 0 and duration > 0:
+            diff = abs(c_dur - duration)
+            if diff <= 5:
+                score += 15
+            elif diff <= 15:
+                score += 8
+            elif diff > 45:
+                score -= 15
+        return score
+
+    query = f"{clean_title} {clean_artist}".strip()
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        ),
+        "Accept": "application/json",
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=8.0, headers=headers) as client:
+            search_url = (
+                "https://www.jiosaavn.com/api.php"
+                "?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=web6dot0"
+                f"&n=5&q={urllib.parse.quote(query)}"
+            )
+            r = await client.get(search_url)
+            if r.status_code != 200:
+                return {"url": None}
+            results = r.json().get("results") or []
+            if not isinstance(results, list) or not results:
+                return {"url": None}
+
+            best_song = None
+            best_score = -1e9
+            for song in results:
+                more = song.get("more_info") or {}
+                if not more.get("encrypted_media_url"):
+                    continue
+                sc = _score(song)
+                if sc > best_score:
+                    best_score = sc
+                    best_song = song
+
+            if not best_song or best_score < 20:
+                return {"url": None}
+
+            enc = best_song["more_info"]["encrypted_media_url"]
+            for bitrate in ("320", "160", "96"):
+                token_url = (
+                    "https://www.jiosaavn.com/api.php"
+                    "?__call=song.generateAuthToken&_format=json&_marker=0&api_version=4&ctx=web6dot0"
+                    f"&bitrate={bitrate}&url={urllib.parse.quote(enc, safe='')}"
+                )
+                r2 = await client.get(token_url)
+                if r2.status_code == 200:
+                    auth_url = r2.json().get("auth_url")
+                    if auth_url:
+                        return {
+                            "url": auth_url,
+                            "title": html.unescape(best_song.get("title") or ""),
+                            "artist": html.unescape(best_song.get("subtitle") or ""),
+                            "duration": int((best_song.get("more_info") or {}).get("duration") or 0),
+                            "score": round(best_score, 1),
+                        }
+    except Exception:
+        return {"url": None}
+
+    return {"url": None}

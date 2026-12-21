@@ -14,6 +14,7 @@ import { TopArtists } from '@/pages/TopArtists'
 import { MadeForYou } from '@/pages/MadeForYou'
 import { MiniWidget } from '@/pages/MiniWidget'
 import { Guide } from '@/pages/Guide'
+import { Wrapped } from '@/pages/Wrapped'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { useAuthStore } from '@/stores/authStore'
 import { useThemeStore } from '@/stores/themeStore'
@@ -72,6 +73,7 @@ export default function App() {
                 <Route path="/top-artists" element={<TopArtists />} />
                 <Route path="/made-for-you" element={<MadeForYou />} />
                 <Route path="/guide"       element={<Guide />} />
+                <Route path="/wrapped"     element={<Wrapped />} />
                 {/* Legacy redirect - old "/" was search, now "/" is Home */}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
